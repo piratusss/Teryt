@@ -1,0 +1,107 @@
+package pl.apiraszewski.app.teryt.border.endpoint;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.runner.RunWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+
+import pl.apiraszewski.app.teryt.BaseIT;
+import pl.apiraszewski.app.teryt.border.endpoint.model.BorderResponse;
+import pl.apiraszewski.app.teryt.TerytApplication;
+import pl.apiraszewski.app.teryt.border.endpoint.model.BorderListResponse;
+
+import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.MOCK;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@RunWith(SpringRunner.class)
+@SpringBootTest(
+    webEnvironment = MOCK, //MOCK
+    classes = TerytApplication.class)
+@AutoConfigureMockMvc
+@Transactional
+class BorderControllerTestIT extends BaseIT {
+
+  @Autowired
+  private MockMvc mockMvc;
+
+  @Autowired
+  private ObjectMapper objectMapper;
+
+  @Test()
+  void testGetBorder() throws Exception {
+
+    MvcResult mvcResult = mockMvc.perform(get("/v1/border/1815")).
+        andExpect(status().isOk()).
+        andReturn();
+    String content = mvcResult.getResponse().getContentAsString();
+    BorderResponse borderResponse = objectMapper.readValue(content, BorderResponse.class);
+    Assertions.assertNotNull(borderResponse);
+    Assertions.assertNotNull(borderResponse.getProperties());
+    Assertions.assertNotNull(borderResponse.getGeometry());
+  }
+
+  @Test()
+  void testGetVoivodeships() throws Exception {
+
+    MvcResult mvcResult = mockMvc.perform(get("/v1/border/voivodeships")).
+        andExpect(status().isOk()).
+        andReturn();
+    String content = mvcResult.getResponse().getContentAsString();
+    BorderListResponse borderResponse = objectMapper.readValue(content, BorderListResponse.class);
+    Assertions.assertNotNull(borderResponse);
+    Assertions.assertNotNull(borderResponse.getFeatures());
+    Assertions.assertEquals(16, borderResponse.getFeatures().size());
+
+  }
+
+  @Test()
+  void testGetVoivodeshipsCommunes() throws Exception {
+
+    MvcResult mvcResult = mockMvc.perform(get("/v1/border/voivodeships/02/communes")).
+        andExpect(status().isOk()).
+        andReturn();
+    String content = mvcResult.getResponse().getContentAsString();
+    BorderListResponse borderResponse = objectMapper.readValue(content, BorderListResponse.class);
+    Assertions.assertNotNull(borderResponse);
+    Assertions.assertNotNull(borderResponse.getFeatures());
+    Assertions.assertEquals(169, borderResponse.getFeatures().size());
+
+  }
+
+  @Test()
+  void testGetDistricts() throws Exception {
+
+    MvcResult mvcResult = mockMvc.perform(get("/v1/border/voivodeships/02/districts")).
+        andExpect(status().isOk()).
+        andReturn();
+    String content = mvcResult.getResponse().getContentAsString();
+    BorderListResponse borderResponse = objectMapper.readValue(content, BorderListResponse.class);
+    Assertions.assertNotNull(borderResponse);
+    Assertions.assertNotNull(borderResponse.getFeatures());
+    Assertions.assertEquals(26, borderResponse.getFeatures().size());
+
+  }
+
+  @Test()
+  void testGetCommunes() throws Exception {
+
+    MvcResult mvcResult = mockMvc.perform(get("/v1/border/voivodeships/02/districts/0202/communes")).
+        andExpect(status().isOk()).
+        andReturn();
+    String content = mvcResult.getResponse().getContentAsString();
+    BorderListResponse borderResponse = objectMapper.readValue(content, BorderListResponse.class);
+    Assertions.assertNotNull(borderResponse);
+    Assertions.assertNotNull(borderResponse.getFeatures());
+    Assertions.assertEquals(7, borderResponse.getFeatures().size());
+
+  }
+
+}
