@@ -22,6 +22,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
+/**
+ * SimcImportService is a class that provides methods for importing SIMC data from a CSV file.
+ */
 @AllArgsConstructor
 @Service
 @Slf4j

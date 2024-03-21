@@ -8,6 +8,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * The BuildingEntity class represents a building entity in the system.
+ */
 @Getter
 @Setter
 @AllArgsConstructor

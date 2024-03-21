@@ -16,8 +16,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@SpringBootTest
-@ActiveProfiles("test")
+
 public class SimcServiceTestIT extends BaseIT {
 
   @Autowired

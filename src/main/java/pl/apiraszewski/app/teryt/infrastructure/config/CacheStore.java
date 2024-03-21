@@ -6,6 +6,11 @@ import com.google.common.cache.CacheBuilder;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Represents a Cache Store implementation that provides methods to store and retrieve records in a cache.
+ *
+ * @param <T> The type of the record to be stored in the cache
+ */
 @Slf4j
 public class CacheStore<T> {
 

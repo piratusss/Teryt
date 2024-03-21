@@ -16,6 +16,9 @@ import java.io.IOException;
 import java.text.ParseException;
 
 
+/**
+ * UlicImportController is a REST controller class that handles the import of ULIC data from a CSV file.
+ */
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/v1/ulic/csv")

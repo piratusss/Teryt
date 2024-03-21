@@ -11,26 +11,27 @@ import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 
-@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+@Mapper(unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface CountryMapper {
 
   CountryMapper COUNTRY_MAPPER = Mappers.getMapper(CountryMapper.class);
 
   default CountryResponse toCountryResponse(CountryDetails countryDetails) {
-    CountryResponse response = new CountryResponse();
-    response.setCode(countryDetails.getCode());
-    response.setAlpha2(countryDetails.getAlpha2());
-    response.setAlpha3(countryDetails.getAlpha3());
-    response.setEnglishName(countryDetails.getEnglishName());
-    response.setPolishName(countryDetails.getPolishName());
-    return response;
+    return CountryResponse.builder()
+        .code(countryDetails.getCode())
+        .alpha2(countryDetails.getAlpha2())
+        .alpha3(countryDetails.getAlpha3())
+        .englishName(countryDetails.getEnglishName())
+        .polishName(countryDetails.getPolishName())
+        .build();
   }
 
   default CountryListResponse toCountryListResponse(Collection<CountryDetails> countryDetails) {
-    List<CountryResponse> items = countryDetails.stream().map(this::toCountryResponse).collect(Collectors.toList());
-    CountryListResponse response = new CountryListResponse();
-    response.setItems(items);
-    return response;
+    List<CountryResponse> items = countryDetails.stream()
+        .map(this::toCountryResponse)
+        .collect(Collectors.toList());
+    return CountryListResponse.builder()
+        .items(items)
+        .build();
   }
-
 }

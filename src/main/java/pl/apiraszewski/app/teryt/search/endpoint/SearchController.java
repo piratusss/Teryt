@@ -9,6 +9,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -41,8 +42,9 @@ public class SearchController {
       @RequestParam(required = false, defaultValue = "false") Boolean communesLimit,
       @RequestParam(required = false, defaultValue = "false") Boolean basic
   ) {
-    List<TercDetails> terc = this.tercService.search(phrase, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-    Set<SimcDetails> search = simcService.search(phrase, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())), basic);
+    Optional<Year> yearOptional = getYearOptional(year);
+    List<TercDetails> terc = this.tercService.search(phrase, yearOptional);
+    Set<SimcDetails> search = simcService.search(phrase, yearOptional, basic);
     SearchListWithPathResponse searchListWithPathResponse = new SearchListWithPathResponse();
     searchListWithPathResponse.setItems(new LinkedList<SearchResponse>());
     addTercPath(year, communesLimit, terc, searchListWithPathResponse);
@@ -50,24 +52,30 @@ public class SearchController {
     return ResponseEntity.ok(searchListWithPathResponse);
   }
 
+  private Optional<Year> getYearOptional(Optional<Integer> year) {
+    return year.isEmpty() ? Optional.empty() : Optional.of(Year.of(year.get()));
+  }
+
   private void addTercPath(Optional<Integer> year, Collection<SimcDetails> simcDetails, SearchListWithPathResponse searchListWithPathResponse) {
+    Optional<Year> optionalYear = year.isEmpty() ? Optional.empty() : Optional.of(Year.of(year.get()));
+
     for (SimcDetails details : simcDetails) {
       SearchResponse searchResponse = SIMC_MAPPER.toSearchResponse(details);
       TercCode tercCode = new TercCode(details.code());
-      TercDetails byTercCode = tercService.getByTercCode(tercCode.voivodeship(), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-      if (byTercCode != null) {
-        searchResponse.setVoivodeshipName(byTercCode.name());
-      }
-      byTercCode = tercService.getByTercCode(tercCode.district().get(), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-      if (byTercCode != null) {
-        searchResponse.setDistrictName(byTercCode.name());
-      }
-      byTercCode = tercService.getByTercCode(tercCode, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-      if (byTercCode != null) {
-        searchResponse.setCommuneName(byTercCode.name());
-      }
+      setNameIfNotEmpty(Optional.of(tercCode.voivodeship()), optionalYear, searchResponse::setVoivodeshipName);
+      setNameIfNotEmpty(tercCode.district().or(() -> Optional.empty()), optionalYear, searchResponse::setDistrictName);
+      setNameIfNotEmpty(Optional.of(tercCode), optionalYear, searchResponse::setCommuneName);
       searchListWithPathResponse.getItems().add(searchResponse);
     }
+  }
+
+  private void setNameIfNotEmpty(Optional<TercCode> tercCode, Optional<Year> optionalYear, Consumer<String> consumer) {
+    tercCode.ifPresent(tc -> {
+      TercDetails byTercCode = tercService.getByTercCode(tc, optionalYear);
+      if (byTercCode != null) {
+        consumer.accept(byTercCode.name());
+      }
+    });
   }
 
   private void addTercPath(Optional<Integer> year, Boolean communesLimit, Collection<TercDetails> terc, SearchListWithPathResponse tercListResponse) {

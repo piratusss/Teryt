@@ -18,8 +18,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@SpringBootTest
-@ActiveProfiles("test")
+
 class TercServiceTestIT extends BaseIT {
 
   @Autowired
@@ -88,7 +87,6 @@ class TercServiceTestIT extends BaseIT {
   }
 
   @Test
-  @Ignore
   public void testGetAllCommunities() {
     Set<TercDetails> communes = tercService.communes(new TercCode("0201"), Optional.empty(), false);
     Assertions.assertNotNull(communes);

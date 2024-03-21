@@ -9,8 +9,7 @@ import pl.apiraszewski.app.teryt.BaseIT;
 
 import java.time.Year;
 
-@SpringBootTest
-@ActiveProfiles("test")
+
 class BorderImportServiceTestIT extends BaseIT {
 
   @Autowired

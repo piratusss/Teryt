@@ -28,6 +28,10 @@ import java.util.UUID;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+/**
+ * Class that handles importing border data from JSON files into the database.
+ * The imported data includes voivodeships, districts, and communes borders.
+ */
 @Service
 @Slf4j
 @AllArgsConstructor

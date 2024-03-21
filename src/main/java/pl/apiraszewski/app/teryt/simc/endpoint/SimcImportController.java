@@ -13,6 +13,9 @@ import pl.apiraszewski.app.teryt.simc.domain.service.SimcImportService;
 
 import java.io.IOException;
 
+/**
+ * Controller class for importing SIMC data from a CSV file.
+ */
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/v1/simc/csv")

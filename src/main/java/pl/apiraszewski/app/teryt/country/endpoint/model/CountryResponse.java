@@ -1,12 +1,14 @@
 package pl.apiraszewski.app.teryt.country.endpoint.model;
 
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @AllArgsConstructor
 @NoArgsConstructor
 @Data
+@Builder
 public class CountryResponse {
 
   private String code;

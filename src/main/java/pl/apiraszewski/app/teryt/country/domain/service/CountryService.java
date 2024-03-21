@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.country.domain.service;
 
+import java.util.function.Function;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * CountryService class provides methods to interact with the country data in the database.
+ */
 @Service
 @Slf4j
 @AllArgsConstructor
@@ -20,24 +24,45 @@ public class CountryService {
 
   private final CountryRepository countryRepository;
 
+  /**
+   * Retrieves all country details from the database.
+   *
+   * @return A list of CountryDetails objects representing all the countries.
+   */
   public List<CountryDetails> getAllCountry() {
     var all = countryRepository.findAll();
-    return all.stream().map(CountryEntity::toCountryDetails).toList();
+    return convertEntitiesToDetails(all);
   }
 
+  /**
+   * Searches for country details by Polish name.
+   *
+   * @param phrase An optional string representing the search phrase for Polish name.
+   * @return A list of CountryDetails objects representing the countries that match the search phrase.
+   */
   public List<CountryDetails> searchByPolishName(final Optional<String> phrase) {
-    if (phrase.isEmpty()) {
-      return Collections.emptyList();
-    }
-    var countryEntities = countryRepository.findByPolishNameContainsIgnoreCase(phrase.get());
-    return countryEntities.stream().map(CountryEntity::toCountryDetails).toList();
+    return searchByPhrase(phrase, countryRepository::findByPolishNameContainsIgnoreCase);
   }
 
+  /**
+   * Searches for country details by English name.
+   *
+   * @param phrase An optional string representing the search phrase for English name.
+   * @return A list of CountryDetails objects representing the countries that match the search phrase.
+   */
   public List<CountryDetails> searchByEnglishName(final Optional<String> phrase) {
+    return searchByPhrase(phrase, countryRepository::findByEnglishNameContainsIgnoreCase);
+  }
+
+  private List<CountryDetails> convertEntitiesToDetails(final List<CountryEntity> entities) {
+    return entities.stream().map(CountryEntity::toCountryDetails).toList();
+  }
+
+  private List<CountryDetails> searchByPhrase(final Optional<String> phrase, final Function<String, List<CountryEntity>> searchStrategy) {
     if (phrase.isEmpty()) {
       return Collections.emptyList();
     }
-    var countryEntities = countryRepository.findByEnglishNameContainsIgnoreCase(phrase.get());
-    return countryEntities.stream().map(CountryEntity::toCountryDetails).toList();
+    var countryEntities = searchStrategy.apply(phrase.get());
+    return convertEntitiesToDetails(countryEntities);
   }
 }

@@ -18,6 +18,12 @@ public class GeoCodingService {
 
   private final NominatimServiceInterface nominatimServiceInterface;
 
+  /**
+   * Searches for geographic localizations based on the provided address.
+   *
+   * @param address The address to search for.
+   * @return A list of GeoLocalization objects representing the geographic localizations found.
+   */
   public List<GeoLocalization> searchLocalization(String address) {
     List<Address> search = nominatimServiceInterface.search(address);
 
@@ -25,12 +31,27 @@ public class GeoCodingService {
 
   }
 
+  /**
+   * Searches for geographic localizations based on the provided address information.
+   *
+   * @param street      The name of the street.
+   * @param houseNumber The house number.
+   * @param postCode    The postal code.
+   * @param city        The name of the city.
+   * @return A list of GeoLocalization objects representing the geographic localizations found.
+   */
   public List<GeoLocalization> searchLocalization(String street, String houseNumber, String postCode, String city) {
-    List<Address> search = nominatimServiceInterface.search(buildAddress(street, houseNumber, postCode, city));
+    var search = nominatimServiceInterface.search(buildAddress(street, houseNumber, postCode, city));
     return getGeoLocalizations(search);
 
   }
 
+  /**
+   * Retrieves the geolocalizations of a list of addresses.
+   *
+   * @param search a list of Address objects representing the addresses to retrieve geolocalizations for
+   * @return a list of GeoLocalization objects representing the geolocalizations of the addresses, or an empty list if the input search list is empty
+   */
   private List<GeoLocalization> getGeoLocalizations(List<Address> search) {
     if (!search.isEmpty()) {
       List<GeoLocalization> geoLocalizations = new LinkedList<>();
@@ -44,6 +65,15 @@ public class GeoCodingService {
     return Collections.emptyList();
   }
 
+  /**
+   * Calculates the distance between two sets of latitude and longitude coordinates.
+   *
+   * @param lat1 The latitude of the first coordinate.
+   * @param lon1 The longitude of the first coordinate.
+   * @param lat2 The latitude of the second coordinate.
+   * @param lon2 The longitude of the second coordinate.
+   * @return The distance between the two coordinates in kilometers.
+   */
   public double distance(double lat1, double lon1, double lat2, double lon2) {
     double theta = lon1 - lon2;
     double dist = Math.sin(deg2rad(lat1)) * Math.sin(deg2rad(lat2)) + Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * Math.cos(deg2rad(theta));
@@ -62,7 +92,16 @@ public class GeoCodingService {
     return (rad * 180.0 / Math.PI);
   }
 
-  private String buildAddress(String street, String houseNumber, String postCode, String city) {
+  /**
+   * Builds an address string based on the provided street, house number, postal code, and city.
+   *
+   * @param street     The name of the street (optional).
+   * @param houseNumber The house number (optional).
+   * @param postCode    The postal code (not used).
+   * @param city        The name of the city (optional).
+   * @return The constructed address string.
+   */
+  String buildAddress(String street, String houseNumber, String postCode, String city) {
     StringBuilder stringBuilder = new StringBuilder();
     if (StringUtils.isNotBlank(houseNumber)) {
       stringBuilder = new StringBuilder();

@@ -18,6 +18,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * This class provides methods to retrieve PostCodeDetails based on post code and year.
+ */
 @Slf4j
 @Service
 @AllArgsConstructor
@@ -26,6 +29,13 @@ public class PostCodeService {
     private final PostCodeRepository repository;
     private final PostCodeEntityMapper postCodeEntityMapper;
 
+    /**
+     * Retrieves a set of PostCodeDetails based on the given post code and an optional year.
+     *
+     * @param postCode The post code to search for.
+     * @param year     (Optional) The year to filter the results. If not provided, the current year is used.
+     * @return A set of PostCodeDetails that match the given post code and year (if provided).
+     */
     public Set<PostCodeDetails> getByPostCode(final String postCode, final Optional<Year> year) {
         if (postCode == null || StringUtils.isEmpty(postCode)) {
             return Collections.EMPTY_SET;
@@ -35,6 +45,13 @@ public class PostCodeService {
         return collect;
 
     }
+    /**
+     * Retrieves a set of PostCodeDetails based on the given post code and an optional year.
+     *
+     * @param postCode The post code to search for.
+     * @param year     (Optional) The year to filter the results. If not provided, the current year is used.
+     * @return A set of PostCodeDetails that match the given post code and year (if provided).
+     */
     public Set<PostCodeDetails> searchByPostCode(final String postCode, final Optional<Year> year) {
         if (postCode == null || StringUtils.isEmpty(postCode)) {
             return Collections.EMPTY_SET;

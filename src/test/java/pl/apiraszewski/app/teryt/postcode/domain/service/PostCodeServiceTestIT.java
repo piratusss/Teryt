@@ -12,8 +12,6 @@ import java.time.Year;
 import java.util.Optional;
 import java.util.Set;
 
-@SpringBootTest
-@ActiveProfiles("test")
 class PostCodeServiceTestIT extends BaseIT {
 
   @Autowired

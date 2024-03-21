@@ -74,6 +74,16 @@ public class TercService {
     return districts.stream().map(TercEntity::toTercDetails).collect(Collectors.toSet());
   }
 
+  /**
+   * Retrieves the communes belonging to the specified TercCode and optional year.
+   *
+   * @param tercCode     the TercCode representing the voivodeship, district, and commune.
+   * @param optionalYear the Optional representing the year. If present, filters the communes by year.
+   * @param simc         the Boolean indicating whether to filter communes by level. If true, only communes
+   *                     with level code other than 3 will be returned. If false or null, all communes
+   *                     will be returned.
+   * @return the Set of TercDetails representing the communes.
+   */
   public Set<TercDetails> communes(@NotNull final TercCode tercCode, final Optional<Year> optionalYear, final Boolean simc) {
     Year year = determineYear(optionalYear);
     final Set<TercEntity> communes =
@@ -91,6 +101,15 @@ public class TercService {
 
   }
 
+  /**
+   * Finds and returns a set of TercDetails objects that match the given partialCode and optionalYear.
+   *
+   * @param partialCode The partial code to match against. Should be a string containing at least two digits.
+   * @param optionalYear An optional Year object to filter the results by. If present, only TercDetails objects with
+   *                     a matching year will be included in the result set.
+   * @return A set of TercDetails objects that match the given partialCode and optionalYear. If no matching
+   *         objects are found, an empty set is returned.
+   */
   public Set<TercDetails> match(final String partialCode, final Optional<Year> optionalYear) {
     final Matcher matcher = Pattern.compile("(\\d{2,}+).*").matcher(partialCode);
     if (!matcher.find()) {
@@ -103,6 +122,13 @@ public class TercService {
     }
   }
 
+  /**
+   * Retrieves the TercDetails based on the given TercCode and optional Year.
+   *
+   * @param tercCode The TercCode to retrieve TercDetails for.
+   * @param optionalYear The optional Year to consider for the retrieval. If not provided, the default year will be used.
+   * @return The TercDetails object if found, null otherwise.
+   */
   public TercDetails getByTercCode(final TercCode tercCode, final Optional<Year> optionalYear) {
     log.debug(" getByTercCode Terc code " + tercCode);
     Year year = determineYear(optionalYear);
@@ -127,6 +153,14 @@ public class TercService {
     return null;
   }
 
+  /**
+   * Searches for Terc details based on the search name and an optional year.
+   *
+   * @param search          The search name to filter the results by.
+   * @param optionalYear    The optional year to further filter the results by.
+   * @return A list of TercDetails objects that match the search criteria.
+   * @throws IllegalArgumentException if the search name is empty.
+   */
   public List<TercDetails> search(final Optional<String> search, final Optional<Year> optionalYear) {
     if (search.isEmpty()) {
       throw new IllegalArgumentException();
@@ -135,6 +169,13 @@ public class TercService {
     return districts.stream().map(TercEntity::toTercDetails).collect(Collectors.toList());
   }
 
+  /**
+   * Retrieves a list of commune details with their parent entities, based on the specified TERC code and optional year.
+   *
+   * @param terc          an optional TERC code used to filter the communes. If present, the method will only return communes with the specified TERC code.
+   * @param optionalYear  an optional year used to filter the communes. If present, the method will only return communes from the specified year.
+   * @return the list of commune details, including the TERC code, name, voivodeship, district, and category.
+   */
   public List<CommuneDetails> getCommunesListWithParent(final Optional<String> terc, final Optional<Year> optionalYear) {
     final Year year = determineYear(optionalYear);
     final List<CommuneProjection> districts;
@@ -155,7 +196,8 @@ public class TercService {
 
   private Year determineYear(Optional<Year> optionalYear) {
     if (optionalYear.isPresent()) {
-      if (!repository.existsByIdYear(optionalYear.get())) {
+      boolean isYearExists = repository.existsByIdYear(optionalYear.get());
+      if (!isYearExists) {
         throw new YearDataNotExistsException("Not found data in TERC for year: " + optionalYear.get(), UUID.randomUUID());
       } else {
         return optionalYear.get();

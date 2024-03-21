@@ -1,6 +1,10 @@
 package pl.apiraszewski.app.teryt;
 
+import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.MOCK;
+
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -12,7 +16,9 @@ import org.testcontainers.containers.PostgreSQLContainer;
  */
 @Slf4j
 @Transactional
-@ActiveProfiles("test")
+@ActiveProfiles("testIT")
+@AutoConfigureMockMvc
+@SpringBootTest(webEnvironment = MOCK, classes = TerytApplication.class)
 public abstract class BaseIT {
 
   static final PostgreSQLContainer postgreSQLContainer;

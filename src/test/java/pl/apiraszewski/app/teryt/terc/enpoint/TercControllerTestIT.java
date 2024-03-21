@@ -29,11 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@RunWith(SpringRunner.class)
-@SpringBootTest(webEnvironment = MOCK, //MOCK
-                classes = TerytApplication.class)
-@AutoConfigureMockMvc
-@Transactional
+
 class TercControllerTestIT extends BaseIT {
 
   @Autowired

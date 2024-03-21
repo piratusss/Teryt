@@ -1,5 +1,11 @@
 package pl.apiraszewski.app.teryt.border.endpoint;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +36,21 @@ public class BorderController {
 
   private final BorderResponseMapper borderResponseMapper;
 
+  /**
+   * Retrieves the list of voivodeships with their respective borders.
+   *
+   * @param year an optional parameter representing the year for which the borders are requested
+   * @return a ResponseEntity containing the BorderListResponse with the list of voivodeships and their borders
+   */
+  @Operation(summary = "Retrieve voivodeships' borders")
+  @ApiResponses(value = {
+      @ApiResponse(responseCode = "200",
+                   description = "Found the voivodeships",
+                   content = { @Content(mediaType = "application/json",
+                                        schema = @Schema(implementation = BorderListResponse.class)) }),
+      @ApiResponse(responseCode = "404", description = "Voivodeships not found",
+                   content = @Content)
+  })
   @GetMapping("/voivodeships")
   public ResponseEntity<BorderListResponse> getVoivodeships(@RequestParam(required = false) Optional<Integer> year) {
     List<Border> voivodeships = this.borderService.voivodeships(Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
@@ -37,6 +58,29 @@ public class BorderController {
     return ResponseEntity.ok(borderListResponse);
   }
 
+  /**
+   * Retrieves the districts within a given voivodeship.
+   *
+   * @param voivodeshipId the identifier of the voivodeship for which to retrieve the districts
+   * @param year          the optional year parameter for filtering the districts by a specific year
+   * @return the ResponseEntity containing the BorderListResponse of districts within the voivodeship
+   */
+  @Operation(
+      summary = "Retrieve districts for a specific voivodeship",
+      responses = {
+          @ApiResponse(responseCode = "200", description = "List of districts retrieved",
+                       content = @Content(mediaType = "application/json",
+                                          schema = @Schema(implementation = BorderListResponse.class))),
+          @ApiResponse(responseCode = "400", description = "Invalid voivodeship entered",
+                       content = @Content),
+          @ApiResponse(responseCode = "404", description = "Voivodeship not found",
+                       content = @Content)
+      },
+      parameters = {
+          @Parameter(name = "voivodeshipId", description = "Unique ID of the voivodeship to retrieve"),
+          @Parameter(name = "year", description = "Optional year filter, to retrieve districts of the specific year")
+      }
+  )
   @GetMapping("/voivodeships/{voivodeshipId}/districts")
   public ResponseEntity<BorderListResponse> getDistricts(@PathVariable String voivodeshipId, @RequestParam(required = false) Optional<Integer> year) {
     List<Border> districts = this.borderService.districts(new TercCode(voivodeshipId), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
@@ -44,6 +88,15 @@ public class BorderController {
     return ResponseEntity.ok(borderListResponse);
   }
 
+  /**
+   * Retrieves the list of communes based on the given voivodeship and district IDs.
+   *
+   * @param voivodeshipId The ID of the voivodeship.
+   * @param districtId    The ID of the district.
+   * @param year          The optional year parameter used for filtering the communes. If provided, only communes from the specified year will be returned. If
+   *                      not provided, all communes will be returned.
+   * @return A ResponseEntity containing the list of communes as a BorderListResponse object.
+   */
   @GetMapping("/voivodeships/{voivodeshipId}/districts/{districtId}/communes")
   public ResponseEntity<BorderListResponse> getCommunes(@PathVariable String voivodeshipId, @PathVariable String districtId,
       @RequestParam(required = false) Optional<Integer> year) {

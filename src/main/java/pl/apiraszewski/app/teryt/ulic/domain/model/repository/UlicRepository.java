@@ -10,6 +10,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+/**
+ * The UlicRepository interface provides methods to access and manipulate UlicEntity objects.
+ * It extends the JpaRepository interface, which provides generic CRUD operations on UlicEntity objects.
+ */
 public interface UlicRepository extends JpaRepository<UlicEntity, UlicEntityPK> {
 
     Set<UlicEntity> findByVoivodeshipAndIdYear(String voivodeship, Year year);

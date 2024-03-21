@@ -24,28 +24,22 @@ import java.util.stream.Collectors;
 public interface TercMapper {
 
     TercMapper TERC_MAPPER = Mappers.getMapper(TercMapper.class);
+
     default TercResponse toTercResponse(TercDetails tercDetails) {
         TercResponse response = new TercResponse();
-        response.setId(tercDetails.code().toString());
-        response.setName(capitalizeIfNeeded(tercDetails.name()));
-        response.setLevelName(capitalizeIfNeeded(tercDetails.level().getName()));
-//        response.setLevelCode(tercDetails.getLevel().getCode().orElse(null));
-        return response;
+        return populateTercResponse(tercDetails, response);
     }
 
     default TercWithPathResponse toTercWithPathResponse(TercDetails tercDetails) {
         TercWithPathResponse response = new TercWithPathResponse();
-        response.setId(tercDetails.code().toString());
-        response.setName(capitalizeIfNeeded(tercDetails.name()));
-        response.setLevelName(capitalizeIfNeeded(tercDetails.level().getName()));
-        return response;
+        return (TercWithPathResponse) populateTercResponse(tercDetails, response);
     }
 
     default TercDetailResponse toTercDetailsResponse(TercDetails tercDetails) {
         TercDetailResponse response = new TercDetailResponse();
+        response.setLevel(tercDetails.level());
         response.setId(tercDetails.code().toString());
         response.setName(capitalizeIfNeeded(tercDetails.name()));
-        response.setLevel(tercDetails.level());
         return response;
     }
 
@@ -56,21 +50,7 @@ public interface TercMapper {
         return response;
     }
 
-    private String capitalizeIfNeeded(String name) {
-        if (allLettersUpperCase(name)) {
-            return StringUtils.capitalize(name.toLowerCase());
-        } else {
-            return name;
-        }
-    }
-
-    private boolean allLettersUpperCase(String name) {
-        return name.chars().filter(Character::isAlphabetic).allMatch(Character::isUpperCase);
-    }
-
-
     default CommuneDetailListResponse toCommuneDetailListResponse(List<CommuneDetails> terc) {
-
         if (terc == null) {
             return new CommuneDetailListResponse(new LinkedList<>());
         }
@@ -78,7 +58,6 @@ public interface TercMapper {
         CommuneDetailListResponse response = new CommuneDetailListResponse();
         response.setItems(items);
         return response;
-
 
     }
 
@@ -102,5 +81,22 @@ public interface TercMapper {
             .source("TERC")
             .build();
     }
+    private String capitalizeIfNeeded(String name) {
+        if (allLettersUpperCase(name)) {
+            return StringUtils.capitalize(name.toLowerCase());
+        } else {
+            return name;
+        }
+    }
 
+    private boolean allLettersUpperCase(String name) {
+        return name.chars().filter(Character::isAlphabetic).allMatch(Character::isUpperCase);
+    }
+
+    private TercResponse populateTercResponse(TercDetails tercDetails, TercResponse response) {
+        response.setId(tercDetails.code().toString());
+        response.setName(capitalizeIfNeeded(tercDetails.name()));
+        response.setLevelName(capitalizeIfNeeded(tercDetails.level().getName()));
+        return response;
+    }
 }

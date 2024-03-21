@@ -24,6 +24,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
+/**
+ * The UlicImportService class is responsible for importing ULIC data from a CSV file.
+ */
 @AllArgsConstructor
 @Service
 @Slf4j

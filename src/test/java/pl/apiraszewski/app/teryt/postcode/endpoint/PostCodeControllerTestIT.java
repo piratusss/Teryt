@@ -21,11 +21,6 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@RunWith(SpringRunner.class)
-@SpringBootTest(webEnvironment = MOCK, //MOCK
-                classes = TerytApplication.class)
-@AutoConfigureMockMvc
-@Transactional
 class PostCodeControllerTestIT extends BaseIT {
 
   @Autowired

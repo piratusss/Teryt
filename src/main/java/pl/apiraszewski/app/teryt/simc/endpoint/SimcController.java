@@ -99,6 +99,16 @@ public class SimcController {
     final Set<SimcDetails> cities = this.simcService.districtCities(voivodeshipId, districtId, Optional.ofNullable(getQueryYear(year)), basic);
     return ResponseEntity.ok(mapCitiesToResponse(cities));
   }
+  /**
+   * Retrieves cities by community.
+   *
+   * @param voivodeshipId The ID of the voivodeship.
+   * @param districtId    The ID of the district.
+   * @param communesId    The ID of the community.
+   * @param year          An optional parameter specifying the year of data collection.
+   * @param basic         A boolean parameter indicating whether to return basic details or full details of the cities.
+   * @return A ResponseEntity containing a SimcListResponse, which holds a list of cities in the specified community.
+   */
   @Operation(summary = "Retrieve cities by community",
              responses = {
                  @ApiResponse(responseCode = "200", description = "A list of cities"),
@@ -146,6 +156,14 @@ public class SimcController {
     return ResponseEntity.ok(mapCitiesToResponse(cities));
   }
 
+  /**
+   * Searches for cities based on the given parameters.
+   *
+   * @param year (optional) The year of the cities to search for
+   * @param phrase (required) The search term to match against city names
+   * @param basic (optional) A flag indicating whether to return basic city details or full details. Defaults to false.
+   * @return A ResponseEntity containing a SimcListResponse, which holds a list of cities matching the search criteria
+   */
   @GetMapping(value = "/search")
   public ResponseEntity<SimcListResponse> search(@RequestParam(required = false) Optional<Integer> year,
       @RequestParam(required = true) Optional<String> phrase,

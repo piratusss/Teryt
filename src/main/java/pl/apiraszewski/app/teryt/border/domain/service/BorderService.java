@@ -20,6 +20,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Service class for retrieving border information.
+ */
 @Service
 @AllArgsConstructor
 @Slf4j
@@ -33,6 +36,12 @@ public class BorderService {
 
   private final CacheStore<List<Border>> voivodeshipsBorderCache;
 
+  /**
+   * Retrieves the borders of voivodeships.
+   *
+   * @param optionalYear an optional Year representing the specific year for which the voivodeships borders are requested. If not provided, the current year will be used.
+   * @return a List of Border objects representing the borders of the voivodeships.
+   */
   public List<Border> voivodeships(Optional<Year> optionalYear) {
 
     Set<TercDetails> voivodeships = tercService.voivodeships(optionalYear);
@@ -43,6 +52,13 @@ public class BorderService {
     return borderEntityToBorderMapper.mapBorderEntityToBorder(byTercCodeIn);
   }
 
+  /**
+   * Retrieves the borders of districts.
+   *
+   * @param tercCode      The TercCode object representing the voivodeship part and district part.
+   * @param optionalYear An optional Year object representing the year (can be empty).
+   * @return A List of Border objects representing the borders of the districts.
+   */
   public List<Border> districts(@NotNull TercCode tercCode, Optional<Year> optionalYear) {
     Set<TercDetails> districts = tercService.districts(tercCode, optionalYear);
     Set<TercCode> collect = districts.stream()
@@ -52,6 +68,13 @@ public class BorderService {
     return borderEntityToBorderMapper.mapBorderEntityToBorder(byTercCodeIn);
   }
 
+  /**
+   * Retrieves a list of Border objects representing the communes.
+   *
+   * @param tercCode      the TercCode object representing the code for the commune's location
+   * @param optionalYear  an Optional object representing the year for which the communes should be retrieved (optional)
+   * @return a List of Border objects representing the communes
+   */
   public List<Border> communes(@NotNull TercCode tercCode, Optional<Year> optionalYear) {
     Set<TercDetails> communes = tercService.communes(tercCode, optionalYear, false);
     Set<TercCode> collect = communes.stream()
@@ -61,12 +84,29 @@ public class BorderService {
     return borderEntityToBorderMapper.mapBorderEntityToBorder(byTercCodeIn);
   }
 
+  /**
+   * Retrieves the Border by the specified TercCode.
+   *
+   * @param tercCode The TercCode used to retrieve the Border.
+   * @param optionalYear Optional parameter representing the year.
+   * @return The Border object associated with the specified TercCode.
+   */
   public Border getByTercCode(TercCode tercCode, Optional<Year> optionalYear) {
     TercDetails byTercCode = tercService.getByTercCode(tercCode, optionalYear);
     List<BorderEntity> borderEntities = borderRepository.findByTercCodeIn(Collections.singleton(byTercCode.code()));
     return borderEntityToBorderMapper.mapBorderEntityToBorder(borderEntities.get(0));
   }
 
+  /**
+   * Finds the TercCode by the given tercCode and optional year.
+   *
+   * @param tercCode The tercCode to search for.
+   *
+   * @param optionalYear The optional year to filter the border entities. It is an Optional object
+   *                     which may or may not contain a Year object.
+   *
+   * @return The TercCode value if found, null otherwise.
+   */
   public String findByTercCode(String tercCode, Optional<Year> optionalYear) {
     List<BorderEntity> borderEntities = borderRepository.findByTercCode(tercCode);
     if (borderEntities != null && !borderEntities.isEmpty()) {

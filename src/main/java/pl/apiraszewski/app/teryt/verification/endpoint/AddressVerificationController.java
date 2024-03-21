@@ -22,6 +22,6 @@ public class AddressVerificationController {
 
     @PostMapping()
     public List<AddressVerificationResponse> verifyAddress(@RequestBody AddressVerificationRequest request) {
-        return addressVerificationService.verifyAddressExists(request);
+        return addressVerificationService.getAddressExistenceVerification(request);
     }
 }

@@ -4,6 +4,9 @@ import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 
+/**
+ * The TercCodeConverter class is an implementation of the AttributeConverter interface to convert TercCode objects to String representation and vice versa.
+ */
 @Converter(autoApply = true)
 public class TercCodeConverter implements AttributeConverter<TercCode, String> {
 

@@ -21,6 +21,9 @@ import pl.apiraszewski.app.teryt.country.endpoint.model.CountryListResponse;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * The CountryController class provides API endpoints for retrieving country information.
+ */
 @RestController
 @Slf4j
 @AllArgsConstructor
@@ -31,6 +34,11 @@ public class CountryController {
   private final CountryService countryService;
 
 
+  /**
+   * Retrieves all country details from the database.
+   *
+   * @return The ResponseEntity object containing the CountryListResponse representing all the countries.
+   */
   @Operation(summary = "Get all countries")
   @ApiResponses()
   @GetMapping(value = "")
@@ -40,6 +48,17 @@ public class CountryController {
     return ResponseEntity.ok(countryListResponse);
   }
 
+  /**
+   * Searches for country details based on the given search phrase and language.
+   * If the language is English, it searches for country details by English name.
+   * If the language is not provided or not English, it searches for country details by Polish name.
+   *
+   * @param phrase An Optional string representing the search phrase.
+   * @param lang   An Optional string representing the language.
+   *               Allowed values are "pl" and "en".
+   *               If the language is not provided or not English, Polish name search will be performed.
+   * @return A ResponseEntity object containing the CountryListResponse representing the countries that match the search criteria.
+   */
   @ApiResponses()
   @GetMapping(value = "/search")
   public ResponseEntity<CountryListResponse> search(@Parameter(description = "phrase", required = true) @RequestParam(required = true) Optional<String> phrase,

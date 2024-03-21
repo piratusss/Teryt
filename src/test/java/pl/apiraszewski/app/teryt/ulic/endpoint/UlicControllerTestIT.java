@@ -16,10 +16,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-@Transactional
-@SpringBootTest(webEnvironment = MOCK, classes = TerytApplication.class)
-@ActiveProfiles("test")
+
 public class UlicControllerTestIT extends BaseIT {
 
   @Autowired

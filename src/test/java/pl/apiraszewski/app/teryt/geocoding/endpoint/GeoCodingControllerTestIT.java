@@ -26,12 +26,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@RunWith(SpringRunner.class)
-@SpringBootTest(
-    webEnvironment = MOCK, //MOCK
-    classes = TerytApplication.class)
-@AutoConfigureMockMvc
-@Transactional
+
 class GeoCodingControllerTestIT extends BaseIT {
 
   @Autowired
@@ -57,7 +52,7 @@ class GeoCodingControllerTestIT extends BaseIT {
 
   @Test()
    void testFindAddressGeneral() throws Exception {
-    Mockito.when(nominatimService.search(any())).thenReturn(List.of(new Address(), new Address()));
+    Mockito.when(nominatimService.search(any())).thenReturn(List.of(Address.builder().build(), Address.builder().build()));
     MvcResult mvcResult = mockMvc.perform(get("/v1/geocoding/general?address=Warszawa")).
         andExpect(status().isOk()).
         andReturn();
@@ -69,7 +64,7 @@ class GeoCodingControllerTestIT extends BaseIT {
 
   @Test()
    void testFindAddress() throws Exception {
-    Mockito.when(nominatimService.search(any())).thenReturn(List.of(new Address(), new Address(), new Address()));
+    Mockito.when(nominatimService.search(any())).thenReturn(List.of(Address.builder().build(), Address.builder().build(), Address.builder().build()));
     MvcResult mvcResult = mockMvc.perform(get("/v1/geocoding?city=Warszawa&street=Królewska&house_number=1")).
         andExpect(status().isOk()).
         andReturn();

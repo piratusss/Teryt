@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import pl.apiraszewski.app.teryt.terc.domain.model.CommuneDetails;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
+import pl.apiraszewski.app.teryt.terc.domain.model.enums.TercLevel;
 import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
 import pl.apiraszewski.app.teryt.terc.enpoint.model.CommuneDetailListResponse;
 import pl.apiraszewski.app.teryt.terc.enpoint.model.TercDetailResponse;
@@ -46,7 +47,8 @@ public class TercController {
    * @param year an optional representing the year of the Terc bases
    * @return a ResponseEntity containing a TercListResponse object
    */
-  @Operation(summary = "Retrieve a list of all voivodeships", description = "An optional year parameter can be provided to filter the voivodeships by the year of the Terc bases")
+  @Operation(summary = "Retrieve a list of all voivodeships",
+             description = "An optional year parameter can be provided to filter the voivodeships by the year of the Terc bases")
   @ApiResponses(value = {
       @ApiResponse(responseCode = "200", description = "Success"),
       @ApiResponse(responseCode = "404", description = "Not found"),
@@ -61,8 +63,8 @@ public class TercController {
   /**
    * Get all districts in voivodeship.
    *
-   * @param voivodeshipId            Voivodeship Id. Integer value. (required)
-   * @param year                     The year of Terc bases. If the value is empty, it will get the data from the last one available. (optional)
+   * @param voivodeshipId Voivodeship Id. Integer value. (required)
+   * @param year          The year of Terc bases. If the value is empty, it will get the data from the last one available. (optional)
    * @return ResponseEntity containing a TercListResponse object.
    */
   @Operation(summary = "Get all districts in voivodeship")
@@ -108,11 +110,10 @@ public class TercController {
   }
 
   /**
-   * This method retrieves Terc details based on the provided year and tercCode. The year parameter is optional
-   * and represents the year of the Terc bases. The tercCode parameter is a string representing the tercCode.
-   * If the tercCode does not match a specific pattern, a ResponseEntity with a not found status is returned.
-   * If no Terc details are found for the given tercCode and year, a ResponseEntity with a not found status is returned.
-   * Otherwise, the Terc details are mapped to a TercDetailResponse object using the TERC_MAPPER and returned as a ResponseEntity.
+   * This method retrieves Terc details based on the provided year and tercCode. The year parameter is optional and represents the year of the Terc bases. The
+   * tercCode parameter is a string representing the tercCode. If the tercCode does not match a specific pattern, a ResponseEntity with a not found status is
+   * returned. If no Terc details are found for the given tercCode and year, a ResponseEntity with a not found status is returned. Otherwise, the Terc details
+   * are mapped to a TercDetailResponse object using the TERC_MAPPER and returned as a ResponseEntity.
    *
    * @param year     an optional representing the year of the Terc bases
    * @param tercCode a string representing the tercCode
@@ -184,7 +185,7 @@ public class TercController {
   public ResponseEntity<TercListWithPathResponse> searchWithPath(
       @Parameter(description = "The year of Terc bases. If the value is empty, it will get the data from the last one available  ") @RequestParam(required = false) Optional<Integer> year,
       @RequestParam(required = false) Optional<String> phrase, @RequestParam(required = true, defaultValue = "false") Boolean communesLimit) {
-    final List<TercDetails> terc = this.tercService.search(phrase, Optional.ofNullable(getQueryYear(year.get())));
+    final List<TercDetails> terc = this.tercService.search(phrase, Optional.ofNullable(getQueryYear(year.orElse(null))));
     final TercListWithPathResponse tercListResponse = new TercListWithPathResponse();
     tercListResponse.setItems(new LinkedList<>());
     addTercPath(year, communesLimit, terc, tercListResponse);
@@ -207,35 +208,52 @@ public class TercController {
    */
   private void addTercPath(Optional<Integer> year, Boolean communesLimit, List<TercDetails> terc, TercListWithPathResponse tercListResponse) {
     for (TercDetails tercDetails : terc) {
-      final TercWithPathResponse tercResponse = TERC_MAPPER.toTercWithPathResponse(tercDetails);
+      TercWithPathResponse tercResponse = TERC_MAPPER.toTercWithPathResponse(tercDetails);
+      if (tercDetails.level().equals(TercLevel.VOIVODESHIP)) {
 
-      switch (tercDetails.level()) {
-        case VOIVODESHIP:
-          // No operations defined yet.
-          break;
-        case DISTRICT:
-        case CAPITAL_AS_DISTRICT:
-        case CITY_AS_DISTRICT:
-          tercResponse.setVoivodeshipName(getTercName(tercDetails.code().voivodeship(), year));
-          break;
-        default:
-          String tercCodeString = tercDetails.code().toString();
-          if (communesLimit) {
-            boolean isLimitExceeded = tercListResponse.getItems().stream().anyMatch(tercWithPathResponse -> tercWithPathResponse.getId().length() == 6 &&
-                tercCodeString.length() == 7 && tercWithPathResponse.getId().equalsIgnoreCase(tercCodeString.substring(0, 6)));
-            if (!isLimitExceeded) {
-              continue;
+      } else if (tercDetails.level().equals(TercLevel.DISTRICT) || tercDetails.level().equals(TercLevel.CAPITAL_AS_DISTRICT) || tercDetails.level()
+          .equals(TercLevel.CITY_AS_DISTRICT)) {
+        TercDetails byTercCode = tercService.getByTercCode(tercDetails.code().voivodeship(), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
+        if (byTercCode != null) {
+          tercResponse.setVoivodeshipName(byTercCode.name());
+        }
+
+      } else {
+
+        if (communesLimit) {
+          boolean b = tercListResponse.getItems().stream().anyMatch(tercWithPathResponse -> {
+
+            if (tercWithPathResponse.getId().length() != 6) {
+              return false;
             }
-          }
+            if (tercDetails.code().toString().length() != 7) {
+              return false;
+            }
+            if (tercWithPathResponse.getId().equalsIgnoreCase(tercDetails.code().toString().substring(0, 6))) {
+              return true;
+            }
+            return false;
 
-          tercResponse.setVoivodeshipName(getTercName(tercDetails.code().voivodeship(), year));
-          tercResponse.setDistrictName(getTercName(tercDetails.code().district().get(), year));
-          if (communesLimit) {
-            tercResponse.setId(tercCodeString.substring(0, 6));
+          });
+
+          if (b) {
+            continue;
           }
-          break;
+        }
+        TercDetails byTercCode = tercService.getByTercCode(tercDetails.code().voivodeship(), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
+        if (byTercCode != null) {
+          tercResponse.setVoivodeshipName(byTercCode.name());
+        }
+        byTercCode = tercService.getByTercCode(tercDetails.code().district().get(), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
+        if (byTercCode != null) {
+          tercResponse.setDistrictName(byTercCode.name());
+        }
+
+        if (communesLimit) {
+          tercResponse.setId(tercResponse.getId().substring(0, 6));
+        }
+
       }
-
       tercListResponse.getItems().add(tercResponse);
     }
   }

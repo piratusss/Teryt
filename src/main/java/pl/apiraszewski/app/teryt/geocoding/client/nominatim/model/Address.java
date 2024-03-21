@@ -23,6 +23,9 @@ package pl.apiraszewski.app.teryt.geocoding.client.nominatim.model;
  */
 
 import com.google.gson.annotations.SerializedName;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
 import org.locationtech.jts.geom.Geometry;
 
 
@@ -75,6 +78,8 @@ import java.io.Serializable;
  * 
  * @author Jérémie Huchet
  */
+@Builder
+@AllArgsConstructor
 public final class Address implements Serializable {
 
     /** The OpenStreetMap place id. */
@@ -147,6 +152,9 @@ public final class Address implements Serializable {
     /** The polygon as a WKT string */
     @SerializedName("geotext")
     private String wkt;
+
+    public Address() {
+    }
 
     /**
      * Gets the OpenStreetMap place id.
