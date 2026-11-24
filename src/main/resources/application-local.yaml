@@ -3,6 +3,8 @@ eureka:
     enabled: false
 spring:
   cloud:
+    config:
+      enabled: false
     loadbalancer:
       enabled: false
   datasource:
@@ -19,7 +21,8 @@ spring:
       enabled: true
       max-file-size: 150MB
       max-request-size: 150MB
-
-
-logging:
-  config: classpath:logback-spring.xml
+  security:
+    user:
+      name: ${APP_ADMIN_USER:admin}
+      password: ${APP_ADMIN_PASSWORD:admin}
+      roles: ADMIN

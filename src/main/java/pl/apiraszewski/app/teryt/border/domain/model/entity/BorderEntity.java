@@ -5,7 +5,6 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
 import lombok.Data;
-import org.hibernate.annotations.GenericGenerator;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 
 import java.util.UUID;
@@ -16,8 +15,7 @@ import java.util.UUID;
 public class BorderEntity implements Serializable {
 
     @Id
-    @GeneratedValue(generator = "uuid2")
-    @GenericGenerator(name = "uuid2", strategy = "org.hibernate.id.UUIDGenerator")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID uuid;
 
     @NotNull

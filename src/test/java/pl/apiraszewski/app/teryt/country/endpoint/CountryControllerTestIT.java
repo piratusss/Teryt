@@ -50,7 +50,7 @@ class CountryControllerTestIT extends BaseIT {
   @Test()
   void testSearchCountryPl() throws Exception {
 
-    MvcResult mvcResult = mockMvc.perform(get("/v1/countries/search?phrase=Polska")).
+    MvcResult mvcResult = mockMvc.perform(get("/v1/countries/search?phrase=Polska&lang=pl")).
         andExpect(status().isOk()).
         andReturn();
     String contentAsString = mvcResult.getResponse().getContentAsString();

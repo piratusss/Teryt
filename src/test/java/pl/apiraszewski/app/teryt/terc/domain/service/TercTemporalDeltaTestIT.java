@@ -1,0 +1,92 @@
+package pl.apiraszewski.app.teryt.terc.domain.service;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import pl.apiraszewski.app.teryt.BaseIT;
+import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
+import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
+import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
+import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercYearRepository;
+
+import java.io.StringReader;
+import java.time.Year;
+import java.util.Optional;
+
+class TercTemporalDeltaTestIT extends BaseIT {
+
+    @Autowired
+    private TercImportService importService;
+
+    @Autowired
+    private TercService tercService;
+
+    @Autowired
+    private TercRepository tercRepository;
+
+    @Autowired
+    private TercYearRepository tercYearRepository;
+
+    @Test
+    void testDeltaImportAndTemporalQuerying() throws Exception {
+        // Initial CSV for 2022 with 3 records:
+        // 1) 9901011 - "Wieś A" (gmina wiejska)
+        // 2) 9901021 - "Miasto B" (miasto)
+        // 3) 9901031 - "Do Usuniecia C" (gmina wiejska)
+        String csv2022 = "WOJ;POW;GMI;RODZ;NAZWA;NAZWA_DOD;STAN_NA\n" +
+                "99;01;01;1;Wieś A;gmina wiejska;2022-01-01\n" +
+                "99;01;02;1;Miasto B;miasto;2022-01-01\n" +
+                "99;01;03;1;Do Usuniecia C;gmina wiejska;2022-01-01\n";
+
+        importService.importTerc(new StringReader(csv2022));
+
+        Assertions.assertTrue(tercYearRepository.existsById(Year.of(2022)));
+        TercDetails wiesA2022 = tercService.getByTercCode(new TercCode("9901011"), Optional.of(Year.of(2022)));
+        Assertions.assertNotNull(wiesA2022);
+        Assertions.assertEquals("Wieś A", wiesA2022.name());
+
+        // Delta CSV for 2025:
+        // 1) 9901011 - Unchanged ("Wieś A")
+        // 2) 9901021 - Modified name ("Miasto B Nowe")
+        // 3) 9901031 - Deleted (missing in 2025)
+        // 4) 9901041 - New record ("Nowa Gmina D")
+        String csv2025 = "WOJ;POW;GMI;RODZ;NAZWA;NAZWA_DOD;STAN_NA\n" +
+                "99;01;01;1;Wieś A;gmina wiejska;2025-01-01\n" +
+                "99;01;02;1;Miasto B Nowe;miasto;2025-01-01\n" +
+                "99;01;04;1;Nowa Gmina D;gmina wiejska;2025-01-01\n";
+
+        importService.importTerc(new StringReader(csv2025));
+
+        Assertions.assertTrue(tercYearRepository.existsById(Year.of(2025)));
+
+        // Verification 1: Unchanged record (9901011) has only 1 row in DB across both years
+        long wiesACount = tercRepository.findAll().stream()
+                .filter(e -> e.getCode().code().equals("9901011"))
+                .count();
+        Assertions.assertEquals(1, wiesACount, "Unchanged record should not be duplicated");
+
+        TercDetails wiesAIn2022 = tercService.getByTercCode(new TercCode("9901011"), Optional.of(Year.of(2022)));
+        TercDetails wiesAIn2025 = tercService.getByTercCode(new TercCode("9901011"), Optional.of(Year.of(2025)));
+        Assertions.assertEquals("Wieś A", wiesAIn2022.name());
+        Assertions.assertEquals("Wieś A", wiesAIn2025.name());
+
+        // Verification 2: Modified record (9901021) has 2 versions (old valid in 2022, new in 2025)
+        TercDetails miastoBIn2022 = tercService.getByTercCode(new TercCode("9901021"), Optional.of(Year.of(2022)));
+        TercDetails miastoBIn2025 = tercService.getByTercCode(new TercCode("9901021"), Optional.of(Year.of(2025)));
+        Assertions.assertEquals("Miasto B", miastoBIn2022.name());
+        Assertions.assertEquals("Miasto B Nowe", miastoBIn2025.name());
+
+        // Verification 3: Deleted record (9901031) exists in 2022 but not in 2025
+        TercDetails deletedIn2022 = tercService.getByTercCode(new TercCode("9901031"), Optional.of(Year.of(2022)));
+        TercDetails deletedIn2025 = tercService.getByTercCode(new TercCode("9901031"), Optional.of(Year.of(2025)));
+        Assertions.assertNotNull(deletedIn2022);
+        Assertions.assertNull(deletedIn2025);
+
+        // Verification 4: New record (9901041) exists in 2025 but not in 2022
+        TercDetails newIn2022 = tercService.getByTercCode(new TercCode("9901041"), Optional.of(Year.of(2022)));
+        TercDetails newIn2025 = tercService.getByTercCode(new TercCode("9901041"), Optional.of(Year.of(2025)));
+        Assertions.assertNull(newIn2022);
+        Assertions.assertNotNull(newIn2025);
+        Assertions.assertEquals("Nowa Gmina D", newIn2025.name());
+    }
+}

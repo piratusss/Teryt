@@ -21,6 +21,10 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * This class is used to test the functionality of the BorderController class.
+ * It performs integration tests for the API endpoints related to borders.
+ */
 @RunWith(SpringRunner.class)
 @SpringBootTest(
     webEnvironment = MOCK, //MOCK
@@ -35,6 +39,15 @@ class BorderControllerTestIT extends BaseIT {
   @Autowired
   private ObjectMapper objectMapper;
 
+  /**
+   * This method is used to test the functionality of the `getBorder` endpoint.
+   * It performs a GET request to "/v1/border/1815" using the `mockMvc` object.
+   * It expects the response status to be "isOk".
+   * It then retrieves the response content as a String and deserializes it into a `BorderResponse` object using the `objectMapper`.
+   * Assertions are made to ensure that the `borderResponse` object and its properties are not null.
+   *
+   * @throws Exception if there is an error during the test
+   */
   @Test()
   void testGetBorder() throws Exception {
 

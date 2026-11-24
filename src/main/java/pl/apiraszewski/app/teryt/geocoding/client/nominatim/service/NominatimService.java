@@ -3,10 +3,11 @@ package pl.apiraszewski.app.teryt.geocoding.client.nominatim.service;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
-import lombok.AllArgsConstructor;
+
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.client.HttpClient;
 import org.apache.http.impl.client.HttpClientBuilder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.client.JsonNominatimClient;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.client.NominatimClient;
@@ -21,32 +22,21 @@ import pl.apiraszewski.app.teryt.geocoding.client.nominatim.model.Address;
  *
  * The NominatimService class uses the NominatimClient class to send requests to the Nominatim API and receive the search results.
  *
- * The email address used for the requests is set as a constant string in the class.
+ * The email address used for the requests is configurable via property nominatim.email.
  *
  * The class is annotated with @Service, indicating that it is a Spring service component.
  *
- * The class is dependent on the NominatimClient class, and the dependency is injected through constructor injection using the @AllArgsConstructor annotation provided by the Lombok
- * library.
- *
  * The class also uses the @Slf4j annotation to enable logging using the Simple Logging Facade for Java (SLF4J) library.
- *
- * Example usage:
- *
- * NominatimService nominatimService = new NominatimService();
- * List<Address> searchResults = nominatimService.search("New York");
- *
- * This example creates an instance of the NominatimService class and uses it to search for addresses containing the query "New York".
- * The search results are returned as a list of Address objects.
  *
  * @see NominatimServiceInterface
  * @see NominatimClient
  */
 @Service
-@AllArgsConstructor
 @Slf4j
 public class NominatimService implements NominatimServiceInterface {
 
-  private final String emailAddress = "test@test.pl";
+  @Value("${nominatim.email:contact@teryt.gov.pl}")
+  private String emailAddress;
 
   /**
    * This method returns an instance of the NominatimClient to interact with the Nominatim API.

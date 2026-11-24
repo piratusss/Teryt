@@ -1,8 +1,8 @@
 package pl.apiraszewski.app.teryt.terc.domain.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -13,37 +13,38 @@ import java.time.Year;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
-import pl.apiraszewski.app.teryt.infrastructure.config.CacheStore;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
-import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntityPK;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
+import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercYearRepository;
 
 public class TercServiceTest {
 
   @Test
   public void testDistricts() {
     TercRepository repository = mock(TercRepository.class);
+    TercYearRepository tercYearRepository = mock(TercYearRepository.class);
     TercCode tercCode = new TercCode("123456");
     Optional<Year> optionalYear = Optional.of(Year.now());
-    CacheStore<Set<TercDetails>> voivodeshipsCache = mock(CacheStore.class);
-    CacheStore<TercDetails> tercDetailsCache = mock(CacheStore.class);
-    CacheStore<Year> yearCache = mock(CacheStore.class);
-    TercService tercService = new TercService(repository, voivodeshipsCache, tercDetailsCache, yearCache);
+    TercService tercService = new TercService(repository, tercYearRepository);
+
     // Create dummy data
     TercEntity tercEntity = new TercEntity();
+    tercEntity.setId(UUID.randomUUID());
+    tercEntity.setCode(tercCode);
+    tercEntity.setYearFrom(optionalYear.get());
     tercEntity.setType("województwo");
-    tercEntity.setId(new TercEntityPK(tercCode, optionalYear.get()));
     Set<TercEntity> districtEntities = Stream.of(tercEntity).collect(Collectors.toSet());
 
-    when(repository.findByCommunityIsNullAndDistrictIsNotNullAndVoivodeshipAndIdYear(tercCode.voivodeshipPart(),
+    when(repository.findDistrictsByVoivodeshipAndYear(tercCode.voivodeshipPart(),
         optionalYear.get())).thenReturn(districtEntities);
 
-    when(repository.existsByIdYear(any(Year.class))).thenReturn(true);
+    when(tercYearRepository.existsById(any(Year.class))).thenReturn(true);
 
     Set<TercDetails> districts = tercService.districts(tercCode, optionalYear);
 
@@ -51,11 +52,7 @@ public class TercServiceTest {
     assertEquals(districtEntities.stream().map(TercEntity::toTercDetails).collect(Collectors.toSet()), districts, "District data should match");
 
     // verify that the repository is called with correct arguments
-    verify(repository).findByCommunityIsNullAndDistrictIsNotNullAndVoivodeshipAndIdYear(tercCode.voivodeshipPart(), optionalYear.get());
-    verify(voivodeshipsCache, times(0)).get(anyString());
-    verify(voivodeshipsCache, times(0)).add(anyString(), anySet());
-    verify(tercDetailsCache, times(0)).get(anyString());
-    verify(tercDetailsCache, times(0)).add(anyString(), any(TercDetails.class));
+    verify(repository).findDistrictsByVoivodeshipAndYear(tercCode.voivodeshipPart(), optionalYear.get());
   }
 
   @Test
@@ -63,25 +60,68 @@ public class TercServiceTest {
     final TercCode tercCode = new TercCode("123456");
     final Set<TercEntity> expectedEntities = Collections.singleton(mock(TercEntity.class));
     final TercDetails expectedDetails = mock(TercDetails.class);
-    CacheStore<Set<TercDetails>> voivodeshipsCache = mock(CacheStore.class);
-    CacheStore<TercDetails> tercDetailsCache = mock(CacheStore.class);
-    CacheStore<Year> yearCache = mock(CacheStore.class);
     TercRepository repository = mock(TercRepository.class);
+    TercYearRepository tercYearRepository = mock(TercYearRepository.class);
     when(expectedEntities.iterator().next().toTercDetails()).thenReturn(expectedDetails);
-    when(repository.findByCommunityIsNotNullAndVoivodeshipAndDistrictAndIdYear(anyString(), anyString(), any(Year.class)))
+    when(repository.findCommunesByVoivodeshipAndDistrictAndYear(anyString(), anyString(), any(Year.class)))
         .thenReturn(expectedEntities);
-    when(repository.existsByIdYear(any(Year.class))).thenReturn(true);
-    TercService tercService = new TercService(repository, voivodeshipsCache, tercDetailsCache, yearCache);
+    when(tercYearRepository.existsById(any(Year.class))).thenReturn(true);
+    TercService tercService = new TercService(repository, tercYearRepository);
     Set<TercDetails> tercDetails = tercService.communes(tercCode, Optional.empty(), false);
 
     assertEquals(1, tercDetails.size());
     assertEquals(expectedDetails, tercDetails.iterator().next());
 
-    verify(repository, times(1)).findByCommunityIsNotNullAndVoivodeshipAndDistrictAndIdYear(anyString(), anyString(), any(Year.class));
-    verify(voivodeshipsCache, times(0)).get(anyString());
-    verify(voivodeshipsCache, times(0)).add(anyString(), anySet());
-    verify(tercDetailsCache, times(0)).get(anyString());
-    verify(tercDetailsCache, times(0)).add(anyString(), any(TercDetails.class));
+    verify(repository, times(1)).findCommunesByVoivodeshipAndDistrictAndYear(anyString(), anyString(), any(Year.class));
+  }
+
+  @Test
+  public void testVoivodeships() {
+    TercRepository repository = mock(TercRepository.class);
+    TercYearRepository tercYearRepository = mock(TercYearRepository.class);
+    Year year = Year.of(2024);
+    when(tercYearRepository.existsById(year)).thenReturn(true);
+
+    TercEntity entity = new TercEntity();
+    entity.setId(UUID.randomUUID());
+    entity.setCode(new TercCode("0200000"));
+    entity.setName("DOLNOŚLĄSKIE");
+    entity.setType("województwo");
+    entity.setYearFrom(year);
+
+    when(repository.findVoivodeshipsByYear(year)).thenReturn(Set.of(entity));
+
+    TercService tercService = new TercService(repository, tercYearRepository);
+    Set<TercDetails> result = tercService.voivodeships(Optional.of(year));
+
+    assertNotNull(result);
+    assertEquals(1, result.size());
+    verify(repository).findVoivodeshipsByYear(year);
+  }
+
+  @Test
+  public void testGetByTercCode() {
+    TercRepository repository = mock(TercRepository.class);
+    TercYearRepository tercYearRepository = mock(TercYearRepository.class);
+    Year year = Year.of(2024);
+    TercCode tercCode = new TercCode("0201011");
+    when(tercYearRepository.existsById(year)).thenReturn(true);
+
+    TercEntity entity = new TercEntity();
+    entity.setId(UUID.randomUUID());
+    entity.setCode(tercCode);
+    entity.setName("Bolesławiec");
+    entity.setType("gmina miejska");
+    entity.setYearFrom(year);
+
+    when(repository.findByCodeAndYear(tercCode, year)).thenReturn(Optional.of(entity));
+
+    TercService tercService = new TercService(repository, tercYearRepository);
+    TercDetails result = tercService.getByTercCode(tercCode, Optional.of(year));
+
+    assertNotNull(result);
+    assertEquals("Bolesławiec", result.name());
+    verify(repository).findByCodeAndYear(tercCode, year);
   }
 
 }

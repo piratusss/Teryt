@@ -1,8 +1,6 @@
 package pl.apiraszewski.app.teryt.postcode.domain.service;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
 import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
 import pl.apiraszewski.app.teryt.postcode.domain.mapper.PostCodeEntityMapper;
 import pl.apiraszewski.app.teryt.postcode.domain.model.PostCodeDetails;
@@ -17,8 +15,8 @@ import static org.mockito.Mockito.*;
 
 public class PostCodeServiceTest {
 
-  private final PostCodeRepository repository = Mockito.mock(PostCodeRepository.class);
-  private final PostCodeEntityMapper mapper = Mockito.mock(PostCodeEntityMapper.class);
+  private final PostCodeRepository repository = mock(PostCodeRepository.class);
+  private final PostCodeEntityMapper mapper = mock(PostCodeEntityMapper.class);
   private final PostCodeService underTest = new PostCodeService(repository, mapper);
 
   @Test
@@ -26,10 +24,10 @@ public class PostCodeServiceTest {
 
     // given
     String postCode = "12345";
-    PostCodeProjection projection = Mockito.mock(PostCodeProjection.class);
+    PostCodeProjection projection = mock(PostCodeProjection.class);
     when(repository.findByIdPostCodeAndIdYear(postCode, Year.now())).thenReturn(Collections.singletonList(projection));
 
-    PostCodeDetails details = Mockito.mock(PostCodeDetails.class);
+    PostCodeDetails details = mock(PostCodeDetails.class);
     when(mapper.toPostCodeDetails(projection)).thenReturn(details);
     when(repository.existsByIdYear(Year.now())).thenReturn(true);
 
@@ -46,10 +44,10 @@ public class PostCodeServiceTest {
     // given
     String postCode = "12345";
     Year year = Year.now().minusYears(1);
-    PostCodeProjection projection = Mockito.mock(PostCodeProjection.class);
+    PostCodeProjection projection = mock(PostCodeProjection.class);
     when(repository.findByIdPostCodeAndIdYear(postCode, year)).thenReturn(Collections.singletonList(projection));
 
-    PostCodeDetails details = Mockito.mock(PostCodeDetails.class);
+    PostCodeDetails details = mock(PostCodeDetails.class);
     when(mapper.toPostCodeDetails(projection)).thenReturn(details);
 
     // when
@@ -60,7 +58,7 @@ public class PostCodeServiceTest {
         "Expected doThing() to throw, but it didn't"
     );
 
-    assertTrue(thrown.getMessage().contains("Not found data in POSTCODE for year: 2023"));
+    assertTrue(thrown.getMessage().contains("Not found data in POSTCODE for year: " + year));
 
   }
 

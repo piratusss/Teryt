@@ -169,7 +169,6 @@ public class SimcController {
       @RequestParam(required = true) Optional<String> phrase,
       @RequestParam(required = false, defaultValue = "false") Boolean basic) {
     Set<SimcDetails> cities = this.simcService.search(phrase, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())), basic);
-
     return ResponseEntity.ok(mapCitiesToResponse(cities));
 
   }

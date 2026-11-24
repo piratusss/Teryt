@@ -3,7 +3,7 @@ package pl.apiraszewski.app.teryt.ulic.endpoint.mapper;
 import org.mapstruct.Mapper;
 import org.mapstruct.ReportingPolicy;
 import org.mapstruct.factory.Mappers;
-import pl.apiraszewski.app.teryt.terc.enpoint.mapper.TercMapper;
+import pl.apiraszewski.app.teryt.terc.endpoint.mapper.TercMapper;
 import pl.apiraszewski.app.teryt.ulic.domain.model.UlicDetails;
 import pl.apiraszewski.app.teryt.ulic.endpoint.model.UlicListResponse;
 import pl.apiraszewski.app.teryt.ulic.endpoint.model.UlicResponse;

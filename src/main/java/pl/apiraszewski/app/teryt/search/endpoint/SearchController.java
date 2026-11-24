@@ -1,7 +1,7 @@
 package pl.apiraszewski.app.teryt.search.endpoint;
 
 import static pl.apiraszewski.app.teryt.simc.endpoint.mapper.SimcMapper.SIMC_MAPPER;
-import static pl.apiraszewski.app.teryt.terc.enpoint.mapper.TercMapper.TERC_MAPPER;
+import static pl.apiraszewski.app.teryt.terc.endpoint.mapper.TercMapper.TERC_MAPPER;
 
 import java.time.Year;
 import java.util.Collection;
@@ -27,6 +27,10 @@ import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
 import pl.apiraszewski.app.teryt.terc.domain.model.enums.TercLevel;
 import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
 
+/**
+ * The SearchController class handles search requests for TERC and SIMC data.
+ * It provides an endpoint that returns search results along with path information.
+ */
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/v1/search")
@@ -36,7 +40,17 @@ public class SearchController {
   private final TercService tercService;
   private final SimcService simcService;
 
-  @GetMapping(value = "/details", produces = MediaType.APPLICATION_JSON_UTF8_VALUE)
+  /**
+   * Searches for items with path based on the given parameters.
+   *
+   * @param year          an optional integer representing the year
+   * @param phrase        a required string representing the search phrase
+   * @param communesLimit an optional boolean indicating whether to limit the communes
+   * @param basic         an optional boolean indicating whether to perform a basic search
+   *
+   * @return a ResponseEntity object with the search results
+   */
+  @GetMapping(value = "/details", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<SearchListWithPathResponse> searchWithPath(@RequestParam(required = false) Optional<Integer> year,
       @RequestParam(required = true) Optional<String> phrase,
       @RequestParam(required = false, defaultValue = "false") Boolean communesLimit,
@@ -52,6 +66,12 @@ public class SearchController {
     return ResponseEntity.ok(searchListWithPathResponse);
   }
 
+  /**
+   * Returns an Optional Year object based on the provided optional integer representing the year.
+   *
+   * @param year an optional integer representing the year
+   * @return an Optional Year object containing the year if it is present, otherwise an empty Optional
+   */
   private Optional<Year> getYearOptional(Optional<Integer> year) {
     return year.isEmpty() ? Optional.empty() : Optional.of(Year.of(year.get()));
   }
@@ -79,54 +99,62 @@ public class SearchController {
   }
 
   private void addTercPath(Optional<Integer> year, Boolean communesLimit, Collection<TercDetails> terc, SearchListWithPathResponse tercListResponse) {
+    Year optionalYear = year.isEmpty() ? null : Year.of(year.get());
+
     for (TercDetails tercDetails : terc) {
       SearchResponse tercResponse = TERC_MAPPER.toSearchResponse(tercDetails);
+      TercCode voivodeshipTercCode = tercDetails.code().voivodeship();
+
       if (!tercDetails.level().equals(TercLevel.VOIVODESHIP)) {
-        if (tercDetails.level().equals(TercLevel.DISTRICT) || tercDetails.level().equals(TercLevel.CAPITAL_AS_DISTRICT) || tercDetails.level()
-            .equals(TercLevel.CITY_AS_DISTRICT)) {
-          TercDetails byTercCode = tercService.getByTercCode(tercDetails.code().voivodeship(),
-              Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-          if (byTercCode != null) {
-            tercResponse.setVoivodeshipName(byTercCode.name());
-          }
+        TercDetails byTercCode;
+        if (isDistrictOrEquivalent(tercDetails)) {
+           updateVoivodeshipNameIfExists(optionalYear, tercResponse, voivodeshipTercCode);
         } else {
-          if (communesLimit) {
-            boolean b = tercListResponse.getItems().stream().anyMatch(tercWithPathResponse -> {
-
-              if (tercWithPathResponse.getCodeTerc().length() != 6) {
-                return false;
-              }
-              if (tercDetails.code().toString().length() != 7) {
-                return false;
-              }
-              if (tercWithPathResponse.getCodeTerc().equalsIgnoreCase(tercDetails.code().toString().substring(0, 6))) {
-                return true;
-              }
-              return false;
-
-            });
-
-            if (b) {
-              continue;
-            }
+          if (isCommuneLimitPassed(communesLimit, tercListResponse, tercDetails)) {
+            continue;
           }
-          TercDetails byTercCode = tercService.getByTercCode(tercDetails.code().voivodeship(),
-              Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-          if (byTercCode != null) {
-            tercResponse.setVoivodeshipName(byTercCode.name());
-          }
-          byTercCode = tercService.getByTercCode(tercDetails.code().district().get(), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-          if (byTercCode != null) {
-            tercResponse.setDistrictName(byTercCode.name());
-          }
+
+          updateVoivodeshipNameIfExists(optionalYear, tercResponse, voivodeshipTercCode);
+          updateDistrictNameIfExists(optionalYear, tercResponse, tercDetails.code().district().orElse(null));
 
           if (communesLimit) {
-            tercResponse.setCodeTerc(tercResponse.getCodeTerc().substring(0, 6));
+            trimCodeTerc(tercResponse);
           }
-
         }
       }
       tercListResponse.getItems().add(tercResponse);
     }
+  }
+
+  private boolean isDistrictOrEquivalent(TercDetails tercDetails) {
+    return tercDetails.level().equals(TercLevel.DISTRICT) || tercDetails.level().equals(TercLevel.CAPITAL_AS_DISTRICT)
+        || tercDetails.level().equals(TercLevel.CITY_AS_DISTRICT);
+  }
+
+  private boolean isCommuneLimitPassed(Boolean communesLimit, SearchListWithPathResponse tercListResponse, TercDetails tercDetails) {
+    return communesLimit && tercListResponse.getItems().stream().anyMatch(tercWithPathResponse -> {
+      String codeTerc = tercWithPathResponse.getCodeTerc();
+      String tercDetailsCode = tercDetails.code().toString();
+      return codeTerc.length() == 6 && tercDetailsCode.length() == 7 && codeTerc.equalsIgnoreCase(tercDetailsCode.substring(0, 6));
+    });
+  }
+
+  private TercDetails updateVoivodeshipNameIfExists(Year optionalYear, SearchResponse tercResponse, TercCode voivodeshipTercCode) {
+    TercDetails byTercCode = tercService.getByTercCode(voivodeshipTercCode, Optional.ofNullable(optionalYear));
+    if (byTercCode != null) {
+      tercResponse.setVoivodeshipName(byTercCode.name());
+    }
+    return byTercCode;
+  }
+
+  private void updateDistrictNameIfExists(Year optionalYear, SearchResponse tercResponse, TercCode districtTercCode) {
+    TercDetails byTercCode = tercService.getByTercCode(districtTercCode, Optional.ofNullable(optionalYear));
+    if (byTercCode != null) {
+      tercResponse.setDistrictName(byTercCode.name());
+    }
+  }
+
+  private void trimCodeTerc(SearchResponse tercResponse) {
+    tercResponse.setCodeTerc(tercResponse.getCodeTerc().substring(0, 6));
   }
 }

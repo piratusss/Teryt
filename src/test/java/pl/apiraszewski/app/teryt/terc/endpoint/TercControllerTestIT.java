@@ -1,4 +1,4 @@
-package pl.apiraszewski.app.teryt.terc.enpoint;
+package pl.apiraszewski.app.teryt.terc.endpoint;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,11 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pl.apiraszewski.app.teryt.BaseIT;
 import pl.apiraszewski.app.teryt.terc.domain.model.enums.TercLevel;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.TercDetailResponse;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.TercListResponse;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.TercListWithPathResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercDetailResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercListResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercListWithPathResponse;
 import pl.apiraszewski.app.teryt.TerytApplication;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.CommuneDetailListResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.CommuneDetailListResponse;
 
 import java.util.List;
 

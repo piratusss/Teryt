@@ -1,4 +1,4 @@
-package pl.apiraszewski.app.teryt.terc.enpoint.mapper;
+package pl.apiraszewski.app.teryt.terc.endpoint.mapper;
 
 import org.mapstruct.Mapper;
 import org.mapstruct.ReportingPolicy;
@@ -7,12 +7,12 @@ import org.springframework.util.StringUtils;
 import pl.apiraszewski.app.teryt.search.endpoint.model.SearchResponse;
 import pl.apiraszewski.app.teryt.terc.domain.model.CommuneDetails;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.TercDetailResponse;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.TercListResponse;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.TercResponse;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.TercWithPathResponse;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.CommuneDetailListResponse;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.CommuneDetailResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercDetailResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercListResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercWithPathResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.CommuneDetailListResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.CommuneDetailResponse;
 
 import java.util.Collection;
 import java.util.LinkedList;

@@ -1,4 +1,4 @@
-package pl.apiraszewski.app.teryt.terc.enpoint;
+package pl.apiraszewski.app.teryt.terc.endpoint;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import lombok.RequiredArgsConstructor;

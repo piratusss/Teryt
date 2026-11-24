@@ -77,7 +77,6 @@ public class BorderImportService {
           BorderEntity borderEntity = new BorderEntity();
           borderEntity.setGeometry(geometryValue);
           borderEntity.setTercCode(new TercCode(byTercCode.code().toString()));
-          borderEntity.setUuid(UUID.randomUUID());
 
           borderRepository.save(borderEntity);
         }

@@ -3,14 +3,16 @@ package pl.apiraszewski.app.teryt.terc.domain.service;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
-import pl.apiraszewski.app.teryt.infrastructure.config.CacheStore;
+import org.springframework.transaction.annotation.Transactional;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.terc.domain.model.CommuneDetails;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.CommuneProjection;
-import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntityPK;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
+import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercYearRepository;
 import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
 
@@ -28,18 +30,18 @@ import java.util.stream.Collectors;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
+/**
+ * Represents a service class for retrieving TERC (Teritorial Division of Poland) details.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
+@Transactional(readOnly = true)
 public class TercService {
 
   private final TercRepository repository;
 
-  private final CacheStore<Set<TercDetails>> voivodeshipsCache;
-
-  private final CacheStore<TercDetails> tercDetailsCache;
-
-  private final CacheStore<Year> yearCache;
+  private final TercYearRepository tercYearRepository;
 
   /**
    * Retrieves the details of voivodeships.
@@ -48,17 +50,11 @@ public class TercService {
    *
    * @return a set of TercDetails objects representing the details of the voivodeships.
    */
+  @Cacheable(value = CacheConfig.CACHE_VOIVODESHIPS, key = "#optionalYear != null && #optionalYear.isPresent() ? #optionalYear.get().toString() : 'CURRENT'")
   public Set<TercDetails> voivodeships(final Optional<Year> optionalYear) {
     Year year = determineYear(optionalYear);
-    Set<TercDetails> cachedDetails = voivodeshipsCache.get(year.toString());
-    if (cachedDetails != null) {
-      return cachedDetails;
-    }
-    Set<TercDetails> voivodeshipDetails = fetchAndMapVoivodeships(year);
-    voivodeshipsCache.add(year.toString(), voivodeshipDetails);
-    return voivodeshipDetails;
+    return fetchAndMapVoivodeships(year);
   }
-
 
   /**
    * Retrieves the details of all districts in a specific voivodeship and year, if provided.
@@ -68,8 +64,7 @@ public class TercService {
    * @return A Set of TercDetails objects representing the districts.
    */
   public Set<TercDetails> districts(@NotNull final TercCode tercCode, final Optional<Year> optionalYear) {
-
-    final Set<TercEntity> districts = repository.findByCommunityIsNullAndDistrictIsNotNullAndVoivodeshipAndIdYear(tercCode.voivodeshipPart(),
+    final Set<TercEntity> districts = repository.findDistrictsByVoivodeshipAndYear(tercCode.voivodeshipPart(),
         determineYear(optionalYear));
     return districts.stream().map(TercEntity::toTercDetails).collect(Collectors.toSet());
   }
@@ -87,18 +82,16 @@ public class TercService {
   public Set<TercDetails> communes(@NotNull final TercCode tercCode, final Optional<Year> optionalYear, final Boolean simc) {
     Year year = determineYear(optionalYear);
     final Set<TercEntity> communes =
-        isNotBlank(tercCode.districtPart()) ? repository.findByCommunityIsNotNullAndVoivodeshipAndDistrictAndIdYear(tercCode.voivodeshipPart(),
-            tercCode.districtPart(), year) : repository.findByCommunityIsNotNullAndVoivodeshipAndIdYearOrderByName(tercCode.voivodeshipPart(), year);
+        isNotBlank(tercCode.districtPart()) ? repository.findCommunesByVoivodeshipAndDistrictAndYear(tercCode.voivodeshipPart(),
+            tercCode.districtPart(), year) : repository.findCommunesByVoivodeshipAndYearOrderByName(tercCode.voivodeshipPart(), year);
     if (simc == null || simc == false) {
       return communes.stream().map(TercEntity::toTercDetails).collect(Collectors.toCollection(LinkedHashSet::new));
-
     }
 
     return communes.stream()
         .map(TercEntity::toTercDetails)
         .filter(tercDetails -> (tercDetails.level().getCode().isPresent() && tercDetails.level().getCode().get() != 3))
         .collect(Collectors.toCollection(LinkedHashSet::new));
-
   }
 
   /**
@@ -129,14 +122,11 @@ public class TercService {
    * @param optionalYear The optional Year to consider for the retrieval. If not provided, the default year will be used.
    * @return The TercDetails object if found, null otherwise.
    */
+  @Cacheable(value = CacheConfig.CACHE_TERC_DETAILS, key = "#tercCode.toString() + '_' + (#optionalYear != null && #optionalYear.isPresent() ? #optionalYear.get().toString() : 'CURRENT')", unless = "#result == null")
   public TercDetails getByTercCode(final TercCode tercCode, final Optional<Year> optionalYear) {
     log.debug(" getByTercCode Terc code " + tercCode);
     Year year = determineYear(optionalYear);
     log.debug(" getByTercCode Terc code year  " + year);
-    TercDetails tercDetails = tercDetailsCache.get(tercCode.toString() + "_" + year);
-    if (tercDetails != null) {
-      return tercDetails;
-    }
     if (tercCode.toString().length() == 6) {
       Set<TercEntity> byId = repository.matchByCode(tercCode.toString(), year.getValue());
       if (byId.isEmpty()) {
@@ -145,9 +135,8 @@ public class TercService {
         return byId.stream().findFirst().get().toTercDetails();
       }
     }
-    Optional<TercEntity> byId = repository.findById(new TercEntityPK(tercCode, year));
+    Optional<TercEntity> byId = repository.findByCodeAndYear(tercCode, year);
     if (byId.isPresent()) {
-      tercDetailsCache.add(tercCode.toString() + "_" + year, byId.get().toTercDetails());
       return byId.get().toTercDetails();
     }
     return null;
@@ -191,30 +180,29 @@ public class TercService {
               communeProjection.getCategory()));
     }
     return list;
-
   }
 
   private Year determineYear(Optional<Year> optionalYear) {
     if (optionalYear.isPresent()) {
-      boolean isYearExists = repository.existsByIdYear(optionalYear.get());
+      boolean isYearExists = tercYearRepository.existsById(optionalYear.get());
       if (!isYearExists) {
         throw new YearDataNotExistsException("Not found data in TERC for year: " + optionalYear.get(), UUID.randomUUID());
       } else {
         return optionalYear.get();
       }
     } else {
-      if (!repository.existsByIdYear(Year.now())) {
-        final List<Integer> allYearOrderByYear = repository.getAllYearOrderByYear();
-        return Year.of(allYearOrderByYear.get(0));
+      if (!tercYearRepository.existsById(Year.now())) {
+        final List<Year> allYears = tercYearRepository.findAllYearsOrdered();
+        if (!allYears.isEmpty()) {
+          return allYears.get(0);
+        }
       }
     }
     return Year.now();
   }
 
-
   private Set<TercDetails> fetchAndMapVoivodeships(Year year) {
-    Set<TercEntity> voivodeshipsFromRepo = repository.findByDistrictIsNullAndIdYear(year);
-
+    Set<TercEntity> voivodeshipsFromRepo = repository.findVoivodeshipsByYear(year);
     return voivodeshipsFromRepo.stream().map(TercEntity::toTercDetails).collect(Collectors.toSet());
   }
 }

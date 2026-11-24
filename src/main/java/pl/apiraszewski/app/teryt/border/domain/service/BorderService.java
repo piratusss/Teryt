@@ -3,12 +3,13 @@ package pl.apiraszewski.app.teryt.border.domain.service;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import pl.apiraszewski.app.teryt.border.domain.mapper.BorderEntityToBorderMapper;
 import pl.apiraszewski.app.teryt.border.domain.model.Border;
 import pl.apiraszewski.app.teryt.border.domain.model.entity.BorderEntity;
 import pl.apiraszewski.app.teryt.border.domain.model.repository.BorderRepository;
-import pl.apiraszewski.app.teryt.infrastructure.config.CacheStore;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
 import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
@@ -34,14 +35,13 @@ public class BorderService {
 
   private final BorderEntityToBorderMapper borderEntityToBorderMapper;
 
-  private final CacheStore<List<Border>> voivodeshipsBorderCache;
-
   /**
    * Retrieves the borders of voivodeships.
    *
    * @param optionalYear an optional Year representing the specific year for which the voivodeships borders are requested. If not provided, the current year will be used.
    * @return a List of Border objects representing the borders of the voivodeships.
    */
+  @Cacheable(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, key = "#optionalYear != null && #optionalYear.isPresent() ? #optionalYear.get().toString() : 'CURRENT'")
   public List<Border> voivodeships(Optional<Year> optionalYear) {
 
     Set<TercDetails> voivodeships = tercService.voivodeships(optionalYear);

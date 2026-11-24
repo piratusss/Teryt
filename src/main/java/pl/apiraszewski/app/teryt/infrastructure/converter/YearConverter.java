@@ -10,11 +10,11 @@ public class YearConverter implements AttributeConverter<Year, Short> {
 
   @Override
   public Short convertToDatabaseColumn(Year attribute) {
-    return (short) attribute.getValue();
+    return attribute == null ? null : (short) attribute.getValue();
   }
 
   @Override
   public Year convertToEntityAttribute(Short dbValue) {
-    return Year.of(dbValue);
+    return dbValue == null ? null : Year.of(dbValue);
   }
 }

@@ -1,6 +1,6 @@
-package pl.apiraszewski.app.teryt.terc.enpoint;
+package pl.apiraszewski.app.teryt.terc.endpoint;
 
-import static pl.apiraszewski.app.teryt.terc.enpoint.mapper.TercMapper.TERC_MAPPER;
+import static pl.apiraszewski.app.teryt.terc.endpoint.mapper.TercMapper.TERC_MAPPER;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -22,16 +22,17 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import pl.apiraszewski.app.teryt.infrastructure.validation.annotation.Teryt;
 import pl.apiraszewski.app.teryt.terc.domain.model.CommuneDetails;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
 import pl.apiraszewski.app.teryt.terc.domain.model.enums.TercLevel;
 import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.CommuneDetailListResponse;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.TercDetailResponse;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.TercListResponse;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.TercListWithPathResponse;
-import pl.apiraszewski.app.teryt.terc.enpoint.model.TercWithPathResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.CommuneDetailListResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercDetailResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercListResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercListWithPathResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercWithPathResponse;
 
 @RequiredArgsConstructor
 @RestController
@@ -81,6 +82,15 @@ public class TercController {
     return ResponseEntity.ok(tercListResponse);
   }
 
+  /**
+   * Get all communes in districts.
+   *
+   * @param voivodeshipId Voivodeship Id. Integer value (required)
+   * @param districtId    District Id. Integer value (required)
+   * @param year          The year of Terc bases. If the value is empty, it will get the data from the last one available (optional)
+   * @param simc          Boolean value indicating whether to include simc or not. Default is true (optional)
+   * @return ResponseEntity with TercListResponse containing the list of communes
+   */
   @Operation(summary = "Get all communes in districts")
   @GetMapping("/voivodeships/{voivodeshipId}/districts/{districtId}/communes")
   public ResponseEntity<TercListResponse> getCommunes(@Parameter(description = "Voivodeship Id. Integer value",
@@ -97,6 +107,14 @@ public class TercController {
     return ResponseEntity.ok(tercListResponse);
   }
 
+  /**
+   * Get all communes in a specific voivodeship.
+   *
+   * @param voivodeshipId Voivodeship ID (Integer value)
+   * @param year          The year of Terc bases. If the value is empty, it will get the data from the last one available (optional)
+   * @param simc          A flag indicating whether to include SIMC codes or not (default: true)
+   * @return ResponseEntity<TercListResponse> A response entity with the list of communes in the specified voivodeship
+   */
   @Operation(summary = "Get all communes in voivodeship")
   @GetMapping("/voivodeships/{voivodeshipId}/communes")
   public ResponseEntity<TercListResponse> getCommunes(@Parameter(description = "Voivodeship Id. Integer value ") @PathVariable String voivodeshipId,
@@ -121,7 +139,7 @@ public class TercController {
    */
   @Operation(summary = "Get Terc details")
   @GetMapping("/{tercCode}")
-  public ResponseEntity<TercDetailResponse> get(@RequestParam(required = false) Optional<Integer> year, @PathVariable String tercCode) {
+  public ResponseEntity<TercDetailResponse> get(@RequestParam(required = false) Optional<Integer> year, @Teryt @PathVariable String tercCode) {
     final TercDetails terc = this.tercService.getByTercCode(new TercCode(tercCode), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
     return ResponseEntity.ok(TERC_MAPPER.toTercDetailsResponse(terc));
   }
@@ -151,15 +169,14 @@ public class TercController {
 
   }
 
-  //    @GetMapping("/{tercCode}/find/details")
-//    public ResponseEntity<TercDetailResponse> find(@RequestParam(required = false) Optional<Integer> year, @PathVariable String tercCode) {
-//        Set<TercDetails> terc = this.tercService.match(tercCode, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-//        if (terc.isEmpty()) {
-//            return ResponseEntity.notFound().build();
-//        }
-//        TercDetailResponse tercResponse = this.tercMapper.toTercDetailsResponse(terc.iterator().next());
-//        return ResponseEntity.ok(tercResponse);
-//    }
+  /**
+   * Retrieves a list of communes with details.
+   *
+   * @param year           The year of Terc bases. If the value is empty, it will get the data from the last one available.
+   * @param parentTercCode The code of the parent Terc. If the value is empty, it will retrieve all communes.
+   * @return A ResponseEntity object containing the list of CommuneDetails.
+   */
+
   @Operation(summary = "Get all communes with details")
   @GetMapping(value = "/communes/list")
   public ResponseEntity<CommuneDetailListResponse> getList(
@@ -171,6 +188,13 @@ public class TercController {
     return ResponseEntity.ok(TERC_MAPPER.toCommuneDetailListResponse(terc));
   }
 
+  /**
+   * Searches for Terc details based on the provided year and phrase. If the year is not provided, it will get the data from the last available year.
+   *
+   * @param year   an optional representing the year of the Terc bases
+   * @param phrase an optional representing the phrase to search for in Terc details
+   * @return a ResponseEntity containing a TercListResponse object
+   */
   @GetMapping(value = "/search")
   public ResponseEntity<TercListResponse> search(
       @Parameter(description = "The year of Terc bases. If the value is empty, it will get the data from the last one available")
@@ -181,7 +205,17 @@ public class TercController {
 
   }
 
-  @GetMapping(value = "/search/details", produces = MediaType.APPLICATION_JSON_UTF8_VALUE)
+  /**
+   * Adds the voivodeship and district information to each element in the given list of TercDetails. The voivodeship and district names are obtained from the
+   * TercCode of each element using the specified year if available. If the communesLimit parameter is true, only elements that don't exceed the limit will be
+   * included in the result.
+   *
+   * @param year             an Optional representing the year of the Terc bases
+   * @param communesLimit    a Boolean indicating whether to apply the communes limit filter
+   * @param terc             a List of TercDetails objects to modify
+   * @param tercListResponse a TercListWithPathResponse object representing the response
+   */
+  @GetMapping(value = "/search/details", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TercListWithPathResponse> searchWithPath(
       @Parameter(description = "The year of Terc bases. If the value is empty, it will get the data from the last one available  ") @RequestParam(required = false) Optional<Integer> year,
       @RequestParam(required = false) Optional<String> phrase, @RequestParam(required = true, defaultValue = "false") Boolean communesLimit) {
@@ -258,8 +292,4 @@ public class TercController {
     }
   }
 
-  private String getTercName(final TercCode tercCode, final Optional<Integer> year) {
-    final TercDetails byTercCode = tercService.getByTercCode(tercCode, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-    return byTercCode != null ? byTercCode.name() : null;
-  }
 }

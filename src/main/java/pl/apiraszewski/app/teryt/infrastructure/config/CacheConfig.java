@@ -1,38 +1,37 @@
 package pl.apiraszewski.app.teryt.infrastructure.config;
 
+import com.github.benmanes.caffeine.cache.Caffeine;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.caffeine.CaffeineCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import pl.apiraszewski.app.teryt.border.domain.model.Border;
-import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
 
-import java.time.Year;
+import java.time.Duration;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
 
 @EnableCaching
 @Configuration
 public class CacheConfig {
 
-  @Bean
-  public CacheStore<Set<TercDetails>> voivodeshipsCache() {
-    return new CacheStore<>(10, TimeUnit.MINUTES);
-  }
+  public static final String CACHE_VOIVODESHIPS = "voivodeships";
+  public static final String CACHE_TERC_DETAILS = "tercDetails";
+  public static final String CACHE_VOIVODESHIPS_BORDER = "voivodeshipsBorder";
+  public static final String CACHE_COUNTRIES = "countries";
 
   @Bean
-  public CacheStore<TercDetails> tercDetailsCache() {
-    return new CacheStore<>(10, TimeUnit.MINUTES);
+  public CacheManager cacheManager() {
+    CaffeineCacheManager cacheManager = new CaffeineCacheManager();
+    cacheManager.setCacheNames(List.of(
+        CACHE_VOIVODESHIPS,
+        CACHE_TERC_DETAILS,
+        CACHE_VOIVODESHIPS_BORDER,
+        CACHE_COUNTRIES
+    ));
+    cacheManager.setCaffeine(Caffeine.newBuilder()
+        .maximumSize(10_000)
+        .expireAfterWrite(Duration.ofMinutes(10))
+        .recordStats());
+    return cacheManager;
   }
-
-  @Bean
-  public CacheStore<Year> yearCache() {
-    return new CacheStore<>(10, TimeUnit.MINUTES);
-  }
-
-  @Bean
-  public CacheStore<List<Border>> voivodeshipsBorderCache() {
-    return new CacheStore<>(10, TimeUnit.MINUTES);
-  }
-
 }

@@ -10,6 +10,10 @@ import pl.apiraszewski.app.teryt.ulic.domain.model.UlicDetails;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/**
+ * The UlicEntity class represents a street entity.
+ * It contains information about the code, voivodeship, district, community, category, type, and name of the street.
+ */
 @Getter
 @Setter
 @AllArgsConstructor

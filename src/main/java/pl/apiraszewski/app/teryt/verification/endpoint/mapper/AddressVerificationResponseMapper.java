@@ -1,4 +1,4 @@
-package pl.apiraszewski.app.teryt.verification.domain.mapper;
+package pl.apiraszewski.app.teryt.verification.endpoint.mapper;
 
 import org.mapstruct.Mapper;
 import org.mapstruct.ReportingPolicy;

@@ -1,4 +1,4 @@
-package pl.apiraszewski.app.teryt.terc.enpoint.model;
+package pl.apiraszewski.app.teryt.terc.endpoint.model;
 
 import lombok.Getter;
 import lombok.Setter;

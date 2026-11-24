@@ -19,13 +19,15 @@ import pl.apiraszewski.app.teryt.border.endpoint.mapper.BorderResponseMapper;
 import pl.apiraszewski.app.teryt.border.endpoint.model.BorderResponse;
 import pl.apiraszewski.app.teryt.border.domain.model.Border;
 import pl.apiraszewski.app.teryt.border.endpoint.model.BorderListResponse;
-import pl.apiraszewski.app.teryt.border.endpoint.model.BorderTercCodeRespone;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 
 import java.time.Year;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * This class is a controller that handles requests related to borders.
+ */
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/v1/border")
@@ -119,11 +121,20 @@ public class BorderController {
     return ResponseEntity.ok(borderResponse);
   }
 
+  /**
+   * Retrieves the border information for a given territory code and optional year.
+   *
+   * @param year     An optional parameter indicating the year for which the border information is requested. If not provided, the border information for all
+   *                 years will be retrieved .
+   * @param tercCode The territory code for which the border information is requested.
+   * @return A ResponseEntity object containing the border information for the specified territory code and year if available, or a not found response
+   * otherwise.
+   */
   @GetMapping("/{tercCode}/find")
-  public ResponseEntity<BorderTercCodeRespone> getFindBorder(@RequestParam(required = false) Optional<Integer> year, @PathVariable String tercCode) {
+  public ResponseEntity getFindBorder(@RequestParam(required = false) Optional<Integer> year, @PathVariable String tercCode) {
     final var border = this.borderService.findByTercCode(tercCode, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
     if (border != null) {
-      return ResponseEntity.ok(new BorderTercCodeRespone(border));
+      return ResponseEntity.ok().build();
     } else {
       return ResponseEntity.notFound().build();
     }

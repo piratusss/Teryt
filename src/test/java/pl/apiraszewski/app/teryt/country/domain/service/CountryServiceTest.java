@@ -17,10 +17,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import pl.apiraszewski.app.teryt.country.domain.model.CountryDetails;
 import pl.apiraszewski.app.teryt.country.domain.model.entity.CountryEntity;
 import pl.apiraszewski.app.teryt.country.domain.model.repositry.CountryRepository;
-import pl.apiraszewski.app.teryt.country.domain.service.CountryService;
+
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * This class tests the functionality of methods within the CountryService class.
+ */
 @ExtendWith(MockitoExtension.class)
 public class CountryServiceTest {
 
@@ -38,9 +41,12 @@ public class CountryServiceTest {
     countryService = new CountryService(countryRepository);
   }
 
+  /**
+   * This method tests the getAllCountry() method of the CountryService class.
+   * It emulates the expected behavior, performs the action to test, and asserts the returned results.
+   */
   @Test
   void testGetAllCountry() {
-
 
     // Emulate expected behavior
     var mockedEntities = new ArrayList<CountryEntity>();
@@ -64,7 +70,6 @@ public class CountryServiceTest {
    */
   @Test
   public void testEmptySearchPhrase() {
-
 
     // Act
     var resultList = countryService.searchByEnglishName(Optional.empty());

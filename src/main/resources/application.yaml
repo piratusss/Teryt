@@ -1,3 +1,28 @@
 spring:
   application:
     name: teryt
+  config:
+    import: "optional:configserver:"
+  zipkin:
+    baseUrl: ${ZIPKIN_SERVICE_URI:http://localhost:9411}/
+
+eureka:
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.cloud.client.ip-address}:${spring.application.name}:${server.port}
+    metadata-map:
+      metrics.path: /actuator/prometheus
+      health.path: /actuator/health
+      management.context-path: /actuator
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVICE_URI:http://localhost:8761/eureka}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: when_authorized

@@ -27,11 +27,15 @@ import pl.apiraszewski.app.teryt.ulic.endpoint.model.UlicResponse;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import org.springframework.context.annotation.Import;
+import pl.apiraszewski.app.teryt.infrastructure.config.WebSecurityConfig;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static pl.apiraszewski.app.teryt.ulic.endpoint.mapper.UlicMapper.TERC_MAPPER;
 
 @WebMvcTest(UlicController.class)
+@Import(WebSecurityConfig.class)
 @ActiveProfiles("test")
 public class UlicControllerTest {
 

@@ -3,11 +3,13 @@ package pl.apiraszewski.app.teryt.country.domain.service;
 import java.util.function.Function;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.apiraszewski.app.teryt.country.domain.model.CountryDetails;
 import pl.apiraszewski.app.teryt.country.domain.model.entity.CountryEntity;
 import pl.apiraszewski.app.teryt.country.domain.model.repositry.CountryRepository;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 
 import java.util.Collections;
 import java.util.List;
@@ -29,6 +31,7 @@ public class CountryService {
    *
    * @return A list of CountryDetails objects representing all the countries.
    */
+  @Cacheable(CacheConfig.CACHE_COUNTRIES)
   public List<CountryDetails> getAllCountry() {
     var all = countryRepository.findAll();
     return convertEntitiesToDetails(all);
@@ -54,10 +57,23 @@ public class CountryService {
     return searchByPhrase(phrase, countryRepository::findByEnglishNameContainsIgnoreCase);
   }
 
+  /**
+   * Converts a list of CountryEntity objects to a list of CountryDetails objects.
+   *
+   * @param entities The list of CountryEntity objects to be converted.
+   * @return A list of CountryDetails objects representing the converted entities.
+   */
   private List<CountryDetails> convertEntitiesToDetails(final List<CountryEntity> entities) {
     return entities.stream().map(CountryEntity::toCountryDetails).toList();
   }
 
+  /**
+   * Searches for country details by a given search phrase using the specified search strategy.
+   *
+   * @param phrase           An optional string representing the search phrase.
+   * @param searchStrategy   A function that specifies the search strategy by taking a search phrase and returning a list of CountryEntity.
+   * @return A list of CountryDetails objects representing the countries that match the search phrase.
+   */
   private List<CountryDetails> searchByPhrase(final Optional<String> phrase, final Function<String, List<CountryEntity>> searchStrategy) {
     if (phrase.isEmpty()) {
       return Collections.emptyList();
