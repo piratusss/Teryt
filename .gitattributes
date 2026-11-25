@@ -1,0 +1,3 @@
+# Ensure shell scripts always keep LF endings across git checkouts on Windows
+mvnw text eol=lf
+*.sh text eol=lf
