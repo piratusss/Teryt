@@ -64,4 +64,14 @@ public class BorderControllerTest extends BaseIT {
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    public void testLocateByCoordinates() throws Exception {
+        when(borderService.findByCoordinates(52.2297, 21.0122))
+                .thenReturn(java.util.Collections.emptyList());
+
+        mockMvc.perform(get("/v1/border/locate?lat=52.2297&lon=21.0122")
+                .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+    }
 }

@@ -2,39 +2,44 @@ package pl.apiraszewski.app.teryt.ulic.domain.model.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 import pl.apiraszewski.app.teryt.ulic.domain.model.entity.UlicEntity;
-import pl.apiraszewski.app.teryt.ulic.domain.model.entity.UlicEntityPK;
 
 import java.time.Year;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
-/**
- * The UlicRepository interface provides methods to access and manipulate UlicEntity objects.
- * It extends the JpaRepository interface, which provides generic CRUD operations on UlicEntity objects.
- */
-public interface UlicRepository extends JpaRepository<UlicEntity, UlicEntityPK> {
+@Repository
+public interface UlicRepository extends JpaRepository<UlicEntity, UUID> {
 
-    Set<UlicEntity> findByVoivodeshipAndIdYear(String voivodeship, Year year);
+    @Query("SELECT u FROM ulic u WHERE u.voivodeship = :voivodeship AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
+    Set<UlicEntity> findByVoivodeshipAndYear(@Param("voivodeship") String voivodeship, @Param("year") Year year);
 
-    Set<UlicEntity> findByVoivodeshipAndDistrictAndIdYear(String voivodeship, String district, Year year);
+    @Query("SELECT u FROM ulic u WHERE u.voivodeship = :voivodeship AND u.district = :district AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
+    Set<UlicEntity> findByVoivodeshipAndDistrictAndYear(@Param("voivodeship") String voivodeship, @Param("district") String district, @Param("year") Year year);
 
-    Set<UlicEntity> findByVoivodeshipAndDistrictAndCommunityAndIdYear(String voivodeship, String district, String community, Year year);
+    @Query("SELECT u FROM ulic u WHERE u.voivodeship = :voivodeship AND u.district = :district AND u.community = :community AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
+    Set<UlicEntity> findByVoivodeshipAndDistrictAndCommunityAndYear(@Param("voivodeship") String voivodeship, @Param("district") String district, @Param("community") String community, @Param("year") Year year);
 
-    Set<UlicEntity> findByIdYear(Year year);
+    @Query("SELECT u FROM ulic u WHERE u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
+    Set<UlicEntity> findActiveByYear(@Param("year") Year year);
 
-    Set<UlicEntity> findByCodeAndIdYear(String code, Year year);
+    @Query("SELECT u FROM ulic u WHERE u.yearFrom = :year")
+    Set<UlicEntity> findByYearFrom(@Param("year") Year year);
+
+    @Query("SELECT u FROM ulic u WHERE u.code = :code AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
+    Set<UlicEntity> findByCodeAndYear(@Param("code") String code, @Param("year") Year year);
 
     Set<UlicEntity> findByCode(String code);
 
-    Set<UlicEntity> findByIdSymAndIdYear(String code, Year year);
+    @Query("SELECT u FROM ulic u WHERE u.sym = :sym AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
+    Set<UlicEntity> findBySymAndYear(@Param("sym") String sym, @Param("year") Year year);
 
-    Optional<UlicEntity> findByIdSymAndIdSymUlAndIdYear(String sym, String sym_ul, Year year);
+    @Query("SELECT u FROM ulic u WHERE u.sym = :sym AND u.symUl = :symUl AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
+    Optional<UlicEntity> findBySymAndSymUlAndYear(@Param("sym") String sym, @Param("symUl") String symUl, @Param("year") Year year);
 
-    boolean existsByIdYear(Year year);
-
-    @Query(value = "SELECT distinct year FROM ulic order by year ASC", nativeQuery = true)
-    List<Integer> getAllYearOrderByYear();
-
+    @Query(value = "SELECT * FROM ulic WHERE lower(ulic.name_1) LIKE lower('%' || :name || '%') AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
+    Set<UlicEntity> searchByName(@Param("name") String name, @Param("year") int year);
 }

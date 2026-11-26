@@ -17,10 +17,13 @@ import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsExcep
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
 
 import java.time.Year;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -143,6 +146,36 @@ public class TercService {
   }
 
   /**
+   * Batch resolves names for a collection of TercCodes.
+   *
+   * @param codes collection of TercCodes to resolve
+   * @param optionalYear optional year
+   * @return map of code string to name
+   */
+  public Map<String, String> getNamesByTercCodes(final Collection<TercCode> codes, final Optional<Year> optionalYear) {
+    if (codes == null || codes.isEmpty()) {
+      return Collections.emptyMap();
+    }
+    Year year = determineYear(optionalYear);
+    List<TercEntity> entities = repository.findByCodesAndYear(codes, year);
+    Map<String, String> result = new HashMap<>();
+    for (TercEntity entity : entities) {
+      result.put(entity.getCode().toString(), entity.getName());
+    }
+    // For any 6-digit codes that may not have matched exact 7-char padded codes, fallback
+    for (TercCode code : codes) {
+      String codeStr = code.toString();
+      if (!result.containsKey(codeStr)) {
+        TercDetails single = getByTercCode(code, optionalYear);
+        if (single != null) {
+          result.put(codeStr, single.name());
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
    * Searches for Terc details based on the search name and an optional year.
    *
    * @param search          The search name to filter the results by.
@@ -194,7 +227,7 @@ public class TercService {
       if (!tercYearRepository.existsById(Year.now())) {
         final List<Year> allYears = tercYearRepository.findAllYearsOrdered();
         if (!allYears.isEmpty()) {
-          return allYears.get(0);
+          return allYears.get(allYears.size() - 1);
         }
       }
     }

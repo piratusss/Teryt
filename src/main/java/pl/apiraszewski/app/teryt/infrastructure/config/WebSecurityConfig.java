@@ -23,6 +23,8 @@ public class WebSecurityConfig {
         .cors(AbstractHttpConfigurer::disable)
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth
+            // Data import endpoints require authentication
+            .requestMatchers("/v1/*/csv/**", "/v1/*/import/**").hasRole("ADMIN")
             // Public read access to API
             .requestMatchers(HttpMethod.GET, "/v1/**").permitAll()
             // Public address verification endpoint
@@ -31,8 +33,6 @@ public class WebSecurityConfig {
             .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
             // Actuator endpoints
             .requestMatchers("/actuator/**").permitAll()
-            // Data import endpoints require authentication
-            .requestMatchers("/v1/**/csv/**", "/v1/**/import/**").hasRole("ADMIN")
             // Default to authenticated
             .anyRequest().authenticated()
         )

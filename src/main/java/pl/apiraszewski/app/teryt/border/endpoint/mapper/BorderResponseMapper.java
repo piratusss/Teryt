@@ -43,25 +43,29 @@ public abstract class BorderResponseMapper {
     JsonNode sourceObject = objectMapper.readTree(border.getGeometry());
     borderResponse.setGeometry(sourceObject);
     TercDetails byTercCode = tercService.getByTercCode(border.getTercCode(), Optional.empty());
-    String wojId = byTercCode.code().voivodeshipPart().trim();
-    String powId = byTercCode.code().districtPart().trim();
+    String wojId = byTercCode != null ? byTercCode.code().voivodeshipPart().trim() : "";
+    String powId = byTercCode != null ? byTercCode.code().districtPart().trim() : "";
     String wojName = "";
     String powName = "";
-    if (wojId != null && !wojId.isEmpty()) {
+    if (!wojId.isEmpty()) {
       TercDetails tercWoj = tercService.getByTercCode(new TercCode(wojId), Optional.empty());
       if (tercWoj != null) {
         wojName = tercWoj.name();
       }
     }
-    if (powId != null && !powId.isEmpty()) {
+    if (!powId.isEmpty()) {
       TercDetails tercPow = tercService.getByTercCode(new TercCode(wojId + powId), Optional.empty());
       if (tercPow != null) {
         powName = tercPow.name();
       }
     }
 
-    borderResponse.setProperties(Map.of("tercCode", border.getTercCode().toString(),
-        "tercName", byTercCode.name(), "tercVoiName", wojName, "tercDisName", powName));
+    java.util.Map<String, Object> properties = new java.util.HashMap<>();
+    properties.put("tercCode", border.getTercCode().toString());
+    properties.put("tercName", byTercCode != null ? byTercCode.name() : "");
+    properties.put("tercVoiName", wojName);
+    properties.put("tercDisName", powName);
+    borderResponse.setProperties(properties);
 
     return borderResponse;
   }

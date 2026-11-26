@@ -85,6 +85,20 @@ class BorderControllerTestIT extends BaseIT {
     BorderListResponse borderResponse = objectMapper.readValue(content, BorderListResponse.class);
     Assertions.assertNotNull(borderResponse);
     Assertions.assertNotNull(borderResponse.getFeatures());
+    Assertions.assertEquals(168, borderResponse.getFeatures().size());
+
+  }
+
+  @Test()
+  void testGetVoivodeshipsCommunesYear2021() throws Exception {
+
+    MvcResult mvcResult = mockMvc.perform(get("/v1/border/voivodeships/02/communes?year=2021")).
+        andExpect(status().isOk()).
+        andReturn();
+    String content = mvcResult.getResponse().getContentAsString();
+    BorderListResponse borderResponse = objectMapper.readValue(content, BorderListResponse.class);
+    Assertions.assertNotNull(borderResponse);
+    Assertions.assertNotNull(borderResponse.getFeatures());
     Assertions.assertEquals(169, borderResponse.getFeatures().size());
 
   }

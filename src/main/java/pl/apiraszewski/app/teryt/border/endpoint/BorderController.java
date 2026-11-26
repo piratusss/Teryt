@@ -139,4 +139,26 @@ public class BorderController {
       return ResponseEntity.notFound().build();
     }
   }
+
+  /**
+   * Finds borders containing the specified GPS coordinates using PostGIS ST_Contains.
+   *
+   * @param lat Latitude in WGS84
+   * @param lon Longitude in WGS84
+   * @return A ResponseEntity containing the BorderListResponse with borders covering this location
+   */
+  @Operation(summary = "Find borders covering the specified GPS coordinates (PostGIS Point-in-Polygon)")
+  @ApiResponses(value = {
+      @ApiResponse(responseCode = "200", description = "Found borders containing the point",
+                   content = { @Content(mediaType = "application/json", schema = @Schema(implementation = BorderListResponse.class)) })
+  })
+  @GetMapping("/locate")
+  public ResponseEntity<BorderListResponse> locate(
+      @RequestParam double lat,
+      @RequestParam double lon
+  ) {
+    List<Border> borders = this.borderService.findByCoordinates(lat, lon);
+    var borderListResponse = this.borderResponseMapper.mapBorderToBorderListResponse(borders);
+    return ResponseEntity.ok(borderListResponse);
+  }
 }

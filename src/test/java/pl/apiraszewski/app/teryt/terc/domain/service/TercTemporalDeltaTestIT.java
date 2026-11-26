@@ -11,7 +11,10 @@ import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercYearRepository
 
 import java.io.StringReader;
 import java.time.Year;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
 
 class TercTemporalDeltaTestIT extends BaseIT {
 
@@ -88,5 +91,24 @@ class TercTemporalDeltaTestIT extends BaseIT {
         Assertions.assertNull(newIn2022);
         Assertions.assertNotNull(newIn2025);
         Assertions.assertEquals("Nowa Gmina D", newIn2025.name());
+    }
+
+    @Test
+    void testReimportAllTercFromResources() throws Exception {
+        importService.reimportAllTerc();
+
+        List<Year> years = tercYearRepository.findAllYearsOrdered();
+        Assertions.assertEquals(10, years.size());
+        Assertions.assertEquals(Year.of(2017), years.get(0));
+        Assertions.assertEquals(Year.of(2026), years.get(years.size() - 1));
+
+        long totalCount = tercRepository.count();
+        Assertions.assertEquals(4469, totalCount);
+
+        Set<TercEntity> active2017 = tercRepository.findActiveByYear(Year.of(2017));
+        Assertions.assertEquals(4153, active2017.size());
+
+        Set<TercEntity> active2026 = tercRepository.findActiveByYear(Year.of(2026));
+        Assertions.assertEquals(4360, active2026.size());
     }
 }

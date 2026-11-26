@@ -10,8 +10,9 @@
   * [Główne moduły](#główne-moduły)
   * [Architektura i stos technologiczny](#architektura-i-stos-technologiczny)
   * [Wersje i historia zmian](#wersje-i-historia-zmian)
-    * [Wersja 1.0.0 (Stan z Git)](#wersja-100-stan-z-git)
-    * [Wersja 1.1.0 (Aktualne zmiany niezatwierdzone)](#wersja-110-aktualne-zmiany-niezatwierdzone)
+    * [Wersja 1.0.0 (Wydanie bazowe)](#wersja-100-wydanie-bazowe)
+    * [Wersja 1.1.0 (Optymalizacje, Temporal TERC & Security)](#wersja-110-optymalizacje-temporal-terc--security)
+    * [Wersja 1.2.0 (Temporal SIMC/ULIC, PostGIS & Import Asynchroniczny)](#wersja-120-temporal-simculic-postgis--import-asynchroniczny)
   * [Wymagania systemowe](#wymagania-systemowe)
   * [Uruchomienie projektu](#uruchomienie-projektu)
   * [Endpointy API i przykłady](#endpointy-api-i-przykłady)
@@ -20,8 +21,9 @@
   * [Core Modules](#core-modules)
   * [Architecture & Tech Stack](#architecture--tech-stack)
   * [Versions & Changelog](#versions--changelog)
-    * [Version 1.0.0 (Committed State)](#version-100-committed-state)
-    * [Version 1.1.0 (Uncommitted Changes)](#version-110-uncommitted-changes)
+    * [Version 1.0.0 (Baseline Release)](#version-100-baseline-release)
+    * [Version 1.1.0 (Optimizations, Temporal TERC & Security)](#version-110-optimizations-temporal-terc--security)
+    * [Version 1.2.0 (Temporal SIMC/ULIC, PostGIS & Async Import)](#version-120-temporal-simculic-postgis--async-import)
   * [Prerequisites](#prerequisites)
   * [Getting Started](#getting-started)
   * [API Endpoints & Usage](#api-endpoints--usage)
@@ -55,14 +57,18 @@ Projekt podzielony jest na spójne moduły domenowe:
 2. **SIMC (System Identyfikatorów i Nazw Miejscowości)**
    - Rejestr miejscowości podstawowych oraz ich części (np. osady, przysiółki, kolonie, dzielnice miast).
    - Przypisanie miejscowości do właściwych jednostek TERC.
+   - Model temporalny (SCD Type 2) z przedziałami ważności `year_from` i `year_to`.
+   - Asynchroniczny import urzędowych plików CSV ze śledzeniem postępu (`upload-async`, `jobId`).
 
 3. **ULIC (Centralny Katalog Ulic)**
    - Rejestr ulic, placów, rond, alei w podziale na miejscowości i gminy.
    - Wyszukiwanie ulic według identyfikatorów i nazw.
+   - Model temporalny (SCD Type 2) z obsługą zmian w czasie oraz import asynchroniczny CSV.
 
 4. **Border (Granice Administracyjne / GIS)**
    - Geometrie granic województw, powiatów i gmin.
-   - Przechowywanie danych w formacie przestrzennym (PostGIS / WKT / GeoJSON).
+   - Przechowywanie danych w natywnym formacie przestrzennym PostGIS (`GEOMETRY`, EPSG:4326) z indeksem przestrzennym GiST oraz formatach WKT / GeoJSON.
+   - Wyszukiwanie jednostek terytorialnych pokrywających zadany punkt GPS (`GET /v1/border/locate?lat={lat}&lon={lon}`) z użyciem PostGIS `ST_Contains`.
    - Wsparcie dla systemów mapowych i analityki geoprzestrzennej.
 
 5. **PostCode (Kody Pocztowe)**
@@ -101,7 +107,7 @@ Projekt podzielony jest na spójne moduły domenowe:
 
 ## Wersje i historia zmian
 
-### Wersja 1.0.0 (Stan z Git)
+### Wersja 1.0.0 (Wydanie bazowe)
 *Wersja bazowa zarejestrowana w historii repozytorium git.*
 
 - **Fundament aplikacji**: Wstępna implementacja oparta o Spring Boot 3.2.3 i Java 21.
@@ -114,8 +120,8 @@ Projekt podzielony jest na spójne moduły domenowe:
 
 ---
 
-### Wersja 1.1.0 (Aktualne zmiany niezatwierdzone)
-*Najnowsza wersja wprowadzająca istotne optymalizacje wydajnościowe, model temporalny oraz zabezpieczenia.*
+### Wersja 1.1.0 (Optymalizacje, Temporal TERC & Security)
+*Wydanie wprowadzające architekturę temporalną TERC, zabezpieczenia Spring Security, nowoczesną pamięć podręczną oraz reguły ArchUnit.*
 
 #### 🔒 Bezpieczeństwo (Spring Security)
 - Wprowadzono konfigurację `WebSecurityConfig` z bezstanowym zarządzaniem sesjami (`SessionCreationPolicy.STATELESS`).
@@ -157,6 +163,68 @@ Projekt podzielony jest na spójne moduły domenowe:
 #### 🐳 Środowisko i konteneryzacja
 - Zoptymalizowano `Dockerfile`: wieloetapowy build (multi-stage), buforowanie zależności `dependency:go-offline`, uruchamianie aplikacji z prawami nieuprzywilejowanego użytkownika (`appuser`).
 - Zaktualizowano `docker-compose.yml`: wykorzystanie obrazu bazy danych `postgis/postgis:16-3.4-alpine`, dodanie `healthcheck` dla PostgreSQL.
+
+---
+
+### Wersja 1.2.0 (Temporal SIMC/ULIC, PostGIS & Import Asynchroniczny)
+*Najnowsza wersja wprowadzająca pełny model temporalny dla SIMC i ULIC, silnik zapytań przestrzennych PostGIS oraz asynchroniczny import danych ze śledzeniem zadań.*
+
+#### ⏳ Pełny Model Temporalny dla SIMC i ULIC (SCD Type 2 / Delta)
+- **Migracja Flyway (`V202611251610__Convert_simc_and_ulic_to_temporal.sql`)**:
+  - Rozszerzono architekturę temporalną na katalogi **SIMC** (miejscowości) i **ULIC** (ulice).
+  - Usunięto przestarzałe klucze złożone (`SimcEntityPK`, `UlicEntityPK`) i zastąpiono je dedykowanym kluczem głównym `UUID` oraz atrybutami przedziałów ważności `year_from` i `year_to`.
+  - Wprowadzono tabele ewidencjonujące roczniki: `simc_year` oraz `ulic_year` wraz z repozytoriami `SimcYearRepository` i `UlicYearRepository`.
+  - Utworzono zoptymalizowane indeksy temporalne, kodowe, nazewnicze i hierarchiczne:
+    - SIMC: `idx_simc_temporal`, `idx_simc_code`, `idx_simc_name`, `idx_simc_hierarchy`.
+    - ULIC: `idx_ulic_temporal`, `idx_ulic_code`, `idx_ulic_name`, `idx_ulic_hierarchy`.
+- **Inteligentny import różnicowy (Delta Import)**:
+  - Zaimplementowano algorytm delty w `SimcImportService` i `UlicImportService`: rekordy niezmienione nie są powielane, zmiany powodują zamknięcie `year_to` poprzedniego wpisu, a brakujące rekordy są zamykane.
+  - Zoptymalizowano zapis wsadowy (`saveInBatches`) z okresowym wywoływaniem `EntityManager.flush()` i `clear()`, eliminując narzut pamięciowy przy setkach tysięcy rekordów.
+  - Zaktualizowano metody serwisów domenowych `SimcService` i `UlicService` (`findBy...AndYear`, fallback do najnowszego dostępnego rocznika).
+
+#### 🗺️ Wyszukiwanie Przestrzenne PostGIS (Point-in-Polygon / GIS)
+- **Migracja Flyway (`V202611251600__Add_postgis_to_border.sql`)**:
+  - Aktywowano rozszerzenie PostGIS (`CREATE EXTENSION IF NOT EXISTS postgis`).
+  - Dodano do tabeli `border` kolumnę geometrii `geom GEOMETRY(Geometry, 4326)` oraz przestrzenny indeks GiST `idx_border_geom_gist`.
+  - Wdrożono procedurę i trigger `trg_border_update_geom`, automatycznie synchronizujący kolumnę `geom` na podstawie tekstu GeoJSON podczas operacji `INSERT` i `UPDATE`.
+- **Nowy endpoint geolokalizacyjny (`BorderController`)**:
+  - `GET /v1/border/locate?lat={lat}&lon={lon}` — natychmiastowe wyszukiwanie jednostek administracyjnych (województwo, powiat, gmina) pokrywających podane współrzędne GPS z użyciem zapytania natywnego `ST_Contains`.
+  - Zabezpieczono maper `BorderResponseMapper` przed wartościami `null` przy brakujących powiązaniach TERC.
+
+#### ⚡ Asynchroniczny Import Danych i Monitorowanie Zadań (ImportJobTracker)
+- **Wielowątkowość i asynchroniczność (`AsyncConfig`)**:
+  - Skonfigurowano pulę wątków `importTaskExecutor` (`ThreadPoolTaskExecutor`, `@EnableAsync`) dedykowaną do czasochłonnych importów danych terytorialnych w tle.
+- **Śledzenie zadań w tle (`ImportJobTracker` & `ImportJobInfo`)**:
+  - Wprowadzono bezpieczny współbieżnie rejestr zadań importu ze statusami: `PENDING`, `IN_PROGRESS`, `COMPLETED`, `FAILED`.
+  - Zapewniono monitorowanie liczby przetworzonych i całkowitych rekordów oraz komunikatów postępu.
+- **Nowe endpointy asynchroniczne i administracyjne**:
+  - `POST /v1/simc/csv/upload-async` — asynchroniczne rozpoczęcie importu SIMC (zwraca `jobId`).
+  - `GET /v1/simc/csv/status/{jobId}` — pobranie aktualnego stanu i postępu importu SIMC.
+  - `POST /v1/ulic/csv/upload-async` — asynchroniczne rozpoczęcie importu ULIC.
+  - `GET /v1/ulic/csv/status/{jobId}` — pobranie stanu i postępu importu ULIC.
+  - `POST /v1/terc/csv` — automatyczny import wszystkich dostępnych plików urzędowych TERC z zasobów (`importAllTerc`).
+  - `POST /v1/terc/csv/reimport` — wyczyszczenie tabel i pełny ponowny import TERC (`reimportAllTerc`).
+
+#### 🔍 Architektura i Refaktoryzacja Wyszukiwarki (SearchService)
+- **Separacja odpowiedzialności**:
+  - Logika wyszukiwania jednostek terytorialnych wraz z rozwiązywaniem ścieżek hierarchicznych została przeniesiona z `SearchController` do dedykowanego serwisu domenowego `SearchService`.
+  - Wprowadzono model domenowy `SearchItem` oraz mapper `SearchResponseMapper` wygenerowany przez MapStruct.
+- **Optymalizacja zapytań (Batch TERC Lookup)**:
+  - Wzbogacono `TercService` o metodę `getNamesByTercCodes`, która hurtowo pobiera nazwy jednostek terytorialnych w jednym zapytaniu SQL, eliminując problem N+1.
+- **Pokrycie testami**:
+  - Dodano dedykowany zestaw testów jednostkowych `SearchServiceTest` weryfikujący wyszukiwanie, uzupełnianie ścieżek i obcinanie kodów gmin (`communesLimit`).
+
+#### 📂 Aktualizacja Danych Urzędowych TERYT i Narzędzia
+- **Nowe zbiory danych**:
+  - Dodano urzędowe pliki CSV TERC dla lat: 2017, 2018, 2019, 2020, 2022, 2023, 2025 oraz najnowszy `TERC_Urzedowy_2026-11-25.csv`.
+  - Dodano najnowszy plik urzędowy SIMC `SIMC_Urzedowy_2026-11-25.csv` (ponad 100 tys. miejscowości).
+  - Skompilowano gotową migrację danych temporalnych TERC: `V202611251430__Reimport_terc.sql`.
+- **Skrypty pomocnicze**:
+  - Utworzono skrypt Python `scripts/generate_terc_sql.py` automatyzujący przetwarzanie plików CSV TERC i generowanie zoptymalizowanych skryptów migracji SQL ze strukturą SCD Type 2.
+
+#### 🔒 Bezpieczeństwo i Testy
+- Zaktualizowano reguły bezpieczeństwa w `WebSecurityConfig` dla endpointów importowych: `/v1/*/csv/**` oraz `/v1/*/import/**` (wymagana autoryzacja HTTP Basic i rola `ADMIN`).
+- Dodano i zaktualizowano testy integracyjne i jednostkowe: `BorderControllerTestIT`, `BorderControllerTest`, `SearchServiceTest`, `SimcServiceTest`, `UlicServiceTest`, `TercControllerTestIT`, `TercTemporalDeltaTestIT`.
 
 ---
 
@@ -231,9 +299,26 @@ curl -X POST "http://localhost:8080/v1/verify-address" \
 
 #### Import pliku TERC CSV (wymaga uprawnień ADMIN):
 ```bash
-curl -X POST "http://localhost:8080/v1/terc/csv/import" \
+curl -X POST "http://localhost:8080/v1/terc/csv/upload" \
      -u admin:admin \
-     -F "file=@TERC_Urzedowy_2025.csv"
+     -F "file=@TERC_Urzedowy_2026.csv"
+```
+
+#### Wyszukiwanie granic dla punktu GPS (PostGIS Point-in-Polygon):
+```bash
+curl -X GET "http://localhost:8080/v1/border/locate?lat=52.2297&lon=21.0122" -H "Accept: application/json"
+```
+
+#### Asynchroniczny import SIMC CSV i sprawdzanie postępu zadania:
+```bash
+# 1. Rozpoczęcie importu w tle (zwraca obiekt ImportJobInfo z jobId)
+curl -X POST "http://localhost:8080/v1/simc/csv/upload-async" \
+     -u admin:admin \
+     -F "file=@SIMC_Urzedowy_2026-11-25.csv"
+
+# 2. Odpytanie o status i postęp zadania
+curl -X GET "http://localhost:8080/v1/simc/csv/status/d290f1ee-6c54-4b01-90e6-d701748f0851" \
+     -u admin:admin
 ```
 
 ---
@@ -264,13 +349,17 @@ Key problems solved:
 2. **SIMC (System of Locality Identifiers and Names)**
    - Catalog of standard localities and sub-localities (settlements, hamlets, city districts).
    - Linking localities to their respective TERC entities.
+   - Temporal modeling (SCD Type 2) with validity ranges `year_from` and `year_to`.
+   - Asynchronous CSV imports with background job tracking (`upload-async`, `jobId`).
 
 3. **ULIC (Central Street Catalog)**
    - Official register of streets, squares, and avenues linked to cities and communes.
+   - Temporal data tracking (SCD Type 2) and asynchronous CSV import.
 
 4. **Border (Administrative GIS Boundaries)**
    - Vector geometries for Polish administrative boundaries.
-   - Spatial storage using PostGIS / WKT / GeoJSON for map rendering and GIS calculations.
+   - Native spatial storage using PostGIS (`GEOMETRY`, EPSG:4326) with GiST spatial indexing, WKT, and GeoJSON.
+   - Point-in-polygon queries (`GET /v1/border/locate?lat={lat}&lon={lon}`) via PostGIS `ST_Contains`.
 
 5. **PostCode (Postal Codes)**
    - Mapping Polish Postal Code Numbers (PNA) to territorial units and streets.
@@ -308,7 +397,7 @@ Key problems solved:
 
 ## Versions & Changelog
 
-### Version 1.0.0 (Committed State)
+### Version 1.0.0 (Baseline Release)
 *The baseline release recorded in the repository commit history.*
 
 - **Foundation**: Initial architecture on Spring Boot 3.2.3 and Java 21.
@@ -321,8 +410,8 @@ Key problems solved:
 
 ---
 
-### Version 1.1.0 (Uncommitted Changes)
-*The current working release delivering temporal data modeling, Spring Security, modern caching, and architecture governance.*
+### Version 1.1.0 (Optimizations, Temporal TERC & Security)
+*Stable release introducing TERC temporal data modeling, Spring Security, Caffeine caching, and ArchUnit architecture rules.*
 
 #### 🔒 Security (Spring Security)
 - Implemented `WebSecurityConfig` with stateless session management.
@@ -364,6 +453,68 @@ Key problems solved:
 #### 🐳 Docker & Environment
 - Optimized multi-stage `Dockerfile` with `dependency:go-offline` caching and execution under a non-root `appuser`.
 - Updated `docker-compose.yml` to use `postgis/postgis:16-3.4-alpine` and container healthchecks.
+
+---
+
+### Version 1.2.0 (Temporal SIMC/ULIC, PostGIS & Async Import)
+*Latest release delivering full temporal modeling for SIMC and ULIC, PostGIS spatial search, asynchronous import processing with job tracking, and search refactoring.*
+
+#### ⏳ Full Temporal Modeling for SIMC & ULIC (SCD Type 2 / Delta)
+- **Flyway Migration (`V202611251610__Convert_simc_and_ulic_to_temporal.sql`)**:
+  - Extended temporal architecture to **SIMC** (localities) and **ULIC** (streets) registries.
+  - Replaced legacy composite primary keys (`SimcEntityPK`, `UlicEntityPK`) with dedicated `UUID` identifiers and validity intervals (`year_from`, `year_to`).
+  - Added vintage tracking tables: `simc_year` and `ulic_year` with corresponding repositories `SimcYearRepository` and `UlicYearRepository`.
+  - Added high-performance temporal, code, name, and hierarchy indexes:
+    - SIMC: `idx_simc_temporal`, `idx_simc_code`, `idx_simc_name`, `idx_simc_hierarchy`.
+    - ULIC: `idx_ulic_temporal`, `idx_ulic_code`, `idx_ulic_name`, `idx_ulic_hierarchy`.
+- **Smart Delta Import**:
+  - Implemented differential import logic in `SimcImportService` and `UlicImportService`: unchanged records are deduplicated, modified records close the prior record's validity window (`year_to`), and dropped records are closed.
+  - Implemented batch persistence (`saveInBatches`) with periodic `EntityManager.flush()` and `clear()`, ensuring low memory footprint during imports of 100k+ records.
+  - Updated domain services `SimcService` and `UlicService` with temporal queries and fallback to the latest imported year.
+
+#### 🗺️ PostGIS Spatial Search (Point-in-Polygon / GIS)
+- **Flyway Migration (`V202611251600__Add_postgis_to_border.sql`)**:
+  - Activated PostGIS database extension (`CREATE EXTENSION IF NOT EXISTS postgis`).
+  - Added native spatial geometry column `geom GEOMETRY(Geometry, 4326)` to `border` table, indexed with GiST (`idx_border_geom_gist`).
+  - Implemented trigger `trg_border_update_geom` to automatically synchronize the binary PostGIS geometry from GeoJSON text upon `INSERT` or `UPDATE`.
+- **New Reverse Geolocation Endpoint (`BorderController`)**:
+  - `GET /v1/border/locate?lat={lat}&lon={lon}` — locates territorial units (voivodeship, district, commune) enclosing the provided GPS coordinates using PostGIS `ST_Contains`.
+  - Hardened `BorderResponseMapper` against missing hierarchical relationships.
+
+#### ⚡ Asynchronous Data Import & Job Tracking (`ImportJobTracker`)
+- **Multithreading & Async Execution (`AsyncConfig`)**:
+  - Configured `@EnableAsync` with a dedicated thread pool `importTaskExecutor` (`ThreadPoolTaskExecutor`) for heavy import workloads.
+- **Background Task Management (`ImportJobTracker` & `ImportJobInfo`)**:
+  - Thread-safe job tracker managing statuses: `PENDING`, `IN_PROGRESS`, `COMPLETED`, `FAILED`.
+  - Tracks total and processed records with progress messages.
+- **New Endpoints**:
+  - `POST /v1/simc/csv/upload-async` — initiates background SIMC CSV import (returns `jobId`).
+  - `GET /v1/simc/csv/status/{jobId}` — checks SIMC import status and progress.
+  - `POST /v1/ulic/csv/upload-async` — initiates background ULIC CSV import.
+  - `GET /v1/ulic/csv/status/{jobId}` — checks ULIC import status and progress.
+  - `POST /v1/terc/csv` — imports all available official TERC CSV files from classpath resources (`importAllTerc`).
+  - `POST /v1/terc/csv/reimport` — clears TERC tables and re-imports all years from scratch (`reimportAllTerc`).
+
+#### 🔍 Global Search Engine Refactoring (SearchService)
+- **Separation of Concerns**:
+  - Extracted hierarchical search logic and path resolution out of `SearchController` into a dedicated domain service `SearchService`.
+  - Introduced `SearchItem` domain model and MapStruct-based `SearchResponseMapper`.
+- **Batch Resolution Optimization**:
+  - Added `TercService.getNamesByTercCodes` for bulk name resolution, eliminating N+1 queries during hierarchical path building.
+- **Test Coverage**:
+  - Added comprehensive unit tests in `SearchServiceTest` validating name enrichment and `communesLimit` filtering.
+
+#### 📂 Updated Official TERYT Data & Automation Tooling
+- **New Data Files**:
+  - Official TERC CSV datasets for 2017, 2018, 2019, 2020, 2022, 2023, 2025, and `TERC_Urzedowy_2026-11-25.csv`.
+  - Official SIMC CSV file `SIMC_Urzedowy_2026-11-25.csv` (100k+ localities).
+  - Precompiled Flyway migration `V202611251430__Reimport_terc.sql`.
+- **Scripts**:
+  - Added `scripts/generate_terc_sql.py` Python script to generate SCD Type 2 SQL migrations directly from official CSV files.
+
+#### 🔒 Security & Testing
+- Updated `WebSecurityConfig` path matchers (`/v1/*/csv/**`, `/v1/*/import/**` strictly require `ADMIN` role).
+- Added and updated tests: `BorderControllerTestIT`, `BorderControllerTest`, `SearchServiceTest`, `SimcServiceTest`, `UlicServiceTest`, `TercControllerTestIT`, `TercTemporalDeltaTestIT`.
 
 ---
 
@@ -432,7 +583,24 @@ curl -X POST "http://localhost:8080/v1/verify-address" \
 
 #### Import TERC CSV file (Requires ADMIN credentials):
 ```bash
-curl -X POST "http://localhost:8080/v1/terc/csv/import" \
+curl -X POST "http://localhost:8080/v1/terc/csv/upload" \
      -u admin:admin \
-     -F "file=@TERC_Urzedowy_2025.csv"
+     -F "file=@TERC_Urzedowy_2026.csv"
+```
+
+#### Locate boundaries for GPS coordinates (PostGIS Point-in-Polygon):
+```bash
+curl -X GET "http://localhost:8080/v1/border/locate?lat=52.2297&lon=21.0122" -H "Accept: application/json"
+```
+
+#### Asynchronous SIMC CSV import & progress tracking:
+```bash
+# 1. Start import task in background (returns ImportJobInfo JSON with jobId)
+curl -X POST "http://localhost:8080/v1/simc/csv/upload-async" \
+     -u admin:admin \
+     -F "file=@SIMC_Urzedowy_2026-11-25.csv"
+
+# 2. Check task status and progress
+curl -X GET "http://localhost:8080/v1/simc/csv/status/d290f1ee-6c54-4b01-90e6-d701748f0851" \
+     -u admin:admin
 ```

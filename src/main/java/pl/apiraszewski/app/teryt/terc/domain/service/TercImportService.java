@@ -4,8 +4,8 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -16,14 +16,15 @@ import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercYearRepository;
 
 import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.time.Year;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,16 +58,42 @@ public class TercImportService {
   }
 
   /**
-   * Imports Terc data from a default CSV file into the database.
-   * The default CSV file is located at '/csv/terc/TERC_Urzedowy_2021-10-13.csv'.
+   * Imports all Terc data CSV files from classpath (/csv/terc/TERC_Urzedowy_*.csv) in chronological order.
+   *
+   * @throws IOException If an I/O error occurs.
+   */
+  public void importAllTerc() throws IOException {
+    PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+    Resource[] resources = resolver.getResources("classpath*:/csv/terc/TERC_Urzedowy_*.csv");
+    Arrays.sort(resources, Comparator.comparing(Resource::getFilename));
+    log.info("Found {} TERC CSV files to import", resources.length);
+    for (Resource resource : resources) {
+      log.info("Importing TERC file: {}", resource.getFilename());
+      try (Reader in = new BufferedReader(new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8))) {
+        importTerc(in);
+      }
+    }
+  }
+
+  /**
+   * Cleans all TERC and TERC year records and re-imports all CSV files from scratch.
+   *
+   * @throws IOException If an I/O error occurs.
+   */
+  public void reimportAllTerc() throws IOException {
+    log.info("Cleaning up all TERC data before full re-import");
+    tercRepository.deleteAllInBatch();
+    tercYearRepository.deleteAllInBatch();
+    importAllTerc();
+  }
+
+  /**
+   * Imports all available TERC data from default CSV files into the database.
    *
    * @throws IOException If an I/O error occurs.
    */
   public void importTerc() throws IOException {
-    Resource resource = new ClassPathResource("/csv/terc/TERC_Urzedowy_2021-10-13.csv");
-    File file = resource.getFile();
-    Reader in = new FileReader(file);
-    importTerc(in);
+    importAllTerc();
   }
 
   /**
@@ -95,13 +122,13 @@ public class TercImportService {
       tercRepository.deleteAll(currentYearEntities);
 
       Year prevYear = Year.of(targetYear.getValue() - 1);
-      Set<TercEntity> closedEntities = tercRepository.findAll().stream()
+      List<TercEntity> closedEntities = tercRepository.findAll().stream()
           .filter(e -> Objects.equals(e.getYearTo(), prevYear))
-          .collect(Collectors.toSet());
+          .collect(Collectors.toList());
       for (TercEntity closed : closedEntities) {
         closed.setYearTo(null);
-        tercRepository.save(closed);
       }
+      tercRepository.saveAll(closedEntities);
     }
 
     List<Year> priorYears = tercYearRepository.findAllYearsOrdered().stream()
@@ -110,10 +137,12 @@ public class TercImportService {
 
     if (priorYears.isEmpty()) {
       log.info("Performing initial TERC import for year {}", targetYear);
+      List<TercEntity> entitiesToSave = new ArrayList<>(recordsList.size());
       for (CSVRecord record : recordsList) {
         TercEntity terc = createTercEntityFromRecord(record, targetYear);
-        tercRepository.save(terc);
+        entitiesToSave.add(terc);
       }
+      tercRepository.saveAll(entitiesToSave);
     } else {
       Year latestPriorYear = priorYears.get(priorYears.size() - 1);
       log.info("Applying delta changes for year {} based on prior year {}", targetYear, latestPriorYear);
@@ -124,24 +153,26 @@ public class TercImportService {
       }
 
       Year closeYear = Year.of(targetYear.getValue() - 1);
+      List<TercEntity> entitiesToSave = new ArrayList<>();
 
       for (CSVRecord record : recordsList) {
         TercEntity incoming = createTercEntityFromRecord(record, targetYear);
         TercEntity existing = activeEntities.remove(incoming.getCode());
 
         if (existing == null) {
-          tercRepository.save(incoming);
+          entitiesToSave.add(incoming);
         } else if (isRecordChanged(existing, incoming)) {
           existing.setYearTo(closeYear);
-          tercRepository.save(existing);
-          tercRepository.save(incoming);
+          entitiesToSave.add(existing);
+          entitiesToSave.add(incoming);
         }
       }
 
       for (TercEntity deleted : activeEntities.values()) {
         deleted.setYearTo(closeYear);
-        tercRepository.save(deleted);
+        entitiesToSave.add(deleted);
       }
+      tercRepository.saveAll(entitiesToSave);
     }
 
     tercYearRepository.save(new TercYearEntity(targetYear));

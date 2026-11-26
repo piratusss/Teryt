@@ -3,40 +3,43 @@ package pl.apiraszewski.app.teryt.simc.domain.model.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
-import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntityPK;
 
 import java.time.Year;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
-public interface SimcRepository extends JpaRepository<SimcEntity, SimcEntityPK> {
+@Repository
+public interface SimcRepository extends JpaRepository<SimcEntity, UUID> {
 
-    Set<SimcEntity> findByVoivodeshipAndIdYear(String voivodeship, Year year);
+    @Query("SELECT s FROM simc s WHERE s.voivodeship = :voivodeship AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
+    Set<SimcEntity> findByVoivodeshipAndYear(@Param("voivodeship") String voivodeship, @Param("year") Year year);
 
-    Set<SimcEntity> findByVoivodeshipAndDistrictAndIdYear(String voivodeship, String district, Year year);
+    @Query("SELECT s FROM simc s WHERE s.voivodeship = :voivodeship AND s.district = :district AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
+    Set<SimcEntity> findByVoivodeshipAndDistrictAndYear(@Param("voivodeship") String voivodeship, @Param("district") String district, @Param("year") Year year);
 
-//    Set<SimcEntity> findByVoivodeshipAndDistrictAndCommunityAndIdYear(String voivodeship, String district, String community , Year year);
+    @Query("SELECT s FROM simc s WHERE s.voivodeship = :voivodeship AND s.district = :district AND s.community = :community AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
+    Set<SimcEntity> findByVoivodeshipAndDistrictAndCommunityAndYear(@Param("voivodeship") String voivodeship, @Param("district") String district, @Param("community") String community, @Param("year") Year year);
 
-    Set<SimcEntity> findByVoivodeshipAndDistrictAndCommunityAndIdYear(String voivodeship, String district, String community, Year year);
+    @Query("SELECT s FROM simc s WHERE s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
+    Set<SimcEntity> findActiveByYear(@Param("year") Year year);
 
-    Set<SimcEntity> findByIdYear(Year year);
+    @Query("SELECT s FROM simc s WHERE s.yearFrom = :year")
+    Set<SimcEntity> findByYearFrom(@Param("year") Year year);
 
-    Set<SimcEntity> findByCodeAndIdYear(String code, Year year);
+    @Query("SELECT s FROM simc s WHERE s.code = :code AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
+    Set<SimcEntity> findByCodeAndYear(@Param("code") String code, @Param("year") Year year);
 
     Set<SimcEntity> findByCode(String code);
 
-    Optional<SimcEntity> findByIdSymbolAndIdYear(String symbol, Year year);
+    @Query("SELECT s FROM simc s WHERE s.symbol = :symbol AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
+    Optional<SimcEntity> findBySymbolAndYear(@Param("symbol") String symbol, @Param("year") Year year);
 
-    boolean existsByIdYear(Year year);
-
-    @Query(value = "SELECT distinct year FROM simc order by year ASC", nativeQuery = true)
-    List<Integer> getAllYearOrderByYear();
-
-    @Query(value = "SELECT * FROM simc WHERE lower(simc.name) LIKE lower('%' ||  :name || '%') and year = :year", nativeQuery = true)
+    @Query(value = "SELECT * FROM simc WHERE lower(simc.name) LIKE lower('%' || :name || '%') AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
     Set<SimcEntity> searchByName(@Param("name") String name, @Param("year") int year);
 
-    @Query(value = "SELECT * FROM simc WHERE lower(simc.name) LIKE lower('%' ||  :name || '%') and year = :year and symbol like simc.symbol_pod", nativeQuery = true)
+    @Query(value = "SELECT * FROM simc WHERE lower(simc.name) LIKE lower('%' || :name || '%') AND symbol = symbol_pod AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
     Set<SimcEntity> searchByNameBasic(@Param("name") String name, @Param("year") int year);
 }

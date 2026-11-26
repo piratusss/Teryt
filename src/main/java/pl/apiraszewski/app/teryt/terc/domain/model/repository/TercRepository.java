@@ -37,6 +37,9 @@ public interface TercRepository extends JpaRepository<TercEntity, UUID> {
     @Query("SELECT t FROM terc t WHERE t.code = :code AND t.yearFrom <= :year AND (t.yearTo IS NULL OR t.yearTo >= :year)")
     Optional<TercEntity> findByCodeAndYear(@Param("code") TercCode code, @Param("year") Year year);
 
+    @Query("SELECT t FROM terc t WHERE t.code IN :codes AND t.yearFrom <= :year AND (t.yearTo IS NULL OR t.yearTo >= :year)")
+    List<TercEntity> findByCodesAndYear(@Param("codes") Collection<TercCode> codes, @Param("year") Year year);
+
     @Query("SELECT t FROM terc t WHERE t.yearFrom <= :year AND (t.yearTo IS NULL OR t.yearTo >= :year)")
     Set<TercEntity> findActiveByYear(@Param("year") Year year);
 

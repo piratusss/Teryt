@@ -18,4 +18,7 @@ public interface BorderRepository extends JpaRepository<BorderEntity, UUID> {
     @Query(value = "SELECT * from border  where terc_code like :tercCode || '%' ", nativeQuery = true)
     List<BorderEntity> findByTercCode(@Param("tercCode") String tercCode);
 
+    @Query(value = "SELECT * FROM border WHERE geom IS NOT NULL AND ST_Contains(geom, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326))", nativeQuery = true)
+    List<BorderEntity> findByCoordinates(@Param("lon") double lon, @Param("lat") double lat);
+
 }

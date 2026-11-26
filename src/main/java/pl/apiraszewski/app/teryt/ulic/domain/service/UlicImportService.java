@@ -1,96 +1,236 @@
 package pl.apiraszewski.app.teryt.ulic.domain.service;
 
-import java.nio.charset.StandardCharsets;
-import lombok.AllArgsConstructor;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.csv.CSVFormat;
-import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import pl.apiraszewski.app.teryt.ulic.domain.model.repository.UlicRepository;
+import pl.apiraszewski.app.teryt.common.service.ImportJobTracker;
 import pl.apiraszewski.app.teryt.ulic.domain.model.entity.UlicEntity;
-import pl.apiraszewski.app.teryt.ulic.domain.model.entity.UlicEntityPK;
+import pl.apiraszewski.app.teryt.ulic.domain.model.entity.UlicYearEntity;
+import pl.apiraszewski.app.teryt.ulic.domain.model.repository.UlicRepository;
+import pl.apiraszewski.app.teryt.ulic.domain.model.repository.UlicYearRepository;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.text.ParseException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.time.Year;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 /**
- * The UlicImportService class is responsible for importing ULIC data from a CSV file.
+ * Service for importing ULIC data applying temporal delta SCD-2 logic with chunked batch processing.
  */
-@AllArgsConstructor
 @Service
+@RequiredArgsConstructor
 @Slf4j
-@Transactional
 public class UlicImportService {
 
-    private UlicRepository ulicRepository;
+  private static final int BATCH_SIZE = 1000;
 
-    public void importUlic(MultipartFile file) throws IOException, ParseException {
-        InputStream inputStream = file.getInputStream();
+  private final UlicRepository ulicRepository;
+  private final UlicYearRepository ulicYearRepository;
+  private final ImportJobTracker jobTracker;
 
-        try {
-            BufferedReader fileReader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8));
+  @PersistenceContext
+  private EntityManager entityManager;
 
-            CSVParser csvParser = CSVFormat.newFormat(';').withFirstRecordAsHeader()
-                    .parse(fileReader);
-            Iterable<CSVRecord> csvRecords = csvParser.getRecords();
-            List<CSVRecord> result =
-                    StreamSupport.stream(csvRecords.spliterator(), false)
-                            .toList();
-            Year year = Year.of(Integer.valueOf(result.get(0).get("STAN_NA").substring(0, 4)));
-            Set<UlicEntity> byIdYear = ulicRepository.findByIdYear(year);
+  /**
+   * Synchronous import for MultipartFile (backwards compatibility).
+   */
+  @Transactional
+  public void importUlic(MultipartFile file) throws IOException {
+    try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
+      importUlic(reader);
+    }
+  }
 
-            if(!byIdYear.isEmpty()) {
-                ulicRepository.deleteAll(byIdYear);
-                log.info("Removed all data in ulic table");
-            }
-//            csvRecords = csvParser.getRecords();
-            for (CSVRecord csvRecord : result) {
-                int size = csvRecord.size();
-                log.debug("Size" + size);
-                if (size < 7) {
-                    break;
-                }
-                String woj = csvRecord.get(0);
-                String pow = csvRecord.get("POW");
-                String gmi = csvRecord.get("GMI");
-                String rodz = csvRecord.get("RODZ_GMI");
-                String sym = csvRecord.get("SYM");
-                String symUl = csvRecord.get("SYM_UL");
-                String cecha = csvRecord.get("CECHA");
-                String nazwa1 = csvRecord.get("NAZWA_1");
-                String nazwa2 = csvRecord.get("NAZWA_2");
-                String stanNa = csvRecord.get("STAN_NA");
+  /**
+   * Asynchronous import returning job UUID for status polling.
+   */
+  @Async("importTaskExecutor")
+  @Transactional
+  public CompletableFuture<UUID> importUlicAsync(byte[] fileBytes, UUID jobId) {
+    try {
+      jobTracker.updateProgress(jobId, 0, 0, "Reading and parsing CSV records...");
+      try (Reader in = new BufferedReader(new InputStreamReader(new java.io.ByteArrayInputStream(fileBytes), StandardCharsets.UTF_8))) {
+        importUlicInternal(in, jobId);
+      }
+      return CompletableFuture.completedFuture(jobId);
+    } catch (Exception e) {
+      log.error("Async ULIC import failed for job {}", jobId, e);
+      jobTracker.failJob(jobId, "Import failed: " + e.getMessage());
+      return CompletableFuture.completedFuture(jobId);
+    }
+  }
 
-                UlicEntity ulic = new UlicEntity();
-                ulic.setId(new UlicEntityPK(sym, symUl, Year.of(Integer.valueOf(stanNa.substring(0, 4)))));
-                ulic.setCategory(rodz.isEmpty() ? ' ' : rodz.charAt(0));
-                ulic.setVoivodeship(woj);
-                ulic.setDistrict(pow);
-                ulic.setCommunity(gmi);
-                ulic.setName1(nazwa1);
-                ulic.setName2(nazwa2);
-                ulic.setType(cecha);
-                ulic.setCode(woj + pow + gmi + rodz);
+  @Transactional
+  public void importUlic(Reader reader) throws IOException {
+    importUlicInternal(reader, null);
+  }
 
-                ulicRepository.save(ulic);
-            }
-            log.info("Csv parsed with success");
+  private void importUlicInternal(Reader reader, UUID jobId) throws IOException {
+    Iterable<CSVRecord> records = CSVFormat.newFormat(';').withFirstRecordAsHeader().parse(reader);
+    List<CSVRecord> recordsList = StreamSupport.stream(records.spliterator(), false)
+        .filter(record -> record.size() >= 7)
+        .collect(Collectors.toList());
 
-        } catch (IOException e) {
-            throw new RuntimeException("fail to parse CSV file: " + e.getMessage());
-        }
-
+    if (recordsList.isEmpty()) {
+      if (jobId != null) jobTracker.completeJob(jobId, 0, "Empty CSV file");
+      return;
     }
 
+    Year targetYear = retrieveYearFromRecord(recordsList.get(0));
+    log.info("Starting ULIC import for year {} ({} records)", targetYear, recordsList.size());
+    if (jobId != null) {
+      jobTracker.updateProgress(jobId, 0, recordsList.size(), "Processing " + recordsList.size() + " records for year " + targetYear);
+    }
+
+    // Handle re-import for the same year
+    if (ulicYearRepository.existsById(targetYear)) {
+      log.info("Re-importing ULIC year {}. Cleaning up previous records for this year.", targetYear);
+      Set<UlicEntity> currentYearEntities = ulicRepository.findByYearFrom(targetYear);
+      ulicRepository.deleteAll(currentYearEntities);
+
+      Year prevYear = Year.of(targetYear.getValue() - 1);
+      List<UlicEntity> closedEntities = ulicRepository.findAll().stream()
+          .filter(e -> Objects.equals(e.getYearTo(), prevYear))
+          .collect(Collectors.toList());
+      for (UlicEntity closed : closedEntities) {
+        closed.setYearTo(null);
+      }
+      saveInBatches(closedEntities);
+    }
+
+    List<Year> priorYears = ulicYearRepository.findAllYearsOrdered().stream()
+        .filter(y -> y.isBefore(targetYear))
+        .collect(Collectors.toList());
+
+    if (priorYears.isEmpty()) {
+      log.info("Performing initial ULIC import for year {}", targetYear);
+      List<UlicEntity> entitiesToSave = new ArrayList<>(recordsList.size());
+      for (CSVRecord record : recordsList) {
+        entitiesToSave.add(createUlicEntityFromRecord(record, targetYear));
+      }
+      saveInBatches(entitiesToSave);
+      if (jobId != null) {
+        jobTracker.updateProgress(jobId, entitiesToSave.size(), recordsList.size(), "Saved initial records");
+      }
+    } else {
+      Year latestPriorYear = priorYears.get(priorYears.size() - 1);
+      log.info("Applying delta changes for ULIC year {} based on prior year {}", targetYear, latestPriorYear);
+
+      Map<String, UlicEntity> activeEntities = new HashMap<>();
+      for (UlicEntity entity : ulicRepository.findActiveByYear(latestPriorYear)) {
+        activeEntities.put(entity.getSym() + "_" + entity.getSymUl(), entity);
+      }
+
+      Year closeYear = Year.of(targetYear.getValue() - 1);
+      List<UlicEntity> entitiesToSave = new ArrayList<>();
+
+      for (CSVRecord record : recordsList) {
+        UlicEntity incoming = createUlicEntityFromRecord(record, targetYear);
+        String key = incoming.getSym() + "_" + incoming.getSymUl();
+        UlicEntity existing = activeEntities.remove(key);
+
+        if (existing == null) {
+          entitiesToSave.add(incoming);
+        } else if (isRecordChanged(existing, incoming)) {
+          existing.setYearTo(closeYear);
+          entitiesToSave.add(existing);
+          entitiesToSave.add(incoming);
+        }
+      }
+
+      // Remaining records were removed in the new year
+      for (UlicEntity deleted : activeEntities.values()) {
+        deleted.setYearTo(closeYear);
+        entitiesToSave.add(deleted);
+      }
+
+      log.info("Saving {} ULIC entities (delta) for year {}", entitiesToSave.size(), targetYear);
+      saveInBatches(entitiesToSave);
+    }
+
+    ulicYearRepository.save(new UlicYearEntity(targetYear));
+    log.info("ULIC import completed successfully for year {}", targetYear);
+    if (jobId != null) {
+      jobTracker.completeJob(jobId, recordsList.size(), "ULIC import completed for year " + targetYear);
+    }
+  }
+
+  private void saveInBatches(List<UlicEntity> entities) {
+    for (int i = 0; i < entities.size(); i++) {
+      UlicEntity entity = entities.get(i);
+      if (entity.getId() == null) {
+        entityManager.persist(entity);
+      } else {
+        entityManager.merge(entity);
+      }
+      if ((i + 1) % BATCH_SIZE == 0) {
+        entityManager.flush();
+        entityManager.clear();
+      }
+    }
+    entityManager.flush();
+    entityManager.clear();
+  }
+
+  private boolean isRecordChanged(UlicEntity existing, UlicEntity incoming) {
+    return !Objects.equals(existing.getName1(), incoming.getName1())
+        || !Objects.equals(existing.getName2(), incoming.getName2())
+        || !Objects.equals(existing.getType(), incoming.getType())
+        || !Objects.equals(existing.getCode(), incoming.getCode())
+        || !Objects.equals(existing.getCategory(), incoming.getCategory())
+        || !Objects.equals(existing.getVoivodeship(), incoming.getVoivodeship())
+        || !Objects.equals(existing.getDistrict(), incoming.getDistrict())
+        || !Objects.equals(existing.getCommunity(), incoming.getCommunity());
+  }
+
+  private Year retrieveYearFromRecord(CSVRecord record) {
+    String date = record.get("STAN_NA");
+    return Year.of(Integer.valueOf(date.substring(0, 4)));
+  }
+
+  private UlicEntity createUlicEntityFromRecord(CSVRecord record, Year year) {
+    String woj = record.isMapped("\uFEFFWOJ") ? record.get("\uFEFFWOJ") : (record.isMapped("WOJ") ? record.get("WOJ") : record.get(0));
+    String pow = record.get("POW");
+    String gmi = record.get("GMI");
+    String rodz = record.get("RODZ_GMI");
+    String sym = record.get("SYM");
+    String symUl = record.get("SYM_UL");
+    String cecha = record.get("CECHA");
+    String nazwa1 = record.get("NAZWA_1");
+    String nazwa2 = record.get("NAZWA_2");
+
+    UlicEntity ulic = new UlicEntity();
+    ulic.setSym(sym);
+    ulic.setSymUl(symUl);
+    ulic.setYearFrom(year);
+    ulic.setYearTo(null);
+    ulic.setCategory((rodz == null || rodz.isBlank()) ? null : rodz.charAt(0));
+    ulic.setVoivodeship(woj);
+    ulic.setDistrict(pow);
+    ulic.setCommunity(gmi);
+    ulic.setName1(nazwa1);
+    ulic.setName2((nazwa2 == null || nazwa2.isBlank()) ? null : nazwa2);
+    ulic.setType(cecha);
+    ulic.setCode(woj + pow + gmi + (rodz != null ? rodz : ""));
+    return ulic;
+  }
 }

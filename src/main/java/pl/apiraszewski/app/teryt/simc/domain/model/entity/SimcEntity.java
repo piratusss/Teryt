@@ -1,16 +1,21 @@
 package pl.apiraszewski.app.teryt.simc.domain.model.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import pl.apiraszewski.app.teryt.search.endpoint.model.SearchResponse;
-import pl.apiraszewski.app.teryt.simc.domain.enums.SimcLevel;
 import pl.apiraszewski.app.teryt.simc.domain.model.SimcDetails;
 
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import java.time.Year;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -20,8 +25,27 @@ import jakarta.validation.constraints.Size;
 @Table(name = "simc")
 public class SimcEntity {
 
-  @EmbeddedId
-  private SimcEntityPK id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.UUID)
+  @Column(name = "id", updatable = false, nullable = false)
+  private UUID id;
+
+  @NotNull
+  @Size(min = 1, max = 7)
+  @Column(name = "symbol")
+  private String symbol;
+
+  @NotNull
+  @Size(min = 1, max = 100)
+  @Column(name = "symbol_pod")
+  private String symbolPod;
+
+  @NotNull
+  @Column(name = "year_from")
+  private Year yearFrom;
+
+  @Column(name = "year_to")
+  private Year yearTo;
 
   @NotNull
   @Size(min = 2, max = 7)
@@ -51,16 +75,24 @@ public class SimcEntity {
   @Column(name = "mz")
   private Character mz;
 
-  @Getter
   @NotNull
   @Size(min = 1, max = 200)
   @Column(name = "name")
   private String name;
 
   public SimcDetails toSimcDetails() {
-
-    return SimcDetails.builder().code(code).symbol(id.getSymbol()).symbolPod(id.getSymbol_pod()).name(name).rm(rm).build();
-
+    return SimcDetails.builder()
+        .code(code)
+        .symbol(symbol)
+        .symbolPod(symbolPod)
+        .name(name)
+        .rm(rm)
+        .build();
   }
 
+  public boolean isValidInYear(Year year) {
+    boolean afterOrEqualStart = !yearFrom.isAfter(year);
+    boolean beforeOrEqualEnd = yearTo == null || !yearTo.isBefore(year);
+    return afterOrEqualStart && beforeOrEqualEnd;
+  }
 }

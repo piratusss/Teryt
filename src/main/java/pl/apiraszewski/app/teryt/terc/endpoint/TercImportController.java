@@ -13,7 +13,6 @@ import pl.apiraszewski.app.teryt.terc.domain.service.TercImportService;
 
 import java.io.IOException;
 
-
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/v1/terc/csv")
@@ -23,18 +22,21 @@ public class TercImportController {
 
     private final TercImportService tercImportService;
 
-
-//    @GetMapping("")
-//    public ResponseEntity importTerc() throws IOException {
-////        tercImportService.importTerc();
-//        return ResponseEntity.ok().build();
-//    }
-
-    @PostMapping("/upload")
-    public ResponseEntity uploadTerc(@RequestParam("file") MultipartFile file) throws IOException {
-        tercImportService.importTerc(file);
+    @PostMapping("")
+    public ResponseEntity<Void> importAllTerc() throws IOException {
+        tercImportService.importAllTerc();
         return ResponseEntity.ok().build();
     }
 
+    @PostMapping("/reimport")
+    public ResponseEntity<Void> reimportAllTerc() throws IOException {
+        tercImportService.reimportAllTerc();
+        return ResponseEntity.ok().build();
+    }
 
+    @PostMapping("/upload")
+    public ResponseEntity<Void> uploadTerc(@RequestParam("file") MultipartFile file) throws IOException {
+        tercImportService.importTerc(file);
+        return ResponseEntity.ok().build();
+    }
 }

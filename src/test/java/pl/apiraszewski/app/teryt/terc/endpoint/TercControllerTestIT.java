@@ -98,6 +98,16 @@ class TercControllerTestIT extends BaseIT {
     TercListResponse tercListResponse = objectMapper.readValue(mvcResult.getResponse().getContentAsString(), TercListResponse.class);
     Assertions.assertNotNull(tercListResponse);
     Assertions.assertNotNull(tercListResponse.getItems());
+    Assertions.assertEquals(232, tercListResponse.getItems().size());
+  }
+
+  @Test()
+  public void testVoivodeshipsDistrictsCommunes2021() throws Exception {
+
+    MvcResult mvcResult = mockMvc.perform(get("/v1/terc/voivodeships/02/districts/02/communes?year=2021")).andExpect(status().isOk()).andReturn();
+    TercListResponse tercListResponse = objectMapper.readValue(mvcResult.getResponse().getContentAsString(), TercListResponse.class);
+    Assertions.assertNotNull(tercListResponse);
+    Assertions.assertNotNull(tercListResponse.getItems());
     Assertions.assertEquals(231, tercListResponse.getItems().size());
   }
 
@@ -108,6 +118,16 @@ class TercControllerTestIT extends BaseIT {
     TercListResponse tercListResponse = objectMapper.readValue(mvcResult.getResponse().getContentAsString(), TercListResponse.class);
     Assertions.assertNotNull(tercListResponse);
     Assertions.assertNotNull(tercListResponse.getItems());
+    Assertions.assertEquals(232, tercListResponse.getItems().size());
+  }
+
+  @Test()
+  public void testVoivodeshipsCommunes2021() throws Exception {
+
+    MvcResult mvcResult = mockMvc.perform(get("/v1/terc/voivodeships/02/communes?year=2021")).andExpect(status().isOk()).andReturn();
+    TercListResponse tercListResponse = objectMapper.readValue(mvcResult.getResponse().getContentAsString(), TercListResponse.class);
+    Assertions.assertNotNull(tercListResponse);
+    Assertions.assertNotNull(tercListResponse.getItems());
     Assertions.assertEquals(231, tercListResponse.getItems().size());
   }
 
@@ -115,6 +135,17 @@ class TercControllerTestIT extends BaseIT {
   public void tesCommunesList() throws Exception {
 
     MvcResult mvcResult = mockMvc.perform(get("/v1/terc/communes/list")).andExpect(status().isOk()).andReturn();
+    String contentAsString = mvcResult.getResponse().getContentAsString();
+    CommuneDetailListResponse communeDetailListResponse = objectMapper.readValue(contentAsString, CommuneDetailListResponse.class);
+    Assertions.assertNotNull(communeDetailListResponse);
+    Assertions.assertNotNull(communeDetailListResponse.getItems());
+    Assertions.assertEquals(3964, communeDetailListResponse.getItems().size());
+  }
+
+  @Test()
+  public void tesCommunesList2021() throws Exception {
+
+    MvcResult mvcResult = mockMvc.perform(get("/v1/terc/communes/list?year=2021")).andExpect(status().isOk()).andReturn();
     String contentAsString = mvcResult.getResponse().getContentAsString();
     CommuneDetailListResponse communeDetailListResponse = objectMapper.readValue(contentAsString, CommuneDetailListResponse.class);
     Assertions.assertNotNull(communeDetailListResponse);
@@ -171,12 +202,38 @@ class TercControllerTestIT extends BaseIT {
     TercListWithPathResponse tercListWithPathResponse = objectMapper.readValue(contentAsString, TercListWithPathResponse.class);
     Assertions.assertNotNull(tercListWithPathResponse);
     Assertions.assertNotNull(tercListWithPathResponse.getItems());
+    Assertions.assertEquals(246, tercListWithPathResponse.getItems().size());
+  }
+
+  @Test()
+  public void testSearchPathWa2021() throws Exception {
+    MvcResult mvcResult = mockMvc.perform(get("/v1/terc/search/details?phrase=wa&year=2021"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andReturn();
+    String contentAsString = mvcResult.getResponse().getContentAsString();
+    TercListWithPathResponse tercListWithPathResponse = objectMapper.readValue(contentAsString, TercListWithPathResponse.class);
+    Assertions.assertNotNull(tercListWithPathResponse);
+    Assertions.assertNotNull(tercListWithPathResponse.getItems());
     Assertions.assertEquals(237, tercListWithPathResponse.getItems().size());
   }
 
   @Test()
   public void testSearchPathWaCommunesLimit() throws Exception {
     MvcResult mvcResult = mockMvc.perform(get("/v1/terc/search/details?phrase=wa&communesLimit=true"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andReturn();
+    String contentAsString = mvcResult.getResponse().getContentAsString();
+    TercListWithPathResponse tercListWithPathResponse = objectMapper.readValue(contentAsString, TercListWithPathResponse.class);
+    Assertions.assertNotNull(tercListWithPathResponse);
+    Assertions.assertNotNull(tercListWithPathResponse.getItems());
+    Assertions.assertEquals(164, tercListWithPathResponse.getItems().size());
+  }
+
+  @Test()
+  public void testSearchPathWaCommunesLimit2021() throws Exception {
+    MvcResult mvcResult = mockMvc.perform(get("/v1/terc/search/details?phrase=wa&communesLimit=true&year=2021"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(1))
         .andReturn();

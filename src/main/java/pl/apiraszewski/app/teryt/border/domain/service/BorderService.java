@@ -93,8 +93,26 @@ public class BorderService {
    */
   public Border getByTercCode(TercCode tercCode, Optional<Year> optionalYear) {
     TercDetails byTercCode = tercService.getByTercCode(tercCode, optionalYear);
+    if (byTercCode == null) {
+      return null;
+    }
     List<BorderEntity> borderEntities = borderRepository.findByTercCodeIn(Collections.singleton(byTercCode.code()));
+    if (borderEntities == null || borderEntities.isEmpty()) {
+      return null;
+    }
     return borderEntityToBorderMapper.mapBorderEntityToBorder(borderEntities.get(0));
+  }
+
+  /**
+   * Finds borders containing the given geographical coordinates (latitude, longitude) using PostGIS ST_Contains.
+   *
+   * @param lat Latitude in WGS84
+   * @param lon Longitude in WGS84
+   * @return List of Border objects covering this location
+   */
+  public List<Border> findByCoordinates(double lat, double lon) {
+    List<BorderEntity> entities = borderRepository.findByCoordinates(lon, lat);
+    return borderEntityToBorderMapper.mapBorderEntityToBorder(entities);
   }
 
   /**

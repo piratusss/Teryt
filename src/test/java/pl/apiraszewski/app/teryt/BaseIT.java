@@ -24,13 +24,15 @@ public abstract class BaseIT {
   static final PostgreSQLContainer postgreSQLContainer;
 
   static {
-    postgreSQLContainer = (PostgreSQLContainer) new PostgreSQLContainer("postgres:16.0")
+    postgreSQLContainer = (PostgreSQLContainer) new PostgreSQLContainer(
+        org.testcontainers.utility.DockerImageName.parse("postgis/postgis:16-3.4-alpine").asCompatibleSubstituteFor("postgres")
+    )
         .withDatabaseName("test")
         .withUsername("test")
         .withPassword("test")
         .withReuse(true);
     postgreSQLContainer.start();
-    log.info("--------------------------- postgreSQLContainer start");
+    log.info("--------------------------- postgreSQLContainer start with PostGIS");
 
   }
 

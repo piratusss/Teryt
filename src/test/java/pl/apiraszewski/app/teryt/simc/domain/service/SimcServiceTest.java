@@ -1,28 +1,32 @@
 package pl.apiraszewski.app.teryt.simc.domain.service;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
-import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
+import org.mockito.junit.jupiter.MockitoExtension;
 import pl.apiraszewski.app.teryt.simc.domain.model.SimcDetails;
-import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntityPK;
+import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
 import pl.apiraszewski.app.teryt.simc.domain.model.repository.SimcRepository;
+import pl.apiraszewski.app.teryt.simc.domain.model.repository.SimcYearRepository;
 
 import java.time.Year;
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
-import java.util.HashSet;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @ExtendWith(MockitoExtension.class)
-public class SimcServiceTest  {
+public class SimcServiceTest {
 
     @Mock
     private SimcRepository repository;
+
+    @Mock
+    private SimcYearRepository simcYearRepository;
 
     @InjectMocks
     private SimcService service;
@@ -38,18 +42,23 @@ public class SimcServiceTest  {
         boolean basic = true;
 
         SimcEntity simcEntity = new SimcEntity();
-        simcEntity.setId(new SimcEntityPK("10","10", year.get()));
+        simcEntity.setId(UUID.randomUUID());
+        simcEntity.setCode(code);
+        simcEntity.setSymbol("10");
+        simcEntity.setSymbolPod("10");
+        simcEntity.setYearFrom(year.get());
+        simcEntity.setName("Wroclaw");
         Set<SimcEntity> expectedSimcEntities = new HashSet<>();
         expectedSimcEntities.add(simcEntity);
 
-        Mockito.when(repository.findByCodeAndIdYear(code, year.get())).thenReturn(expectedSimcEntities);
-        Mockito.when(repository.existsByIdYear(year.get())).thenReturn(true);
+        Mockito.when(simcYearRepository.existsById(year.get())).thenReturn(true);
+        Mockito.when(repository.findByCodeAndYear(code, year.get())).thenReturn(expectedSimcEntities);
 
         // When
         Set<SimcDetails> resultCities = service.citiesByCodeAndYear(code, year, basic);
 
         // Then
         assertEquals(expectedSimcEntities.size(), resultCities.size(), "Number of cities should match");
-        Mockito.verify(repository, Mockito.times(1)).findByCodeAndIdYear(code, year.get());
+        Mockito.verify(repository, Mockito.times(1)).findByCodeAndYear(code, year.get());
     }
 }
