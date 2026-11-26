@@ -4,25 +4,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.junit.runner.RunWith;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.transaction.annotation.Transactional;
-
 import pl.apiraszewski.app.teryt.BaseIT;
-import pl.apiraszewski.app.teryt.TerytApplication;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.model.Address;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.service.NominatimServiceInterface;
 import pl.apiraszewski.app.teryt.geocoding.endpoint.model.GeoLocalizationListResponse;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.MOCK;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -35,7 +27,7 @@ class GeoCodingControllerTestIT extends BaseIT {
   @Autowired
   private ObjectMapper objectMapper;
 
-  @MockBean
+  @MockitoBean
   private NominatimServiceInterface nominatimService;
 
   @Test()

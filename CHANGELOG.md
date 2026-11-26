@@ -46,6 +46,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Skrypt `scripts/generate_terc_sql.py` w języku Python do automatycznego generowania migracji delta SQL z plików CSV.
 
 ### Zmieniono / Changed
+- **Migracja do Spring Boot 4.2.0**:
+  - Podniesienie wersji nadrzędnej `spring-boot-starter-parent` do `4.2.0` (Spring Framework 7, Hibernate 7, Jakarta EE 11).
+  - Aktualizacja `spring-cloud-dependencies` do wersji `2026.0.0` oraz `springdoc-openapi-starter-webmvc-ui` do wersji `3.2.1`.
+  - Dodanie modularnych zależności Spring Boot 4: `spring-boot-starter-flyway` (dla autokonfiguracji Flyway) oraz `spring-boot-starter-webmvc-test`.
+  - Migracja adnotacji testowych z `@MockBean` na natywne `@MockitoBean` (`org.springframework.test.context.bean.override.mockito.MockitoBean`).
+  - Aktualizacja pakietów adnotacji testowych MockMvc na `org.springframework.boot.webmvc.test.autoconfigure`.
+  - Usunięcie przestarzałych importów i adnotacji JUnit 4 (`@RunWith(SpringRunner.class)`, `@Ignore`) na rzecz czystego JUnit 5 Jupiter.
 - Encyjne modele danych `SimcEntity` oraz `UlicEntity` zaktualizowane do struktury temporalnej (`id UUID`, `yearFrom`, `yearTo`).
 - Repozytoria `SimcRepository` i `UlicRepository` dostosowane do zapytań z zakresem temporalnym (`findBy...AndYear`, `findActiveByYear`).
 - Kontroler `SearchController` uproszczony do delegacji do `SearchService` i `SearchResponseMapper`.

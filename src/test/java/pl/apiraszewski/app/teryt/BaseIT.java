@@ -3,7 +3,7 @@ package pl.apiraszewski.app.teryt;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.MOCK;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;

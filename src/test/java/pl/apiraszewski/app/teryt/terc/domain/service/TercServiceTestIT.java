@@ -1,11 +1,8 @@
 package pl.apiraszewski.app.teryt.terc.domain.service;
 
-import org.junit.Ignore;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
 import pl.apiraszewski.app.teryt.BaseIT;
 import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
