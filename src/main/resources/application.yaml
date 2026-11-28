@@ -1,10 +1,15 @@
 spring:
   application:
     name: teryt
+  jpa:
+    open-in-view: false
   config:
     import: "optional:configserver:"
   zipkin:
     baseUrl: ${ZIPKIN_SERVICE_URI:http://localhost:9411}/
+
+server:
+  forward-headers-strategy: framework
 
 eureka:
   instance:

@@ -22,4 +22,19 @@ public class ArchitectureTest {
       classes().that().resideInAPackage("..endpoint..")
           .and().areAnnotatedWith(RestController.class)
           .should().haveSimpleNameEndingWith("Controller");
+
+  @ArchTest
+  static final ArchRule services_should_reside_in_service_package =
+      classes().that().haveSimpleNameEndingWith("Service")
+          .should().resideInAPackage("..service..");
+
+  @ArchTest
+  static final ArchRule repositories_should_reside_in_repository_package =
+      classes().that().haveSimpleNameEndingWith("Repository")
+          .should().resideInAPackage("..repository..");
+
+  @ArchTest
+  static final ArchRule controllers_should_not_depend_on_repositories =
+      noClasses().that().resideInAPackage("..endpoint..")
+          .should().dependOnClassesThat().resideInAPackage("..repository..");
 }

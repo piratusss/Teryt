@@ -3,14 +3,12 @@ package pl.apiraszewski.app.teryt.country.domain.service;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import pl.apiraszewski.app.teryt.BaseIT;
 import pl.apiraszewski.app.teryt.country.domain.model.CountryDetails;
 
 import java.util.List;
 import java.util.Optional;
 
-@SpringBootTest
 class CountryServiceTestIT extends BaseIT {
 
   @Autowired

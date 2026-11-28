@@ -1,31 +1,45 @@
 package pl.apiraszewski.app.teryt.border.endpoint;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import pl.apiraszewski.app.teryt.BaseIT;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import pl.apiraszewski.app.teryt.border.domain.service.BorderService;
+import pl.apiraszewski.app.teryt.border.endpoint.mapper.BorderResponseMapper;
+import pl.apiraszewski.app.teryt.border.endpoint.model.BorderListResponse;
 
 import java.time.Year;
+import java.util.Collections;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-public class BorderControllerTest extends BaseIT {
+@ExtendWith(MockitoExtension.class)
+public class BorderControllerTest {
 
-    @Autowired
     private MockMvc mockMvc;
 
-    @MockitoBean
+    @Mock
     private BorderService borderService;
+
+    @Mock
+    private BorderResponseMapper borderResponseMapper;
+
+    @InjectMocks
+    private BorderController borderController;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(borderController).build();
+    }
 
     /**
      * Unit test for getFindBorder method of BorderController.
@@ -68,7 +82,9 @@ public class BorderControllerTest extends BaseIT {
     @Test
     public void testLocateByCoordinates() throws Exception {
         when(borderService.findByCoordinates(52.2297, 21.0122))
-                .thenReturn(java.util.Collections.emptyList());
+                .thenReturn(Collections.emptyList());
+        when(borderResponseMapper.mapBorderToBorderListResponse(any(java.util.Collection.class)))
+                .thenReturn(new BorderListResponse());
 
         mockMvc.perform(get("/v1/border/locate?lat=52.2297&lon=21.0122")
                 .contentType(MediaType.APPLICATION_JSON))

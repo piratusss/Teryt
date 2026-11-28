@@ -1,57 +1,55 @@
 package pl.apiraszewski.app.teryt.ulic.endpoint;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.time.Year;
-import java.util.HashSet;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import pl.apiraszewski.app.teryt.ulic.domain.model.UlicDetails;
 import pl.apiraszewski.app.teryt.ulic.domain.service.UlicService;
-
-import java.util.Collections;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
 import pl.apiraszewski.app.teryt.ulic.endpoint.model.UlicListResponse;
 import pl.apiraszewski.app.teryt.ulic.endpoint.model.UlicResponse;
 
+import java.time.Year;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
-import org.springframework.context.annotation.Import;
-import pl.apiraszewski.app.teryt.infrastructure.config.WebSecurityConfig;
-
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static pl.apiraszewski.app.teryt.ulic.endpoint.mapper.UlicMapper.TERC_MAPPER;
 
-@WebMvcTest(UlicController.class)
-@Import(WebSecurityConfig.class)
-@ActiveProfiles("test")
+@ExtendWith(MockitoExtension.class)
 public class UlicControllerTest {
 
-    @Autowired
     private MockMvc mockMvc;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    @MockitoBean
+    @Mock
     private UlicService ulicService;
+
+    @InjectMocks
+    private UlicController ulicController;
 
     private String voivodeshipId;
     private Integer validYear;
 
     @BeforeEach
     public void setup() {
+        mockMvc = MockMvcBuilders.standaloneSetup(ulicController).build();
         voivodeshipId = UUID.randomUUID().toString();
         validYear = 2023;
     }

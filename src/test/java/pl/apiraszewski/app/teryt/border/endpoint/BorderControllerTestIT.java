@@ -4,18 +4,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.transaction.annotation.Transactional;
-
 import pl.apiraszewski.app.teryt.BaseIT;
 import pl.apiraszewski.app.teryt.border.endpoint.model.BorderResponse;
-import pl.apiraszewski.app.teryt.TerytApplication;
 import pl.apiraszewski.app.teryt.border.endpoint.model.BorderListResponse;
 
-import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.MOCK;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -23,11 +17,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * This class is used to test the functionality of the BorderController class.
  * It performs integration tests for the API endpoints related to borders.
  */
-@SpringBootTest(
-    webEnvironment = MOCK, //MOCK
-    classes = TerytApplication.class)
-@AutoConfigureMockMvc
-@Transactional
 class BorderControllerTestIT extends BaseIT {
 
   @Autowired
@@ -126,6 +115,30 @@ class BorderControllerTestIT extends BaseIT {
     Assertions.assertNotNull(borderResponse.getFeatures());
     Assertions.assertEquals(7, borderResponse.getFeatures().size());
 
+  }
+
+  @Test
+  void testGetFindBorder() throws Exception {
+    mockMvc.perform(get("/v1/border/02/find"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void testGetFindBorderNotFound() throws Exception {
+    mockMvc.perform(get("/v1/border/9999999/find"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void testLocateByCoordinates() throws Exception {
+    MvcResult mvcResult = mockMvc.perform(get("/v1/border/locate?lat=51.1079&lon=17.0385"))
+        .andExpect(status().isOk())
+        .andReturn();
+    String content = mvcResult.getResponse().getContentAsString();
+    BorderListResponse borderResponse = objectMapper.readValue(content, BorderListResponse.class);
+    Assertions.assertNotNull(borderResponse);
+    Assertions.assertNotNull(borderResponse.getFeatures());
+    Assertions.assertFalse(borderResponse.getFeatures().isEmpty());
   }
 
 }

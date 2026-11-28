@@ -157,31 +157,28 @@ class TercControllerTestIT extends BaseIT {
     Assertions.assertEquals(2, tercListResponse.getItems().size());
   }
 
-  @Test()
-  @Disabled
+  @Test
   public void testSearchPathWarszawa() throws Exception {
     MvcResult mvcResult = mockMvc.perform(get("/v1/terc/search/details?phrase=warszawa"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(1))
         .andReturn();
-    TercListResponse tercListResponse = objectMapper.readValue(mvcResult.getResponse().getContentAsString(), TercListResponse.class);
+    TercListWithPathResponse tercListResponse = objectMapper.readValue(mvcResult.getResponse().getContentAsString(), TercListWithPathResponse.class);
     Assertions.assertNotNull(tercListResponse);
     Assertions.assertNotNull(tercListResponse.getItems());
     Assertions.assertEquals(2, tercListResponse.getItems().size());
-    Assertions.assertNotNull(tercListResponse.getItems().get(0));
-    Assertions.assertNotNull(tercListResponse.getItems().get(0).getName());
-    Assertions.assertEquals("Warszawa", tercListResponse.getItems().get(0).getName());
-    Assertions.assertNotNull(tercListResponse.getItems().get(0).getId());
-    Assertions.assertEquals("1465011", tercListResponse.getItems().get(0).getId());
-    Assertions.assertNotNull(tercListResponse.getItems().get(0).getLevelName());
-    Assertions.assertEquals(TercLevel.CAPITAL_AS_DISTRICT.getName(), tercListResponse.getItems().get(0).getLevelName());
-    Assertions.assertNotNull(tercListResponse.getItems().get(1));
-    Assertions.assertNotNull(tercListResponse.getItems().get(1).getName());
-    Assertions.assertEquals("Warszawa", tercListResponse.getItems().get(1).getName());
-    Assertions.assertNotNull(tercListResponse.getItems().get(1).getId());
-    Assertions.assertEquals("1465011", tercListResponse.getItems().get(1).getId());
-    Assertions.assertNotNull(tercListResponse.getItems().get(1).getLevelName());
-    Assertions.assertEquals(TercLevel.COMMUNE_AS_CAPITAL.getName(), tercListResponse.getItems().get(1).getLevelName());
+
+    boolean hasCapitalAsDistrict = tercListResponse.getItems().stream()
+        .anyMatch(item -> "Warszawa".equals(item.getName())
+            && "1465".equals(item.getId())
+            && TercLevel.CAPITAL_AS_DISTRICT.getName().equals(item.getLevelName()));
+    Assertions.assertTrue(hasCapitalAsDistrict, "Should contain Warszawa as capital district (1465)");
+
+    boolean hasCommuneAsCapital = tercListResponse.getItems().stream()
+        .anyMatch(item -> "Warszawa".equals(item.getName())
+            && "1465011".equals(item.getId())
+            && TercLevel.COMMUNE_AS_CAPITAL.getName().equals(item.getLevelName()));
+    Assertions.assertTrue(hasCommuneAsCapital, "Should contain Warszawa as commune (1465011)");
   }
 
   @Test()
@@ -234,5 +231,23 @@ class TercControllerTestIT extends BaseIT {
     Assertions.assertNotNull(tercListWithPathResponse);
     Assertions.assertNotNull(tercListWithPathResponse.getItems());
     Assertions.assertEquals(163, tercListWithPathResponse.getItems().size());
+  }
+
+  @Test
+  public void testCommunesListWithParentTercCode() throws Exception {
+    MvcResult mvcResult = mockMvc.perform(get("/v1/terc/communes/list?parentTercCode=02"))
+        .andExpect(status().isOk())
+        .andReturn();
+    String contentAsString = mvcResult.getResponse().getContentAsString();
+    CommuneDetailListResponse response = objectMapper.readValue(contentAsString, CommuneDetailListResponse.class);
+    Assertions.assertNotNull(response);
+    Assertions.assertNotNull(response.getItems());
+    Assertions.assertFalse(response.getItems().isEmpty());
+  }
+
+  @Test
+  public void testFindTercByInvalidPattern() throws Exception {
+    mockMvc.perform(get("/v1/terc/12/communes/find"))
+        .andExpect(status().isNotFound());
   }
 }

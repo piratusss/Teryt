@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
 import pl.apiraszewski.app.teryt.postcode.domain.mapper.PostCodeEntityMapper;
 import pl.apiraszewski.app.teryt.postcode.domain.model.PostCodeDetails;
-import pl.apiraszewski.app.teryt.postcode.domain.model.enitty.PostCodeProjection;
+import pl.apiraszewski.app.teryt.postcode.domain.model.entity.PostCodeProjection;
 import pl.apiraszewski.app.teryt.postcode.domain.model.repository.PostCodeRepository;
 
 import java.time.Year;

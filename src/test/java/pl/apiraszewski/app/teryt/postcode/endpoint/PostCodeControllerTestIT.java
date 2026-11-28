@@ -131,4 +131,28 @@ class PostCodeControllerTestIT extends BaseIT {
     Assertions.assertEquals(10, postCodeListResponse.getItems().size());
   }
 
+  @Test
+  void testGetByPostCodeNotFound() throws Exception {
+    MvcResult mvcResult = mockMvc.perform(get("/v1/postcode/99-999"))
+        .andExpect(status().isOk())
+        .andReturn();
+    String contentAsString = mvcResult.getResponse().getContentAsString();
+    PostCodeListResponse postCodeListResponse = objectMapper.readValue(contentAsString, PostCodeListResponse.class);
+    Assertions.assertNotNull(postCodeListResponse);
+    Assertions.assertNotNull(postCodeListResponse.getItems());
+    Assertions.assertTrue(postCodeListResponse.getItems().isEmpty());
+  }
+
+  @Test
+  void testGetByPostCodeDetailsNotFound() throws Exception {
+    MvcResult mvcResult = mockMvc.perform(get("/v1/postcode/99-999/details"))
+        .andExpect(status().isOk())
+        .andReturn();
+    String contentAsString = mvcResult.getResponse().getContentAsString();
+    PostCodeDetailsListResponse postCodeListResponse = objectMapper.readValue(contentAsString, PostCodeDetailsListResponse.class);
+    Assertions.assertNotNull(postCodeListResponse);
+    Assertions.assertNotNull(postCodeListResponse.getItems());
+    Assertions.assertTrue(postCodeListResponse.getItems().isEmpty());
+  }
+
 }

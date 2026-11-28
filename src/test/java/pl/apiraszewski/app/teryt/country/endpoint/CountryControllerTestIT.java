@@ -4,25 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.transaction.annotation.Transactional;
-
 import pl.apiraszewski.app.teryt.BaseIT;
-import pl.apiraszewski.app.teryt.TerytApplication;
 import pl.apiraszewski.app.teryt.country.endpoint.model.CountryListResponse;
 
-import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.MOCK;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(
-    webEnvironment = MOCK, //MOCK
-    classes = TerytApplication.class)
-@AutoConfigureMockMvc
-@Transactional
 class CountryControllerTestIT extends BaseIT {
 
   @Autowired
@@ -71,5 +60,29 @@ class CountryControllerTestIT extends BaseIT {
     Assertions.assertEquals(1, postCodeListResponse.getItems().size());
     Assertions.assertEquals("Polska", postCodeListResponse.getItems().get(0).getPolishName());
     Assertions.assertEquals("Poland", postCodeListResponse.getItems().get(0).getEnglishName());
+  }
+
+  @Test
+  void testSearchCountryNotFound() throws Exception {
+    MvcResult mvcResult = mockMvc.perform(get("/v1/countries/search?phrase=AtlantisNotFound&lang=en"))
+        .andExpect(status().isOk())
+        .andReturn();
+    String contentAsString = mvcResult.getResponse().getContentAsString();
+    CountryListResponse response = objectMapper.readValue(contentAsString, CountryListResponse.class);
+    Assertions.assertNotNull(response);
+    Assertions.assertNotNull(response.getItems());
+    Assertions.assertTrue(response.getItems().isEmpty());
+  }
+
+  @Test
+  void testSearchCountryMissingLangBadRequest() throws Exception {
+    mockMvc.perform(get("/v1/countries/search?phrase=Polska"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void testSearchCountryInvalidLangBadRequest() throws Exception {
+    mockMvc.perform(get("/v1/countries/search?phrase=Polska&lang=de"))
+        .andExpect(status().isBadRequest());
   }
 }

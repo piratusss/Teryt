@@ -241,17 +241,21 @@ public class TercController {
    * @param tercListResponse a TercListWithPathResponse object representing the response
    */
   private void addTercPath(Optional<Integer> year, Boolean communesLimit, List<TercDetails> terc, TercListWithPathResponse tercListResponse) {
+    java.util.Set<TercCode> codesToResolve = new java.util.HashSet<>();
+    for (TercDetails tercDetails : terc) {
+      codesToResolve.add(tercDetails.code().voivodeship());
+      tercDetails.code().district().ifPresent(codesToResolve::add);
+    }
+    Optional<Year> queryYear = Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get()));
+    java.util.Map<String, String> namesMap = tercService.getNamesByTercCodes(codesToResolve, queryYear);
+
     for (TercDetails tercDetails : terc) {
       TercWithPathResponse tercResponse = TERC_MAPPER.toTercWithPathResponse(tercDetails);
       if (tercDetails.level().equals(TercLevel.VOIVODESHIP)) {
 
       } else if (tercDetails.level().equals(TercLevel.DISTRICT) || tercDetails.level().equals(TercLevel.CAPITAL_AS_DISTRICT) || tercDetails.level()
           .equals(TercLevel.CITY_AS_DISTRICT)) {
-        TercDetails byTercCode = tercService.getByTercCode(tercDetails.code().voivodeship(), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-        if (byTercCode != null) {
-          tercResponse.setVoivodeshipName(byTercCode.name());
-        }
-
+        tercResponse.setVoivodeshipName(namesMap.get(tercDetails.code().voivodeship().toString()));
       } else {
 
         if (communesLimit) {
@@ -274,14 +278,8 @@ public class TercController {
             continue;
           }
         }
-        TercDetails byTercCode = tercService.getByTercCode(tercDetails.code().voivodeship(), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-        if (byTercCode != null) {
-          tercResponse.setVoivodeshipName(byTercCode.name());
-        }
-        byTercCode = tercService.getByTercCode(tercDetails.code().district().get(), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-        if (byTercCode != null) {
-          tercResponse.setDistrictName(byTercCode.name());
-        }
+        tercResponse.setVoivodeshipName(namesMap.get(tercDetails.code().voivodeship().toString()));
+        tercDetails.code().district().ifPresent(d -> tercResponse.setDistrictName(namesMap.get(d.toString())));
 
         if (communesLimit) {
           tercResponse.setId(tercResponse.getId().substring(0, 6));

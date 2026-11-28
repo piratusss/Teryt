@@ -1,7 +1,7 @@
 # Teryt — Serwis Danych Terytorialnych i Adresowych / Territorial and Address Data Service
 
-[![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.16-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Java 25](https://img.shields.io/badge/Java-25-orange.svg)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-PostGIS-blue.svg)](https://www.postgresql.org/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -34,7 +34,7 @@
 
 ## O projekcie
 
-**Teryt** to nowoczesna usługa backendowa zbudowana w oparciu o framework **Spring Boot 3** oraz **Java 21**. Aplikacja zapewnia kompleksowe API do zarządzania, importu, wyszukiwania, analizy przestrzennej oraz weryfikacji danych z **Krajowego Rejestru Urzędowego Podziału Terytorialnego Kraju (TERYT)**, prowadzonego przez Główny Urząd Statystyczny (GUS), a także powiązanych rejestrów adresowych (PRG, kody pocztowe PNA) i geolokalizacyjnych (OpenStreetMap / Nominatim).
+**Teryt** to nowoczesna usługa backendowa zbudowana w oparciu o framework **Spring Boot** oraz **Java 25 (LTS)**. Aplikacja zapewnia kompleksowe API do zarządzania, importu, wyszukiwania, analizy przestrzennej oraz weryfikacji danych z **Krajowego Rejestru Urzędowego Podziału Terytorialnego Kraju (TERYT)**, prowadzonego przez Główny Urząd Statystyczny (GUS), a także powiązanych rejestrów adresowych (PRG, kody pocztowe PNA) i geolokalizacyjnych (OpenStreetMap / Nominatim).
 
 System rozwiązuje kluczowe problemy integracji z danymi terytorialnymi w Polsce:
 - Wersjonowanie historyczne podziału administracyjnego (zmiany granic, łączenie i znoszenie gmin w czasie).
@@ -91,8 +91,8 @@ Projekt podzielony jest na spójne moduły domenowe:
 
 ## Architektura i stos technologiczny
 
-- **Język i środowisko uruchomieniowe**: Java 21 (Eclipse Temurin)
-- **Framework**: Spring Boot 3.5.16 (poprzednio 3.2.3)
+- **Język i środowisko uruchomieniowe**: Java 25 (LTS) (Eclipse Temurin / Amazon Corretto 25)
+- **Framework**: Spring Boot 4.2.0
 - **Warstwa danych**: Spring Data JPA, Hibernate, PostgreSQL z rozszerzeniem PostGIS
 - **Migracje bazy danych**: Flyway
 - **Bezpieczeństwo**: Spring Security (stateless HTTP Basic / reguły RBAC)
@@ -230,7 +230,7 @@ Projekt podzielony jest na spójne moduły domenowe:
 
 ## Wymagania systemowe
 
-- **Java**: JDK 21 (rekomendowany Eclipse Temurin 21)
+- **Java**: JDK 25 (LTS) (rekomendowany Eclipse Temurin 25 lub Amazon Corretto 25)
 - **Maven**: 3.9+ (lub dołączony wrapper `mvnw`)
 - **Docker & Docker Compose**: do uruchomienia bazy PostgreSQL/PostGIS
 
@@ -381,8 +381,8 @@ Key problems solved:
 
 ## Architecture & Tech Stack
 
-- **Runtime & Language**: Java 21 (Eclipse Temurin)
-- **Framework**: Spring Boot 3.5.16 (upgraded from 3.2.3)
+- **Runtime & Language**: Java 25 (LTS) (Eclipse Temurin / Amazon Corretto 25)
+- **Framework**: Spring Boot 4.2.0
 - **Database**: PostgreSQL with PostGIS extension, Spring Data JPA, Hibernate
 - **Database Migrations**: Flyway
 - **Security**: Spring Security (Stateless, HTTP Basic, Role-based access control)
@@ -520,7 +520,7 @@ Key problems solved:
 
 ## Prerequisites
 
-- **Java**: JDK 21 (Eclipse Temurin 21 recommended)
+- **Java**: JDK 25 (LTS) (Eclipse Temurin 25 or Amazon Corretto 25 recommended)
 - **Maven**: 3.9+ (or use the included `./mvnw` wrapper)
 - **Docker & Docker Compose**: for local PostgreSQL/PostGIS database execution
 

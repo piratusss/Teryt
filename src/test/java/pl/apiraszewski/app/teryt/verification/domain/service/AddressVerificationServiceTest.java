@@ -1,0 +1,47 @@
+package pl.apiraszewski.app.teryt.verification.domain.service;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
+import pl.apiraszewski.app.teryt.verification.domain.model.entity.BuildingExistsProjection;
+import pl.apiraszewski.app.teryt.verification.domain.model.repository.AddressVerificationRepository;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AddressVerificationServiceTest {
+
+  @Mock
+  private AddressVerificationRepository repository;
+
+  @InjectMocks
+  private AddressVerificationService service;
+
+  @Test
+  void testVerifyAddressExistsWithDuplicates() {
+    BuildingExistsProjection projection = Mockito.mock(BuildingExistsProjection.class);
+    when(projection.getHouseNo()).thenReturn("1");
+    when(projection.getExists()).thenReturn(true);
+
+    when(repository.verifyAddressExists(any(), any(), any(), anyList()))
+        .thenReturn(List.of(projection));
+
+    List<String> houseNumbersWithDuplicates = List.of("1", "2", "1", "3", "2");
+    Map<String, Boolean> results = service.verifyAddressExists("0201011", "0987654", "12345", houseNumbersWithDuplicates);
+
+    Assertions.assertNotNull(results);
+    Assertions.assertEquals(3, results.size());
+    Assertions.assertTrue(results.get("1"));
+    Assertions.assertFalse(results.get("2"));
+    Assertions.assertFalse(results.get("3"));
+  }
+}

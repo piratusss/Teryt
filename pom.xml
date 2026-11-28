@@ -15,7 +15,7 @@
   <description>Teryt</description>
   <packaging>${packaging.type}</packaging>
   <properties>
-    <java.version>21</java.version>
+    <java.version>25</java.version>
     <maven.compiler.source>${java.version}</maven.compiler.source>
     <maven.compiler.target>${java.version}</maven.compiler.target>
     <mapstruct.version>1.6.3</mapstruct.version>
@@ -190,8 +190,8 @@
             <artifactId>maven-compiler-plugin</artifactId>
             <version>${maven-compiler-plugin.version}</version>
             <configuration>
-              <source>21</source>
-              <target>21</target>
+              <source>${java.version}</source>
+              <target>${java.version}</target>
               <annotationProcessorPaths>
                 <path>
                   <groupId>org.mapstruct</groupId>

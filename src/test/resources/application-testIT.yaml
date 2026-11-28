@@ -1,8 +1,11 @@
 spring:
   cloud:
-    config: 
+    config:
+      enabled: false
       import-check: 
         enabled: false
+  config:
+    import: ""
   flyway:
     locations: classpath:/db/migration,classpath:/db/testdata
   datasource:

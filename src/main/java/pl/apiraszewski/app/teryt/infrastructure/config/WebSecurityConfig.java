@@ -11,6 +11,12 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
+
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -20,15 +26,15 @@ public class WebSecurityConfig {
   public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
     return http
         .csrf(AbstractHttpConfigurer::disable)
-        .cors(AbstractHttpConfigurer::disable)
+        .cors(cors -> cors.configurationSource(corsConfigurationSource()))
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth
             // Data import endpoints require authentication
-            .requestMatchers("/v1/*/csv/**", "/v1/*/import/**").hasRole("ADMIN")
+            .requestMatchers("/v1/*/csv/**", "/v1/*/import/**", "/v2/*/csv/**", "/v2/*/import/**").hasRole("ADMIN")
             // Public read access to API
-            .requestMatchers(HttpMethod.GET, "/v1/**").permitAll()
+            .requestMatchers(HttpMethod.GET, "/v1/**", "/v2/**").permitAll()
             // Public address verification endpoint
-            .requestMatchers(HttpMethod.POST, "/v1/verify-address/**").permitAll()
+            .requestMatchers(HttpMethod.POST, "/v1/verify-address/**", "/v2/verify-address/**").permitAll()
             // Swagger and OpenAPI documentation
             .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
             // Actuator endpoints
@@ -38,5 +44,17 @@ public class WebSecurityConfig {
         )
         .httpBasic(Customizer.withDefaults())
         .build();
+  }
+
+  @Bean
+  public CorsConfigurationSource corsConfigurationSource() {
+    CorsConfiguration configuration = new CorsConfiguration();
+    configuration.setAllowedOriginPatterns(List.of("*"));
+    configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
+    configuration.setAllowedHeaders(List.of("*"));
+    configuration.setAllowCredentials(true);
+    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    source.registerCorsConfiguration("/**", configuration);
+    return source;
   }
 }

@@ -6,6 +6,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
+import org.springframework.cache.annotation.CacheEvict;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +56,7 @@ public class SimcImportService {
   /**
    * Synchronous import for MultipartFile (backwards compatibility).
    */
+  @CacheEvict(value = CacheConfig.CACHE_SIMC_CITIES, allEntries = true)
   @Transactional
   public void importSimc(MultipartFile file) throws IOException {
     try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
@@ -80,6 +83,7 @@ public class SimcImportService {
     }
   }
 
+  @CacheEvict(value = CacheConfig.CACHE_SIMC_CITIES, allEntries = true)
   @Transactional
   public void importSimc(Reader reader) throws IOException {
     importSimcInternal(reader, null);

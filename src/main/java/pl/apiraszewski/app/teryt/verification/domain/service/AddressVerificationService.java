@@ -28,7 +28,8 @@ public class AddressVerificationService {
     );
 
     Map<String, Boolean> results = houseNumbers.stream()
-        .collect(Collectors.toMap(Function.identity(), houseNo -> false));
+        .distinct()
+        .collect(Collectors.toMap(Function.identity(), houseNo -> false, (existing, replacement) -> existing));
 
     addressesExistenceResults.forEach(projection -> results.put(projection.getHouseNo(), projection.getExists()));
 

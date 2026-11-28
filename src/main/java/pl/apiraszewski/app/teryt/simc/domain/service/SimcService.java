@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.cache.annotation.Cacheable;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
 import pl.apiraszewski.app.teryt.simc.domain.model.SimcDetails;
 import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
@@ -33,6 +35,7 @@ public class SimcService {
   /**
    * Retrieves a set of SimcDetails representing the cities in a specific voivodeship.
    */
+  @Cacheable(value = CacheConfig.CACHE_SIMC_CITIES, key = "#voivodeshipId + '_' + (#year != null && #year.isPresent() ? #year.get().toString() : 'CURRENT') + '_' + #basic")
   public Set<SimcDetails> voivodeshipCities(final String voivodeshipId, final Optional<Year> year, final boolean basic) {
     return getConvertedCitySet(repository.findByVoivodeshipAndYear(voivodeshipId, getYear(year)), basic);
   }

@@ -70,4 +70,26 @@ public class SimcControllerTestIT extends BaseIT {
     Assertions.assertEquals(3, simcListResponse.getItems().size());
   }
 
+  @Test
+  public void testCitiesByVoivodeshipsWithYear() throws Exception {
+    MvcResult mvcResult = mockMvc.perform(get("/v1/simc/voivodeships/02/cities?year=2021"))
+        .andExpect(status().isOk())
+        .andReturn();
+    SimcListResponse simcListResponse = objectMapper.readValue(mvcResult.getResponse().getContentAsString(), SimcListResponse.class);
+    Assertions.assertNotNull(simcListResponse);
+    Assertions.assertNotNull(simcListResponse.getItems());
+    Assertions.assertEquals(3568, simcListResponse.getItems().size());
+  }
+
+  @Test
+  public void testCitiesSearchNotFound() throws Exception {
+    MvcResult mvcResult = mockMvc.perform(get("/v1/simc/search?phrase=nonexistentcityxyz"))
+        .andExpect(status().isOk())
+        .andReturn();
+    SimcListResponse simcListResponse = objectMapper.readValue(mvcResult.getResponse().getContentAsString(), SimcListResponse.class);
+    Assertions.assertNotNull(simcListResponse);
+    Assertions.assertNotNull(simcListResponse.getItems());
+    Assertions.assertTrue(simcListResponse.getItems().isEmpty());
+  }
+
 }

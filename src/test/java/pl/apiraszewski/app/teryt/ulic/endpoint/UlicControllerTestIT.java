@@ -39,4 +39,22 @@ public class UlicControllerTestIT extends BaseIT {
     MvcResult mvcResult = mockMvc.perform(get("/v1/ulic/0084468")).andExpect(status().isOk()).andReturn();
   }
 
+  @Test
+  public void testStreetsByTercCode() throws Exception {
+    mockMvc.perform(get("/v1/ulic/code/0201011"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  public void testStreetsByVoivodeshipWithYear() throws Exception {
+    mockMvc.perform(get("/v1/ulic/voivodeship/02/streets?year=2021"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  public void testStreetsBySymbolWithYear() throws Exception {
+    mockMvc.perform(get("/v1/ulic/0084468?year=2021"))
+        .andExpect(status().isOk());
+  }
+
 }

@@ -1,4 +1,4 @@
-package pl.apiraszewski.app.teryt.postcode.domain.model.enitty;
+package pl.apiraszewski.app.teryt.postcode.domain.model.entity;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;

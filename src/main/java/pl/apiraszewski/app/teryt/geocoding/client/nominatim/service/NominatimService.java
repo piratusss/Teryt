@@ -38,23 +38,27 @@ public class NominatimService implements NominatimServiceInterface {
   @Value("${nominatim.email:contact@teryt.gov.pl}")
   private String emailAddress;
 
+  private volatile NominatimClient nominatimClient;
+
   /**
-   * This method returns an instance of the NominatimClient to interact with the Nominatim API.
-   *
-   * The method creates an instance of HttpClient with the default configuration using the HttpClientBuilder class.
-   *
-   * It also creates an instance of NominatimOptions and sets the accept language to "pl" (Polish) and the polygon format to GeoJSON.
-   *
-   * Then, it creates an instance of JsonNominatimClient using the HttpClient, email address, and NominatimOptions.
+   * Returns a singleton instance of the NominatimClient with pooled HttpClient and proper User-Agent.
    *
    * @return an instance of NominatimClient
    */
   private NominatimClient getNominatimClient() {
-    HttpClient build = HttpClientBuilder.create().build();
-    NominatimOptions nominatimOptions = new NominatimOptions();
-    nominatimOptions.setAcceptLanguage(new Locale("pl", "PL"));
-    nominatimOptions.setPolygonFormat(PolygonFormat.GEO_JSON);
-    NominatimClient nominatimClient = new JsonNominatimClient(build, emailAddress, nominatimOptions);
+    if (nominatimClient == null) {
+      synchronized (this) {
+        if (nominatimClient == null) {
+          HttpClient httpClient = HttpClientBuilder.create()
+              .setUserAgent("Teryt-Application/1.2.0 (" + emailAddress + ")")
+              .build();
+          NominatimOptions nominatimOptions = new NominatimOptions();
+          nominatimOptions.setAcceptLanguage(new Locale("pl", "PL"));
+          nominatimOptions.setPolygonFormat(PolygonFormat.GEO_JSON);
+          nominatimClient = new JsonNominatimClient(httpClient, emailAddress, nominatimOptions);
+        }
+      }
+    }
     return nominatimClient;
   }
 

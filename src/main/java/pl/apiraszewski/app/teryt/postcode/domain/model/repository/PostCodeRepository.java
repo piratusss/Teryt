@@ -2,9 +2,9 @@ package pl.apiraszewski.app.teryt.postcode.domain.model.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import pl.apiraszewski.app.teryt.postcode.domain.model.enitty.PostCodeEntity;
-import pl.apiraszewski.app.teryt.postcode.domain.model.enitty.PostCodeEntityPK;
-import pl.apiraszewski.app.teryt.postcode.domain.model.enitty.PostCodeProjection;
+import pl.apiraszewski.app.teryt.postcode.domain.model.entity.PostCodeEntity;
+import pl.apiraszewski.app.teryt.postcode.domain.model.entity.PostCodeEntityPK;
+import pl.apiraszewski.app.teryt.postcode.domain.model.entity.PostCodeProjection;
 
 
 import java.time.Year;

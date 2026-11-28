@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
 import pl.apiraszewski.app.teryt.postcode.domain.mapper.PostCodeEntityMapper;
 import pl.apiraszewski.app.teryt.postcode.domain.model.PostCodeDetails;
-import pl.apiraszewski.app.teryt.postcode.domain.model.enitty.PostCodeProjection;
+import pl.apiraszewski.app.teryt.postcode.domain.model.entity.PostCodeProjection;
 import pl.apiraszewski.app.teryt.postcode.domain.model.repository.PostCodeRepository;
 
 import java.time.Year;
@@ -38,13 +38,13 @@ public class PostCodeService {
      */
     public Set<PostCodeDetails> getByPostCode(final String postCode, final Optional<Year> year) {
         if (postCode == null || StringUtils.isEmpty(postCode)) {
-            return Collections.EMPTY_SET;
+            return Collections.emptySet();
         }
         List<PostCodeProjection> byIdPostCodeAndIdYear = repository.findByIdPostCodeAndIdYear(postCode, getYear(year));
         Set<PostCodeDetails> collect = byIdPostCodeAndIdYear.stream().map(postCodeEntityMapper::toPostCodeDetails).collect(Collectors.toSet());
         return collect;
-
     }
+
     /**
      * Retrieves a set of PostCodeDetails based on the given post code and an optional year.
      *
@@ -54,14 +54,12 @@ public class PostCodeService {
      */
     public Set<PostCodeDetails> searchByPostCode(final String postCode, final Optional<Year> year) {
         if (postCode == null || StringUtils.isEmpty(postCode)) {
-            return Collections.EMPTY_SET;
+            return Collections.emptySet();
         }
         List<PostCodeProjection> byIdPostCodeAndIdYear = repository.searchByIdPostCodeAndIdYear(postCode, getYear(year));
         Set<PostCodeDetails> collect = byIdPostCodeAndIdYear.stream().map(postCodeEntityMapper::toPostCodeDetails).collect(Collectors.toSet());
         return collect;
-
     }
-
 
     private Year getYear(final Optional<Year> optionalYear) {
         Year year = Year.now();
@@ -74,7 +72,9 @@ public class PostCodeService {
         } else {
             if (!repository.existsByIdYear(year)) {
                 List<Integer> allYearOrderByYear = repository.getAllYearOrderByYear();
-                year = Year.of(allYearOrderByYear.get(0));
+                if (allYearOrderByYear != null && !allYearOrderByYear.isEmpty()) {
+                    year = Year.of(allYearOrderByYear.get(allYearOrderByYear.size() - 1));
+                }
             }
         }
         return year;

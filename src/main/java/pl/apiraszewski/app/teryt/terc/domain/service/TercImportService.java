@@ -9,6 +9,9 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Caching;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercYearEntity;
@@ -80,6 +83,11 @@ public class TercImportService {
    *
    * @throws IOException If an I/O error occurs.
    */
+  @Caching(evict = {
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true)
+  })
   public void reimportAllTerc() throws IOException {
     log.info("Cleaning up all TERC data before full re-import");
     tercRepository.deleteAllInBatch();
@@ -102,6 +110,11 @@ public class TercImportService {
    * @param reader The reader for the CSV file to be imported.
    * @throws IOException if an I/O error occurs while reading the CSV file.
    */
+  @Caching(evict = {
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true)
+  })
   public void importTerc(Reader reader) throws IOException {
     Iterable<CSVRecord> records = CSVFormat.newFormat(';').withFirstRecordAsHeader().parse(reader);
     List<CSVRecord> recordsList =

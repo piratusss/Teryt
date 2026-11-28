@@ -131,7 +131,7 @@ public class AppExceptionHandler {
         UUID uuid = UUID.randomUUID();
         logError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.NOT_FOUND;
-        String message = this.getMessage(exception.getMessage(), "Access denied");
+        String message = this.getMessage(exception.getMessage(), "Data for the specified year does not exist");
         return getStatus(statusCode)
                 .body(new ErrorResponse(statusCode.value(), message, uuid));
     }

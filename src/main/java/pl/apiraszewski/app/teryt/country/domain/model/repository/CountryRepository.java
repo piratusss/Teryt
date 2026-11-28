@@ -1,4 +1,4 @@
-package pl.apiraszewski.app.teryt.country.domain.model.repositry;
+package pl.apiraszewski.app.teryt.country.domain.model.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import pl.apiraszewski.app.teryt.country.domain.model.entity.CountryEntity;

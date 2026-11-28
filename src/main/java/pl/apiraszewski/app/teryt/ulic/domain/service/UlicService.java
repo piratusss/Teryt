@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.cache.annotation.Cacheable;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
 import pl.apiraszewski.app.teryt.ulic.domain.model.UlicDetails;
 import pl.apiraszewski.app.teryt.ulic.domain.model.entity.UlicEntity;
@@ -32,6 +34,7 @@ public class UlicService {
   /**
    * Retrieves the set of street details for a given voivodeship and optional year.
    */
+  @Cacheable(value = CacheConfig.CACHE_ULIC_STREETS, key = "#voivodeshipId + '_' + (#year != null && #year.isPresent() ? #year.get().toString() : 'CURRENT')")
   public Set<UlicDetails> voivodeshipStreets(String voivodeshipId, Optional<Year> year) {
     final Set<UlicEntity> voivodeshipStreets = repository.findByVoivodeshipAndYear(voivodeshipId, getYear(year));
     return voivodeshipStreets.stream()

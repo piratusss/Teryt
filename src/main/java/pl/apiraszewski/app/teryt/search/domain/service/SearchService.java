@@ -74,13 +74,14 @@ public class SearchService {
     // Map TERC items
     for (TercDetails details : filteredTerc) {
       TercCode code = details.code();
+      boolean isCommuneOrLower = code.toString().length() > 4;
       results.add(SearchItem.builder()
           .codeTerc(code.toString())
           .name(details.name())
           .levelName(details.level().name())
           .voivodeshipName(namesMap.get(code.voivodeship().toString()))
           .districtName(code.district().map(d -> namesMap.get(d.toString())).orElse(null))
-          .communeName(namesMap.get(code.toString()))
+          .communeName(isCommuneOrLower ? namesMap.get(code.toString()) : null)
           .source("TERC")
           .build());
     }

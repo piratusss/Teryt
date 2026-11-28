@@ -18,6 +18,8 @@ public class CacheConfig {
   public static final String CACHE_TERC_DETAILS = "tercDetails";
   public static final String CACHE_VOIVODESHIPS_BORDER = "voivodeshipsBorder";
   public static final String CACHE_COUNTRIES = "countries";
+  public static final String CACHE_SIMC_CITIES = "simcCities";
+  public static final String CACHE_ULIC_STREETS = "ulicStreets";
 
   @Bean
   public CacheManager cacheManager() {
@@ -26,7 +28,9 @@ public class CacheConfig {
         CACHE_VOIVODESHIPS,
         CACHE_TERC_DETAILS,
         CACHE_VOIVODESHIPS_BORDER,
-        CACHE_COUNTRIES
+        CACHE_COUNTRIES,
+        CACHE_SIMC_CITIES,
+        CACHE_ULIC_STREETS
     ));
     cacheManager.setCaffeine(Caffeine.newBuilder()
         .maximumSize(10_000)

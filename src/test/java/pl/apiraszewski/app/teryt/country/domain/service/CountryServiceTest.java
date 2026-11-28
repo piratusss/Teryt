@@ -16,7 +16,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.apiraszewski.app.teryt.country.domain.model.CountryDetails;
 import pl.apiraszewski.app.teryt.country.domain.model.entity.CountryEntity;
-import pl.apiraszewski.app.teryt.country.domain.model.repositry.CountryRepository;
+import pl.apiraszewski.app.teryt.country.domain.model.repository.CountryRepository;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -6,12 +6,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import pl.apiraszewski.app.teryt.BaseIT;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.model.Address;
-import pl.apiraszewski.app.teryt.geocoding.client.nominatim.service.NominatimServiceInterface;
 import pl.apiraszewski.app.teryt.geocoding.endpoint.model.GeoLocalizationListResponse;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -26,9 +24,6 @@ class GeoCodingControllerTestIT extends BaseIT {
 
   @Autowired
   private ObjectMapper objectMapper;
-
-  @MockitoBean
-  private NominatimServiceInterface nominatimService;
 
   @Test()
    void testDistance() throws Exception {

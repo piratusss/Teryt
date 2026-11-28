@@ -8,8 +8,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.PostgreSQLContainer;
+import pl.apiraszewski.app.teryt.geocoding.client.nominatim.service.NominatimServiceInterface;
 
 /**
  * docker pull quay.io/testcontainers/ryuk:0.2.3 docker pull testcontainers/ryuk:0.3.3
@@ -20,6 +22,9 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @AutoConfigureMockMvc
 @SpringBootTest(webEnvironment = MOCK, classes = TerytApplication.class)
 public abstract class BaseIT {
+
+  @MockitoBean
+  protected NominatimServiceInterface nominatimService;
 
   static final PostgreSQLContainer postgreSQLContainer;
 

@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.apiraszewski.app.teryt.country.domain.model.CountryDetails;
 import pl.apiraszewski.app.teryt.country.domain.model.entity.CountryEntity;
-import pl.apiraszewski.app.teryt.country.domain.model.repositry.CountryRepository;
+import pl.apiraszewski.app.teryt.country.domain.model.repository.CountryRepository;
 import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 
 import java.util.Collections;
