@@ -13,6 +13,7 @@ import java.util.Map;
 public class BorderResponse {
     private final  static  String type = "Feature";
     private Object geometry;
+    private double[] bbox;
     private Map<String, Object> properties = new HashMap<>();
 
 }

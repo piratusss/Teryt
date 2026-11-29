@@ -34,11 +34,14 @@ class SearchServiceTest {
   @Mock
   private SimcService simcService;
 
+  @Mock
+  private pl.apiraszewski.app.teryt.ulic.domain.service.UlicService ulicService;
+
   private SearchService searchService;
 
   @BeforeEach
   void setUp() {
-    searchService = new SearchService(tercService, simcService);
+    searchService = new SearchService(tercService, simcService, ulicService);
   }
 
   @Test
@@ -87,5 +90,21 @@ class SearchServiceTest {
 
     // Verify batch call was made
     verify(tercService).getNamesByTercCodes(any(), eq(yearOpt));
+  }
+
+  @Test
+  void shouldReturnAutocompleteSuggestions() {
+    // Given
+    String phrase = "Warsz";
+    when(tercService.autocompleteByName(eq(phrase), any(), eq(10))).thenReturn(List.of());
+    when(simcService.autocompleteByName(eq(phrase), any(), eq(10))).thenReturn(List.of());
+    when(ulicService.autocompleteByName(eq(phrase), any(), eq(10))).thenReturn(List.of());
+
+    // When
+    var result = searchService.autocomplete(phrase, Optional.of(2024), 10, "ALL");
+
+    // Then
+    assertThat(result).isNotNull();
+    assertThat(result).isEmpty();
   }
 }

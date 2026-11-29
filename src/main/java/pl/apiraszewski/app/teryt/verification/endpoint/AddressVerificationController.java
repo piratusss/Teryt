@@ -36,4 +36,13 @@ public class AddressVerificationController {
             .map(addressVerificationResponseMapper::toAddressVerificationResponseFromMapEntry)
             .toList();
     }
+
+    @io.swagger.v3.oas.annotations.Operation(summary = "Parse raw unstructured address string and verify building existence")
+    @PostMapping("/parse")
+    public pl.apiraszewski.app.teryt.verification.endpoint.model.AddressParseResponse parseAddress(
+        @RequestBody pl.apiraszewski.app.teryt.verification.endpoint.model.AddressParseRequest request
+    ) {
+        var parseResult = addressVerificationService.parseAndVerifyAddress(request.getRawAddress());
+        return addressVerificationResponseMapper.toAddressParseResponse(parseResult);
+    }
 }

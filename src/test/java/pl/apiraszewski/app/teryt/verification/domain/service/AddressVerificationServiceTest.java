@@ -23,6 +23,15 @@ class AddressVerificationServiceTest {
   @Mock
   private AddressVerificationRepository repository;
 
+  @Mock
+  private pl.apiraszewski.app.teryt.simc.domain.service.SimcService simcService;
+
+  @Mock
+  private pl.apiraszewski.app.teryt.ulic.domain.service.UlicService ulicService;
+
+  @Mock
+  private pl.apiraszewski.app.teryt.terc.domain.service.TercService tercService;
+
   @InjectMocks
   private AddressVerificationService service;
 
@@ -43,5 +52,11 @@ class AddressVerificationServiceTest {
     Assertions.assertTrue(results.get("1"));
     Assertions.assertFalse(results.get("2"));
     Assertions.assertFalse(results.get("3"));
+  }
+
+  @Test
+  void testParseAndVerifyAddressEmpty() {
+    var result = service.parseAndVerifyAddress("");
+    Assertions.assertEquals("EMPTY_INPUT", result.status());
   }
 }

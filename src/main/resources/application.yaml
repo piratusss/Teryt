@@ -10,6 +10,10 @@ spring:
 
 server:
   forward-headers-strategy: framework
+  compression:
+    enabled: true
+    mime-types: application/json,text/plain,application/geo+json,text/xml,application/xml
+    min-response-size: 1024
 
 eureka:
   instance:

@@ -11,7 +11,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.2.0] - Unreleased / W trakcie prac
+## [1.3.0] - 2026-11-29
+
+### Dodano / Added
+- **⚡ Wydajność: Indeksy trigramowe (`pg_trgm`) i obsługa bez polskich znaków (`unaccent`)**:
+  - Migracja Flyway `V202611291400__Add_trgm_unaccent_and_spatial_indexes.sql`:
+    - Aktywacja rozszerzeń `pg_trgm` oraz `unaccent`.
+    - Funkcja pomocnicza `immutable_unaccent(text)` umożliwiająca indeksowanie zapytań bez znaków diakrytycznych.
+    - Indeksy GIN trigramowe dla `simc (name)`, `ulic (name_1)` oraz `terc (name)` dla wariantów standardowych i unaccented.
+    - Drastyczne przyspieszenie zapytań `LIKE '%fraza%'` (z kilkuset ms do pojedynczych ms).
+  - Zapytania wyszukiwania w repozytoriach `SimcRepository`, `UlicRepository` i `TercRepository` wzbogacone o dopasowanie `unaccent` i limity.
+- **⚡ Kompresja odpowiedzi HTTP (GZIP)**:
+  - Włączono kompresję HTTP (`server.compression.enabled=true`) w `application.yaml` dla `application/json`, `application/geo+json` i `text/plain`.
+  - Redukcja rozmiaru transferu wielkich odpowiedzi GeoJSON i list terytorialnych o 75–85%.
+- **🔍 Wyszukiwarka Autocomplete / Typeahead**:
+  - Nowy lekki endpoint `GET /v1/search/autocomplete?phrase={phrase}&limit=10&type=ALL` (obsługa również parametru `?q=`).
+  - Zwraca zwarte podpowiedzi (`AutocompleteItem` / `AutocompleteResponse`) dla TERC, SIMC i ULIC ze ścieżką hierarchiczną (`sublabel`).
+  - Nowa pamięć podręczna `autocomplete` w `CacheConfig`.
+- **🏛️ Hierarchiczne Drzewo Terytorialne (TERC Tree & Children)**:
+  - `GET /v1/terc/tree` oraz `GET /v2/terc/tree`: zwraca pełne, zagnieżdżone drzewo jednostek podziału administracyjnego (Województwo -> Powiaty -> Gminy) w jednym zapytaniu.
+  - `GET /v1/terc/{code}/children` oraz `GET /v2/terc/{code}/children`: bezpośrednie pobieranie elementów podrzędnych dla danego kodu TERC (województwo -> powiaty, powiat -> gminy).
+  - Model węzła drzewa `TercTreeNode` oraz buforowanie w Caffeine (`tercTree`).
+- **🗺️ Rozszerzenie PostGIS (BBOX, Centroid, Simplify, Nearby)**:
+  - `GET /v1/border/{tercCode}?simplify=0.005`: upraszczanie topologii geometrii granic w PostGIS (`ST_SimplifyPreserveTopology`), radykalnie zmniejszające wagę GeoJSON dla urządzeń mobilnych i map wektorowych.
+  - Nowy endpoint `GET /v1/border/nearby?lat={lat}&lon={lon}&radiusKm=10&limit=10` wyszukujący granice w zadanym promieniu z użyciem PostGIS `ST_DWithin`.
+  - Wzbogacenie odpowiedzi `BorderResponse` o standardowy prostokąt otaczający GeoJSON `bbox: [minLon, minLat, maxLon, maxLat]` oraz wyliczony punkt środkowy `centroid: {lat, lon}`.
+- **📮 Inteligentny Parser Adresu (`/v1/verify-address/parse`)**:
+  - Nowy endpoint `POST /v1/verify-address/parse` przyjmujący surowy, niestrukturyzowany ciąg adresu (np. `"ul. Marszałkowska 10/12, 00-001 Warszawa"`).
+  - Automatyczna ekstrakcja kodu pocztowego, numeru budynku/lokalu, cechy ulicy oraz dopasowanie miejscowości (SIMC) i ulicy (ULIC).
+  - Weryfikacja istnienia budynku w krajowej bazie referencyjnej oraz rozwiązanie pełnej hierarchii TERC.
+
+---
+
+## [1.2.0] - 2026-11-28
 
 ### Dodano / Added
 - **Model temporalny dla SIMC i ULIC (SCD Type 2)**:

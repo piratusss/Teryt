@@ -92,11 +92,23 @@ public class BorderService {
    * @return The Border object associated with the specified TercCode.
    */
   public Border getByTercCode(TercCode tercCode, Optional<Year> optionalYear) {
+    return getByTercCode(tercCode, optionalYear, 0.0);
+  }
+
+  public Border getByTercCode(TercCode tercCode, Optional<Year> optionalYear, double simplify) {
     TercDetails byTercCode = tercService.getByTercCode(tercCode, optionalYear);
     if (byTercCode == null) {
       return null;
     }
-    List<BorderEntity> borderEntities = borderRepository.findByTercCodeIn(Collections.singleton(byTercCode.code()));
+    List<BorderEntity> borderEntities;
+    if (simplify > 0) {
+      borderEntities = borderRepository.findByTercCodeWithTolerance(byTercCode.code().toString(), simplify);
+      if (borderEntities == null || borderEntities.isEmpty()) {
+        borderEntities = borderRepository.findByTercCodeIn(Collections.singleton(byTercCode.code()));
+      }
+    } else {
+      borderEntities = borderRepository.findByTercCodeIn(Collections.singleton(byTercCode.code()));
+    }
     if (borderEntities == null || borderEntities.isEmpty()) {
       return null;
     }
@@ -112,6 +124,22 @@ public class BorderService {
    */
   public List<Border> findByCoordinates(double lat, double lon) {
     List<BorderEntity> entities = borderRepository.findByCoordinates(lon, lat);
+    return borderEntityToBorderMapper.mapBorderEntityToBorder(entities);
+  }
+
+  /**
+   * Finds borders within the given radius (in km) from geographical coordinates using PostGIS ST_DWithin.
+   *
+   * @param lat Latitude in WGS84
+   * @param lon Longitude in WGS84
+   * @param radiusKm Radius in kilometers
+   * @param limit Maximum number of results
+   * @return List of Border objects within radius
+   */
+  public List<Border> findNearby(double lat, double lon, double radiusKm, int limit) {
+    double radiusMeters = radiusKm * 1000.0;
+    int maxLimit = Math.min(Math.max(limit, 1), 50);
+    List<BorderEntity> entities = borderRepository.findNearby(lon, lat, radiusMeters, maxLimit);
     return borderEntityToBorderMapper.mapBorderEntityToBorder(entities);
   }
 

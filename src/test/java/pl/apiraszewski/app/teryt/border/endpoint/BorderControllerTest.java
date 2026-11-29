@@ -90,4 +90,16 @@ public class BorderControllerTest {
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    public void testNearbyBorders() throws Exception {
+        when(borderService.findNearby(52.2297, 21.0122, 10.0, 10))
+                .thenReturn(Collections.emptyList());
+        when(borderResponseMapper.mapBorderToBorderListResponse(any(java.util.Collection.class)))
+                .thenReturn(new BorderListResponse());
+
+        mockMvc.perform(get("/v1/border/nearby?lat=52.2297&lon=21.0122&radiusKm=10.0&limit=10")
+                .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+    }
 }

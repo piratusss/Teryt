@@ -61,6 +61,27 @@ public class TercController {
     return ResponseEntity.ok(TERC_MAPPER.mapTercDetailsToTercListResponse(voivodeships));
   }
 
+  @Operation(summary = "Get full administrative tree (Voivodeships -> Districts -> Communes)")
+  @GetMapping("/tree")
+  public ResponseEntity<List<pl.apiraszewski.app.teryt.terc.domain.model.TercTreeNode>> getTree(
+      @RequestParam(required = false) Optional<Integer> year
+  ) {
+    List<pl.apiraszewski.app.teryt.terc.domain.model.TercTreeNode> tree = this.tercService.getTree(year.map(Year::of));
+    return ResponseEntity.ok(tree);
+  }
+
+  @Operation(summary = "Get children of a territorial unit (Voivodeship -> Districts, District -> Communes)")
+  @GetMapping("/{code}/children")
+  public ResponseEntity<TercListResponse> getChildren(
+      @PathVariable String code,
+      @RequestParam(required = false) Optional<Integer> year
+  ) {
+    Set<TercDetails> children = this.tercService.getChildren(new TercCode(code), year.map(Year::of));
+    TercListResponse response = new TercListResponse();
+    response.setItems(children.stream().map(TERC_MAPPER::toTercResponse).toList());
+    return ResponseEntity.ok(response);
+  }
+
   /**
    * Get all districts in voivodeship.
    *

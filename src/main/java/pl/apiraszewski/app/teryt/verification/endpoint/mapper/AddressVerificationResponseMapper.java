@@ -23,4 +23,6 @@ public interface AddressVerificationResponseMapper {
         response.setExists(entry.getValue());
         return response;
     }
+
+    pl.apiraszewski.app.teryt.verification.endpoint.model.AddressParseResponse toAddressParseResponse(pl.apiraszewski.app.teryt.verification.domain.model.AddressParseResult result);
 }

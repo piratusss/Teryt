@@ -20,6 +20,8 @@ public class CacheConfig {
   public static final String CACHE_COUNTRIES = "countries";
   public static final String CACHE_SIMC_CITIES = "simcCities";
   public static final String CACHE_ULIC_STREETS = "ulicStreets";
+  public static final String CACHE_TERC_TREE = "tercTree";
+  public static final String CACHE_AUTOCOMPLETE = "autocomplete";
 
   @Bean
   public CacheManager cacheManager() {
@@ -30,7 +32,9 @@ public class CacheConfig {
         CACHE_VOIVODESHIPS_BORDER,
         CACHE_COUNTRIES,
         CACHE_SIMC_CITIES,
-        CACHE_ULIC_STREETS
+        CACHE_ULIC_STREETS,
+        CACHE_TERC_TREE,
+        CACHE_AUTOCOMPLETE
     ));
     cacheManager.setCaffeine(Caffeine.newBuilder()
         .maximumSize(10_000)

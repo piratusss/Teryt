@@ -52,6 +52,9 @@ public interface TercRepository extends JpaRepository<TercEntity, UUID> {
     @Query(value = "SELECT * FROM terc WHERE lower(terc.name) LIKE lower('%' || :name || '%') AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY name", nativeQuery = true)
     List<TercEntity> searchByName(@Param("name") String name, @Param("year") int year);
 
+    @Query(value = "SELECT * FROM terc WHERE (lower(terc.name) LIKE lower('%' || :phrase || '%') OR immutable_unaccent(lower(terc.name)) LIKE immutable_unaccent(lower('%' || :phrase || '%'))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY (lower(terc.name) = lower(:phrase)) DESC, (lower(terc.name) LIKE lower(:phrase || '%')) DESC, terc.name ASC LIMIT :limit", nativeQuery = true)
+    List<TercEntity> autocompleteByName(@Param("phrase") String phrase, @Param("year") int year, @Param("limit") int limit);
+
     default Optional<TercEntity> findByCommunityName(String community, int year) {
         return findByNameIgnoreCaseAndYear(community, Year.of(year)).stream().findFirst();
     }

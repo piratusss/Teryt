@@ -53,4 +53,28 @@ public class SearchController {
     response.setItems(searchResponseMapper.toResponseList(items));
     return ResponseEntity.ok(response);
   }
+
+  /**
+   * Fast autocomplete suggestions for search bars and UI components across TERC, SIMC and ULIC.
+   *
+   * @param phraseParam Optional search phrase parameter (?phrase=...)
+   * @param qParam Optional search query parameter (?q=...)
+   * @param year Optional year
+   * @param limit Max items (default 10)
+   * @param type Optional type filter: ALL, TERC, SIMC, ULIC
+   * @return List of autocomplete suggestions
+   */
+  @GetMapping(value = "/autocomplete", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(summary = "Fast autocomplete suggestions for search bars (TERC, SIMC, ULIC)")
+  public ResponseEntity<List<pl.apiraszewski.app.teryt.search.endpoint.model.AutocompleteResponse>> autocomplete(
+      @RequestParam(name = "phrase", required = false) Optional<String> phraseParam,
+      @RequestParam(name = "q", required = false) Optional<String> qParam,
+      @RequestParam(required = false) Optional<Integer> year,
+      @RequestParam(required = false, defaultValue = "10") int limit,
+      @RequestParam(required = false, defaultValue = "ALL") String type
+  ) {
+    String query = phraseParam.or(() -> qParam).orElse("");
+    var items = searchService.autocomplete(query, year, limit, type);
+    return ResponseEntity.ok(searchResponseMapper.toAutocompleteResponseList(items));
+  }
 }

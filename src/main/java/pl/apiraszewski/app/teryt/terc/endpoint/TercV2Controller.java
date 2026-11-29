@@ -53,4 +53,23 @@ public class TercV2Controller {
     }
     return ResponseEntity.ok(TERC_MAPPER.toTercResponse(details));
   }
+
+  @GetMapping(value = "/tree", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(summary = "Get full administrative tree (Voivodeships -> Districts -> Communes)")
+  public ResponseEntity<java.util.List<pl.apiraszewski.app.teryt.terc.domain.model.TercTreeNode>> getTree(
+      @Parameter(description = "Year filter") @RequestParam(required = false) Optional<Integer> year) {
+    java.util.List<pl.apiraszewski.app.teryt.terc.domain.model.TercTreeNode> tree = tercService.getTree(year.map(Year::of));
+    return ResponseEntity.ok(tree);
+  }
+
+  @GetMapping(value = "/{code}/children", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(summary = "Get children of a territorial unit (Voivodeship -> Districts, District -> Communes)")
+  public ResponseEntity<TercListResponse> getChildren(
+      @PathVariable String code,
+      @Parameter(description = "Year filter") @RequestParam(required = false) Optional<Integer> year) {
+    Set<TercDetails> children = tercService.getChildren(new TercCode(code), year.map(Year::of));
+    TercListResponse response = new TercListResponse();
+    response.setItems(children.stream().map(TERC_MAPPER::toTercResponse).collect(Collectors.toList()));
+    return ResponseEntity.ok(response);
+  }
 }

@@ -88,6 +88,15 @@ public class UlicService {
     return bySymAndSymUl.map(UlicEntity::toUlicDetails);
   }
 
+  public List<UlicEntity> autocompleteByName(final String phrase, final Optional<Year> year, final int limit) {
+    return repository.autocompleteByName(phrase, getYear(year).getValue(), limit);
+  }
+
+  public Optional<UlicDetails> findBySymAndName(final String sym, final String name, final Optional<Year> year) {
+    return repository.findBySymAndNameIgnoreCaseAndYear(sym, name, getYear(year).getValue())
+        .map(UlicEntity::toUlicDetails);
+  }
+
   /**
    * Retrieves the year to be used for data retrieval.
    */

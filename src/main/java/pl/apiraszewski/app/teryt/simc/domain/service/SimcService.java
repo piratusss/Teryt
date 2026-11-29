@@ -89,6 +89,14 @@ public class SimcService {
     return bySymbolAndYear.map(SimcEntity::toSimcDetails);
   }
 
+  public List<SimcEntity> autocompleteByName(final String phrase, final Optional<Year> year, final int limit) {
+    return repository.autocompleteByName(phrase, getYear(year).getValue(), limit);
+  }
+
+  public List<SimcEntity> findByName(final String name, final Optional<Year> year) {
+    return repository.findByNameIgnoreCaseAndYear(name, getYear(year));
+  }
+
   private Set<SimcDetails> getConvertedCitySet(final Set<SimcEntity> cityEntities, final boolean basic) {
     return filterBasicCities(cityEntities, basic).stream().map(SimcEntity::toSimcDetails).collect(Collectors.toSet());
   }

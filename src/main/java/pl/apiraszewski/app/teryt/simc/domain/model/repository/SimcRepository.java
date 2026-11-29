@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
 
 import java.time.Year;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -42,4 +43,10 @@ public interface SimcRepository extends JpaRepository<SimcEntity, UUID> {
 
     @Query(value = "SELECT * FROM simc WHERE lower(simc.name) LIKE lower('%' || :name || '%') AND symbol = symbol_pod AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
     Set<SimcEntity> searchByNameBasic(@Param("name") String name, @Param("year") int year);
+
+    @Query(value = "SELECT * FROM simc WHERE (lower(simc.name) LIKE lower('%' || :phrase || '%') OR immutable_unaccent(lower(simc.name)) LIKE immutable_unaccent(lower('%' || :phrase || '%'))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY (lower(simc.name) = lower(:phrase)) DESC, (lower(simc.name) LIKE lower(:phrase || '%')) DESC, simc.name ASC LIMIT :limit", nativeQuery = true)
+    List<SimcEntity> autocompleteByName(@Param("phrase") String phrase, @Param("year") int year, @Param("limit") int limit);
+
+    @Query("SELECT s FROM simc s WHERE lower(s.name) = lower(:name) AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
+    List<SimcEntity> findByNameIgnoreCaseAndYear(@Param("name") String name, @Param("year") Year year);
 }

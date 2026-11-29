@@ -4,15 +4,23 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.cache.annotation.Cacheable;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
+import pl.apiraszewski.app.teryt.search.domain.model.AutocompleteItem;
 import pl.apiraszewski.app.teryt.search.domain.model.SearchItem;
 import pl.apiraszewski.app.teryt.simc.domain.model.SimcDetails;
+import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
 import pl.apiraszewski.app.teryt.simc.domain.service.SimcService;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
+import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
 import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
+import pl.apiraszewski.app.teryt.ulic.domain.model.entity.UlicEntity;
+import pl.apiraszewski.app.teryt.ulic.domain.service.UlicService;
 
 import java.time.Year;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +39,7 @@ public class SearchService {
 
   private final TercService tercService;
   private final SimcService simcService;
+  private final UlicService ulicService;
 
   public List<SearchItem> searchWithPath(
       Optional<String> phrase,
@@ -103,5 +112,115 @@ public class SearchService {
     }
 
     return results;
+  }
+
+  /**
+   * Fast autocomplete / typeahead search across TERC, SIMC and ULIC with trigram matching and limit.
+   *
+   * @param phrase Search query
+   * @param year Optional year
+   * @param limit Max results (1-50)
+   * @param type Filter by type: ALL, TERC, SIMC, ULIC
+   * @return List of AutocompleteItem suggestions
+   */
+  @Cacheable(value = CacheConfig.CACHE_AUTOCOMPLETE, key = "#phrase + '_' + (#year != null && #year.isPresent() ? #year.get().toString() : 'CURRENT') + '_' + #limit + '_' + (#type != null ? #type : 'ALL')")
+  public List<AutocompleteItem> autocomplete(String phrase, Optional<Integer> year, int limit, String type) {
+    if (phrase == null || phrase.trim().isEmpty()) {
+      return Collections.emptyList();
+    }
+    int maxLimit = Math.min(Math.max(limit, 1), 50);
+    Optional<Year> yearOptional = year.map(Year::of);
+    String searchType = type != null ? type.toUpperCase() : "ALL";
+
+    List<AutocompleteItem> items = new ArrayList<>();
+    Set<TercCode> codesToResolve = new HashSet<>();
+
+    List<TercEntity> tercMatches = Collections.emptyList();
+    if ("ALL".equals(searchType) || "TERC".equals(searchType)) {
+      tercMatches = tercService.autocompleteByName(phrase.trim(), yearOptional, maxLimit);
+      for (TercEntity t : tercMatches) {
+        TercCode code = t.getCode();
+        codesToResolve.add(code.voivodeship());
+        code.district().ifPresent(codesToResolve::add);
+      }
+    }
+
+    List<SimcEntity> simcMatches = Collections.emptyList();
+    if ("ALL".equals(searchType) || "SIMC".equals(searchType)) {
+      simcMatches = simcService.autocompleteByName(phrase.trim(), yearOptional, maxLimit);
+      for (SimcEntity s : simcMatches) {
+        TercCode code = new TercCode(s.getCode());
+        codesToResolve.add(code.voivodeship());
+        code.district().ifPresent(codesToResolve::add);
+        codesToResolve.add(code);
+      }
+    }
+
+    Map<String, String> namesMap = tercService.getNamesByTercCodes(codesToResolve, yearOptional);
+
+    for (TercEntity t : tercMatches) {
+      TercCode code = t.getCode();
+      String voi = namesMap.get(code.voivodeship().toString());
+      String pow = code.district().map(d -> namesMap.get(d.toString())).orElse(null);
+      String sublabel = buildSublabel(voi, pow, null);
+      items.add(AutocompleteItem.builder()
+          .id(code.toString())
+          .type(t.toTercDetails().level().name())
+          .label(t.getName())
+          .sublabel(sublabel)
+          .tercCode(code.toString())
+          .build());
+    }
+
+    for (SimcEntity s : simcMatches) {
+      TercCode code = new TercCode(s.getCode());
+      String voi = namesMap.get(code.voivodeship().toString());
+      String pow = code.district().map(d -> namesMap.get(d.toString())).orElse(null);
+      String gmi = namesMap.get(code.toString());
+      String sublabel = buildSublabel(voi, pow, gmi);
+      items.add(AutocompleteItem.builder()
+          .id(s.getSymbol())
+          .type("CITY")
+          .label(s.getName())
+          .sublabel(sublabel)
+          .tercCode(s.getCode())
+          .simcCode(s.getSymbol())
+          .build());
+    }
+
+    if ("ALL".equals(searchType) || "ULIC".equals(searchType)) {
+      List<UlicEntity> ulicMatches = ulicService.autocompleteByName(phrase.trim(), yearOptional, maxLimit);
+      for (UlicEntity u : ulicMatches) {
+        String streetName = (u.getType() != null ? u.getType() + " " : "") + u.getName1() + (u.getName2() != null ? " " + u.getName2() : "");
+        items.add(AutocompleteItem.builder()
+            .id(u.getSymUl())
+            .type("STREET")
+            .label(streetName)
+            .sublabel("kod terc: " + u.getCode())
+            .tercCode(u.getCode())
+            .simcCode(u.getSym())
+            .ulicCode(u.getSymUl())
+            .build());
+      }
+    }
+
+    if (items.size() > maxLimit) {
+      return items.subList(0, maxLimit);
+    }
+    return items;
+  }
+
+  private String buildSublabel(String voi, String pow, String gmi) {
+    List<String> parts = new ArrayList<>();
+    if (gmi != null && !gmi.isBlank()) {
+      parts.add("gm. " + gmi);
+    }
+    if (pow != null && !pow.isBlank()) {
+      parts.add("pow. " + pow);
+    }
+    if (voi != null && !voi.isBlank()) {
+      parts.add("woj. " + voi);
+    }
+    return String.join(", ", parts);
   }
 }

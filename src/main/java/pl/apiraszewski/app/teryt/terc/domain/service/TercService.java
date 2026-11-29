@@ -16,7 +16,10 @@ import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercYearRepository
 import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
 
+import pl.apiraszewski.app.teryt.terc.domain.model.TercTreeNode;
+
 import java.time.Year;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -191,6 +194,10 @@ public class TercService {
     return districts.stream().map(TercEntity::toTercDetails).collect(Collectors.toList());
   }
 
+  public List<TercEntity> autocompleteByName(final String phrase, final Optional<Year> optionalYear, final int limit) {
+    return repository.autocompleteByName(phrase, determineYear(optionalYear).getValue(), limit);
+  }
+
   /**
    * Retrieves a list of commune details with their parent entities, based on the specified TERC code and optional year.
    *
@@ -213,6 +220,88 @@ public class TercService {
               communeProjection.getCategory()));
     }
     return list;
+  }
+
+  /**
+   * Retrieves the full administrative tree (Voivodeships -> Districts -> Communes) for the given year.
+   * Cached in Caffeine for sub-millisecond retrieval.
+   *
+   * @param optionalYear Optional year filter
+   * @return List of root tree nodes (Voivodeships with their nested Districts and Communes)
+   */
+  @Cacheable(value = CacheConfig.CACHE_TERC_TREE, key = "#optionalYear != null && #optionalYear.isPresent() ? #optionalYear.get().toString() : 'CURRENT'")
+  public List<TercTreeNode> getTree(final Optional<Year> optionalYear) {
+    Year year = determineYear(optionalYear);
+    Set<TercEntity> allActive = repository.findActiveByYear(year);
+
+    Map<String, TercTreeNode> voivodeships = new java.util.TreeMap<>();
+    Map<String, TercTreeNode> districts = new java.util.TreeMap<>();
+    List<TercEntity> communes = new ArrayList<>();
+
+    for (TercEntity entity : allActive) {
+      String cat = entity.getCategory() != null ? String.valueOf(entity.getCategory()) : null;
+      if (entity.getDistrict() == null && entity.getCommunity() == null) {
+        voivodeships.put(entity.getVoivodeship(), TercTreeNode.builder()
+            .code(entity.getCode().toString())
+            .name(entity.getName())
+            .level(entity.toTercDetails().level())
+            .category(cat)
+            .children(new ArrayList<>())
+            .build());
+      } else if (entity.getCommunity() == null) {
+        String key = entity.getVoivodeship() + entity.getDistrict();
+        districts.put(key, TercTreeNode.builder()
+            .code(entity.getCode().toString())
+            .name(entity.getName())
+            .level(entity.toTercDetails().level())
+            .category(cat)
+            .children(new ArrayList<>())
+            .build());
+      } else {
+        communes.add(entity);
+      }
+    }
+
+    for (TercEntity commune : communes) {
+      String distKey = commune.getVoivodeship() + commune.getDistrict();
+      TercTreeNode distNode = districts.get(distKey);
+      if (distNode != null) {
+        String cat = commune.getCategory() != null ? String.valueOf(commune.getCategory()) : null;
+        distNode.getChildren().add(TercTreeNode.builder()
+            .code(commune.getCode().toString())
+            .name(commune.getName())
+            .level(commune.toTercDetails().level())
+            .category(cat)
+            .build());
+      }
+    }
+
+    for (Map.Entry<String, TercTreeNode> distEntry : districts.entrySet()) {
+      String voiKey = distEntry.getKey().substring(0, 2);
+      TercTreeNode voiNode = voivodeships.get(voiKey);
+      if (voiNode != null) {
+        voiNode.getChildren().add(distEntry.getValue());
+      }
+    }
+
+    return new ArrayList<>(voivodeships.values());
+  }
+
+  /**
+   * Retrieves children of a given territorial unit (Voivodeship -> Districts, District -> Communes).
+   *
+   * @param tercCode Terc code of parent unit
+   * @param optionalYear Optional year
+   * @return Set of child TercDetails
+   */
+  public Set<TercDetails> getChildren(final TercCode tercCode, final Optional<Year> optionalYear) {
+    String codeStr = tercCode.toString().trim();
+    if (codeStr.length() == 2) {
+      return districts(tercCode, optionalYear);
+    } else if (codeStr.length() == 4) {
+      return communes(tercCode, optionalYear, false);
+    }
+    return Collections.emptySet();
   }
 
   private Year determineYear(Optional<Year> optionalYear) {

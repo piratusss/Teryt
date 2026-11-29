@@ -115,8 +115,12 @@ public class BorderController {
   }
 
   @GetMapping("/{tercCode}")
-  public ResponseEntity<BorderResponse> getBorder(@RequestParam(required = false) Optional<Integer> year, @PathVariable String tercCode) {
-    Border border = this.borderService.getByTercCode(new TercCode(tercCode), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
+  public ResponseEntity<BorderResponse> getBorder(
+      @RequestParam(required = false) Optional<Integer> year,
+      @PathVariable String tercCode,
+      @RequestParam(required = false, defaultValue = "0") double simplify
+  ) {
+    Border border = this.borderService.getByTercCode(new TercCode(tercCode), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())), simplify);
     var borderResponse = this.borderResponseMapper.mapBorderToBorderListResponse(border);
     return ResponseEntity.ok(borderResponse);
   }
@@ -158,6 +162,32 @@ public class BorderController {
       @RequestParam double lon
   ) {
     List<Border> borders = this.borderService.findByCoordinates(lat, lon);
+    var borderListResponse = this.borderResponseMapper.mapBorderToBorderListResponse(borders);
+    return ResponseEntity.ok(borderListResponse);
+  }
+
+  /**
+   * Finds borders within the specified radius of GPS coordinates using PostGIS ST_DWithin.
+   *
+   * @param lat Latitude in WGS84
+   * @param lon Longitude in WGS84
+   * @param radiusKm Radius in kilometers (default: 10.0)
+   * @param limit Maximum results (default: 10)
+   * @return A ResponseEntity containing the BorderListResponse with nearby borders
+   */
+  @Operation(summary = "Find borders within radius of GPS coordinates (PostGIS ST_DWithin)")
+  @ApiResponses(value = {
+      @ApiResponse(responseCode = "200", description = "Found nearby borders",
+                   content = { @Content(mediaType = "application/json", schema = @Schema(implementation = BorderListResponse.class)) })
+  })
+  @GetMapping("/nearby")
+  public ResponseEntity<BorderListResponse> getNearby(
+      @RequestParam double lat,
+      @RequestParam double lon,
+      @RequestParam(required = false, defaultValue = "10.0") double radiusKm,
+      @RequestParam(required = false, defaultValue = "10") int limit
+  ) {
+    List<Border> borders = this.borderService.findNearby(lat, lon, radiusKm, limit);
     var borderListResponse = this.borderResponseMapper.mapBorderToBorderListResponse(borders);
     return ResponseEntity.ok(borderListResponse);
   }

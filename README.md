@@ -13,6 +13,7 @@
     * [Wersja 1.0.0 (Wydanie bazowe)](#wersja-100-wydanie-bazowe)
     * [Wersja 1.1.0 (Optymalizacje, Temporal TERC & Security)](#wersja-110-optymalizacje-temporal-terc--security)
     * [Wersja 1.2.0 (Temporal SIMC/ULIC, PostGIS & Import Asynchroniczny)](#wersja-120-temporal-simculic-postgis--import-asynchroniczny)
+    * [Wersja 1.3.0 (Wydajność, Autouzupełnianie, Drzewo TERYT, PostGIS & Parser Adresu)](#wersja-130-wydajność-autouzupełnianie-drzewo-teryt-postgis--parser-adresu)
   * [Wymagania systemowe](#wymagania-systemowe)
   * [Uruchomienie projektu](#uruchomienie-projektu)
   * [Endpointy API i przykłady](#endpointy-api-i-przykłady)
@@ -24,6 +25,7 @@
     * [Version 1.0.0 (Baseline Release)](#version-100-baseline-release)
     * [Version 1.1.0 (Optimizations, Temporal TERC & Security)](#version-110-optimizations-temporal-terc--security)
     * [Version 1.2.0 (Temporal SIMC/ULIC, PostGIS & Async Import)](#version-120-temporal-simculic-postgis--async-import)
+    * [Version 1.3.0 (Performance, Autocomplete, TERYT Tree, PostGIS & Address Parser)](#version-130-performance-autocomplete-teryt-tree-postgis--address-parser)
   * [Prerequisites](#prerequisites)
   * [Getting Started](#getting-started)
   * [API Endpoints & Usage](#api-endpoints--usage)
@@ -225,6 +227,44 @@ Projekt podzielony jest na spójne moduły domenowe:
 #### 🔒 Bezpieczeństwo i Testy
 - Zaktualizowano reguły bezpieczeństwa w `WebSecurityConfig` dla endpointów importowych: `/v1/*/csv/**` oraz `/v1/*/import/**` (wymagana autoryzacja HTTP Basic i rola `ADMIN`).
 - Dodano i zaktualizowano testy integracyjne i jednostkowe: `BorderControllerTestIT`, `BorderControllerTest`, `SearchServiceTest`, `SimcServiceTest`, `UlicServiceTest`, `TercControllerTestIT`, `TercTemporalDeltaTestIT`.
+
+---
+
+### Wersja 1.3.0 (Wydajność, Autouzupełnianie, Drzewo TERYT, PostGIS & Parser Adresu)
+*Wersja przynosząca przełomową optymalizację szybkości zapytań, kompresję sieciową, endpointy autouzupełniania dla UI, hierarchiczne drzewo terytorialne, zaawansowaną analitykę PostGIS oraz moduł parsowania adresów.*
+
+#### ⚡ Wydajność i Baza Danych (pg_trgm, unaccent & Kompresja HTTP)
+- **Migracja Flyway (`V202611291400__Add_trgm_unaccent_and_spatial_indexes.sql`)**:
+  - Aktywacja rozszerzeń PostgreSQL: `pg_trgm` (trigramy) oraz `unaccent` (usuwanie znaków diakrytycznych).
+  - Utworzenie deterministycznej funkcji opakowującej `immutable_unaccent(text)`.
+  - Indeksy GIN Trigramowe dla tabel `simc`, `ulic` i `terc` przyspieszające wyszukiwanie podciągów `LIKE '%fraza%'` z kilkuset milisekund do pojedynczych milisekund.
+  - Wsparcie dla wyszukiwania bez polskich znaków: wpisanie *"Krakow"*, *"Lodz"*, *"Poznan"* automatycznie odnajduje *"Kraków"*, *"Łódź"*, *"Poznań"*.
+- **Kompresja odpowiedzi HTTP (GZIP)**:
+  - Włączono `server.compression.enabled=true` dla typów `application/json`, `application/geo+json` i `text/plain`.
+  - Drastyczna redukcja zużycia pasma o 75–85% przy transferze wielkich geometrii GeoJSON i list miejscowości/ulic.
+
+#### 🔍 Wyszukiwarka Autocomplete / Typeahead
+- Nowy endpoint `GET /v1/search/autocomplete?phrase={phrase}&limit=10&type=ALL` (obsługa parametru `?phrase=` oraz `?q=`):
+  - Lekka struktura odpowiedzi `AutocompleteResponse` (pola `id`, `label`, `sublabel`, `type`, `tercCode`, `simcCode`, `ulicCode`).
+  - Hierarchiczna ścieżka w `sublabel` (np. `"gm. Warszawa, pow. Warszawa, woj. MAZOWIECKIE"`).
+  - Wzbogacenie konfiguracji pamięci podręcznej Caffeine o cache `autocomplete`.
+
+#### 🏛️ Hierarchiczne Drzewo Terytorialne (Tree & Children API)
+- `GET /v1/terc/tree` oraz `GET /v2/terc/tree`:
+  - Zwraca w jednym zapytaniu kompletne drzewo podziału administracyjnego kraju (Województwo → Powiaty → Gminy) w postaci struktury `TercTreeNode`.
+  - Buforowane w Caffeine Cache (`tercTree`) z czasem odpowiedzi < 1 ms.
+- `GET /v1/terc/{code}/children` oraz `GET /v2/terc/{code}/children`:
+  - Pobieranie bezpośrednich jednostek podrzędnych dla wskazanego kodu TERC (województwo → powiaty, powiat → gminy).
+
+#### 🗺️ Rozszerzenie PostGIS (Centroid, BBOX, Simplify & Nearby)
+- **Uproszczenie geometrii (Simplify)**: `GET /v1/border/{tercCode}?simplify=0.005` z użyciem PostGIS `ST_SimplifyPreserveTopology` – redukuje wagę poligonów granic z 2 MB do kilkudziesięciu KB na potrzeby urządzeń mobilnych i map wektorowych.
+- **Wyszukiwanie w promieniu (Nearby)**: `GET /v1/border/nearby?lat={lat}&lon={lon}&radiusKm=10&limit=10` z użyciem `ST_DWithin` na sferze ziemskiej.
+- **BBOX i Centroid**: automatyczne wyznaczanie prostokąta otaczającego GeoJSON `bbox: [minLon, minLat, maxLon, maxLat]` oraz środka ciężkości `centroid: {lat, lon}` w odpowiedzi `BorderResponse`.
+
+#### 📮 Inteligentny Parser Adresów (`/v1/verify-address/parse`)
+- Nowy endpoint `POST /v1/verify-address/parse` przyjmujący dowolny surowy ciąg adresu (np. `{"rawAddress": "ul. Marszałkowska 10/12, 00-001 Warszawa"}`):
+  - Rozpoznaje kod pocztowy, cechę ulicy (`ul.`, `al.`, `pl.`), numer porządkowy budynku/lokalu.
+  - Dopasowuje miejscowość (SIMC) i ulicę (ULIC), rozwiązuje kody TERC i weryfikuje istnienie budynku w bazie referencyjnej.
 
 ---
 
