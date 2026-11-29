@@ -18,6 +18,8 @@ import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
 import java.time.Year;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -40,6 +42,7 @@ class BorderImportServiceTest {
     when(tercService.getByTercCode(any(), any())).thenReturn(new TercDetails(new TercCode("0123456"), "Test", TercLevel.VOIVODESHIP));
     when(borderRepository.save(any())).thenReturn(new BorderEntity());
     borderImportService.importVoivodeshipBorder(Year.of(2021));
+    verify(borderRepository, atLeastOnce()).save(any());
   }
 
   @Test
@@ -47,6 +50,7 @@ class BorderImportServiceTest {
     when(tercService.getByTercCode(any(), any())).thenReturn(new TercDetails(new TercCode("0123456"), "Test", TercLevel.VOIVODESHIP));
     when(borderRepository.save(any())).thenReturn(new BorderEntity());
     borderImportService.importDistrictsBorder(Year.of(2021));
+    verify(borderRepository, atLeastOnce()).save(any());
   }
 
   @Test
@@ -54,5 +58,6 @@ class BorderImportServiceTest {
     when(tercService.getByTercCode(any(), any())).thenReturn(new TercDetails(new TercCode("0123456"), "Test", TercLevel.VOIVODESHIP));
     when(borderRepository.save(any())).thenReturn(new BorderEntity());
     borderImportService.importCommunesBorder(Year.of(2021));
+    verify(borderRepository, atLeastOnce()).save(any());
   }
 }

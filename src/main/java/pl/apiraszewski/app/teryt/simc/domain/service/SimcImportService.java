@@ -57,7 +57,7 @@ public class SimcImportService {
    * Synchronous import for MultipartFile (backwards compatibility).
    */
   @CacheEvict(value = CacheConfig.CACHE_SIMC_CITIES, allEntries = true)
-  @Transactional
+  @Transactional(rollbackFor = Exception.class)
   public void importSimc(MultipartFile file) throws IOException {
     try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
       importSimc(reader);
@@ -84,7 +84,7 @@ public class SimcImportService {
   }
 
   @CacheEvict(value = CacheConfig.CACHE_SIMC_CITIES, allEntries = true)
-  @Transactional
+  @Transactional(rollbackFor = Exception.class)
   public void importSimc(Reader reader) throws IOException {
     importSimcInternal(reader, null);
   }
@@ -185,7 +185,7 @@ public class SimcImportService {
       if (entity.getId() == null) {
         entityManager.persist(entity);
       } else {
-        entityManager.merge(entity);
+        entity = entityManager.merge(entity);
       }
       if ((i + 1) % BATCH_SIZE == 0) {
         entityManager.flush();

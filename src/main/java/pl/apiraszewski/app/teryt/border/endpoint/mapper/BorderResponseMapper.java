@@ -4,9 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
-import org.mapstruct.Mapper;
-import org.mapstruct.ReportingPolicy;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import pl.apiraszewski.app.teryt.border.endpoint.model.BorderResponse;
 import pl.apiraszewski.app.teryt.border.domain.model.Border;
 import pl.apiraszewski.app.teryt.border.endpoint.model.BorderListResponse;
@@ -19,14 +17,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+@Component
 @Slf4j
-public abstract class BorderResponseMapper {
+public class BorderResponseMapper {
 
-  @Autowired
-  private ObjectMapper objectMapper;
-  @Autowired
-  private TercService tercService;
+  private final ObjectMapper objectMapper;
+  private final TercService tercService;
+
+  public BorderResponseMapper(ObjectMapper objectMapper, TercService tercService) {
+    this.objectMapper = objectMapper;
+    this.tercService = tercService;
+  }
 
   public BorderListResponse mapBorderToBorderListResponse(Collection<Border> borders) {
     List<BorderResponse> items = borders.stream()

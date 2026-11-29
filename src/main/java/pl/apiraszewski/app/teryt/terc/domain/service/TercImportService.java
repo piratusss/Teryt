@@ -42,7 +42,7 @@ import java.util.stream.StreamSupport;
 @AllArgsConstructor
 @Service
 @Slf4j
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class TercImportService {
 
   private final TercRepository tercRepository;

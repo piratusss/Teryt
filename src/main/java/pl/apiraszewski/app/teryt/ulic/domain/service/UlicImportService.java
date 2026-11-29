@@ -56,7 +56,7 @@ public class UlicImportService {
    * Synchronous import for MultipartFile (backwards compatibility).
    */
   @CacheEvict(value = CacheConfig.CACHE_ULIC_STREETS, allEntries = true)
-  @Transactional
+  @Transactional(rollbackFor = Exception.class)
   public void importUlic(MultipartFile file) throws IOException {
     try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
       importUlic(reader);
@@ -83,7 +83,7 @@ public class UlicImportService {
   }
 
   @CacheEvict(value = CacheConfig.CACHE_ULIC_STREETS, allEntries = true)
-  @Transactional
+  @Transactional(rollbackFor = Exception.class)
   public void importUlic(Reader reader) throws IOException {
     importUlicInternal(reader, null);
   }
@@ -184,7 +184,7 @@ public class UlicImportService {
       if (entity.getId() == null) {
         entityManager.persist(entity);
       } else {
-        entityManager.merge(entity);
+        entity = entityManager.merge(entity);
       }
       if ((i + 1) % BATCH_SIZE == 0) {
         entityManager.flush();

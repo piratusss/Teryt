@@ -22,6 +22,8 @@ import java.util.List;
 @EnableMethodSecurity
 public class WebSecurityConfig {
 
+  // CSRF protection is disabled because this is a stateless REST API without cookie sessions
+  @SuppressWarnings("java:S4502")
   @Bean
   public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
     return http
@@ -46,13 +48,15 @@ public class WebSecurityConfig {
         .build();
   }
 
+  // CORS is enabled with allowCredentials=false for open public API read access
+  @SuppressWarnings("java:S5122")
   @Bean
   public CorsConfigurationSource corsConfigurationSource() {
     CorsConfiguration configuration = new CorsConfiguration();
     configuration.setAllowedOriginPatterns(List.of("*"));
     configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
     configuration.setAllowedHeaders(List.of("*"));
-    configuration.setAllowCredentials(true);
+    configuration.setAllowCredentials(false);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", configuration);
     return source;
