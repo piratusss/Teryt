@@ -1,16 +1,17 @@
 package pl.apiraszewski.app.teryt.terc.domain.service;
 
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
+import org.apache.commons.io.input.BOMInputStream;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
 import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
@@ -20,7 +21,6 @@ import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercYearRepository
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -33,17 +33,32 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 
 /**
- * This class handles importing TERC data into the database applying delta changes per year.
+ * This class handles importing TERC data into the database applying delta changes per year (SCD-2).
  */
-@AllArgsConstructor
 @Service
+@RequiredArgsConstructor
 @Slf4j
 @Transactional(rollbackFor = Exception.class)
 public class TercImportService {
+
+  private static final int MIN_RECORD_SIZE = 7;
+  private static final String COL_WOJ = "WOJ";
+  private static final String COL_POW = "POW";
+  private static final String COL_GMI = "GMI";
+  private static final String COL_RODZ = "RODZ";
+  private static final String COL_NAZWA = "NAZWA";
+  private static final String COL_NAZWA_DOD = "NAZWA_DOD";
+  private static final String COL_STAN_NA = "STAN_NA";
+
+  private static final CSVFormat CSV_FORMAT = CSVFormat.DEFAULT.builder()
+      .setDelimiter(';')
+      .setHeader()
+      .setSkipHeaderRecord(true)
+      .setIgnoreEmptyLines(true)
+      .setTrim(true)
+      .build();
 
   private final TercRepository tercRepository;
   private final TercYearRepository tercYearRepository;
@@ -54,10 +69,17 @@ public class TercImportService {
    * @param file The CSV file to import.
    * @throws IOException If an I/O error occurs.
    */
+  @Caching(evict = {
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true)
+  })
   public void importTerc(MultipartFile file) throws IOException {
-    InputStream inputStream = file.getInputStream();
-    BufferedReader fileReader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8));
-    importTerc(fileReader);
+    try (Reader reader = new BufferedReader(new InputStreamReader(
+        BOMInputStream.builder().setInputStream(file.getInputStream()).get(),
+        StandardCharsets.UTF_8))) {
+      importTerc(reader);
+    }
   }
 
   /**
@@ -65,14 +87,21 @@ public class TercImportService {
    *
    * @throws IOException If an I/O error occurs.
    */
+  @Caching(evict = {
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true)
+  })
   public void importAllTerc() throws IOException {
     PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
     Resource[] resources = resolver.getResources("classpath*:/csv/terc/TERC_Urzedowy_*.csv");
-    Arrays.sort(resources, Comparator.comparing(Resource::getFilename));
+    Arrays.sort(resources, Comparator.comparing(r -> Objects.toString(r.getFilename(), "")));
     log.info("Found {} TERC CSV files to import", resources.length);
     for (Resource resource : resources) {
       log.info("Importing TERC file: {}", resource.getFilename());
-      try (Reader in = new BufferedReader(new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8))) {
+      try (Reader in = new BufferedReader(new InputStreamReader(
+          BOMInputStream.builder().setInputStream(resource.getInputStream()).get(),
+          StandardCharsets.UTF_8))) {
         importTerc(in);
       }
     }
@@ -100,6 +129,7 @@ public class TercImportService {
    *
    * @throws IOException If an I/O error occurs.
    */
+  @Deprecated
   public void importTerc() throws IOException {
     importAllTerc();
   }
@@ -116,17 +146,17 @@ public class TercImportService {
       @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true)
   })
   public void importTerc(Reader reader) throws IOException {
-    Iterable<CSVRecord> records = CSVFormat.newFormat(';').withFirstRecordAsHeader().parse(reader);
-    List<CSVRecord> recordsList =
-        StreamSupport.stream(records.spliterator(), false)
-            .filter(record -> record.size() >= 7)
-            .collect(Collectors.toList());
+    List<CSVRecord> recordsList = CSV_FORMAT.parse(reader)
+        .stream()
+        .filter(record -> record.size() >= MIN_RECORD_SIZE)
+        .toList();
 
     if (recordsList.isEmpty()) {
+      log.warn("TERC import skipped: no valid records found.");
       return;
     }
 
-    Year targetYear = retrieveYearFromRecord(recordsList.get(0));
+    Year targetYear = retrieveYearFromRecord(recordsList.getFirst());
 
     // Handle re-import for the same year
     if (tercYearRepository.existsById(targetYear)) {
@@ -135,9 +165,7 @@ public class TercImportService {
       tercRepository.deleteAll(currentYearEntities);
 
       Year prevYear = Year.of(targetYear.getValue() - 1);
-      List<TercEntity> closedEntities = tercRepository.findAll().stream()
-          .filter(e -> Objects.equals(e.getYearTo(), prevYear))
-          .collect(Collectors.toList());
+      List<TercEntity> closedEntities = tercRepository.findByYearTo(prevYear);
       for (TercEntity closed : closedEntities) {
         closed.setYearTo(null);
       }
@@ -146,18 +174,16 @@ public class TercImportService {
 
     List<Year> priorYears = tercYearRepository.findAllYearsOrdered().stream()
         .filter(y -> y.isBefore(targetYear))
-        .collect(Collectors.toList());
+        .toList();
 
     if (priorYears.isEmpty()) {
       log.info("Performing initial TERC import for year {}", targetYear);
-      List<TercEntity> entitiesToSave = new ArrayList<>(recordsList.size());
-      for (CSVRecord record : recordsList) {
-        TercEntity terc = createTercEntityFromRecord(record, targetYear);
-        entitiesToSave.add(terc);
-      }
+      List<TercEntity> entitiesToSave = recordsList.stream()
+          .map(record -> createTercEntityFromRecord(record, targetYear))
+          .toList();
       tercRepository.saveAll(entitiesToSave);
     } else {
-      Year latestPriorYear = priorYears.get(priorYears.size() - 1);
+      Year latestPriorYear = priorYears.getLast();
       log.info("Applying delta changes for year {} based on prior year {}", targetYear, latestPriorYear);
 
       Map<TercCode, TercEntity> activeEntities = new HashMap<>();
@@ -202,29 +228,43 @@ public class TercImportService {
   }
 
   private Year retrieveYearFromRecord(CSVRecord record) {
-    String date = record.get("STAN_NA");
-    return Year.of(Integer.valueOf(date.substring(0, 4)));
+    String date = getRecordValue(record, COL_STAN_NA);
+    if (date.length() < 4) {
+      throw new IllegalArgumentException("Cannot extract year from record: invalid STAN_NA value: " + date);
+    }
+    return Year.of(Integer.parseInt(date.substring(0, 4)));
   }
 
   private TercEntity createTercEntityFromRecord(CSVRecord record, Year year) {
-    String woj = record.isMapped("\uFEFFWOJ") ? record.get("\uFEFFWOJ") : (record.isMapped("WOJ") ? record.get("WOJ") : "");
-    String pow = record.get("POW");
-    String gmi = record.get("GMI");
-    String rodz = record.get("RODZ");
-    String nazwa = record.get("NAZWA");
-    String nazwa_dod = record.get("NAZWA_DOD");
+    String woj = getRecordValue(record, COL_WOJ);
+    String pow = getRecordValue(record, COL_POW);
+    String gmi = getRecordValue(record, COL_GMI);
+    String rodz = getRecordValue(record, COL_RODZ);
+    String nazwa = getRecordValue(record, COL_NAZWA);
+    String nazwaDod = getRecordValue(record, COL_NAZWA_DOD);
 
     TercEntity terc = new TercEntity();
     terc.setCode(new TercCode(woj + pow + gmi + rodz));
     terc.setYearFrom(year);
     terc.setYearTo(null);
-    terc.setCategory((rodz == null || rodz.isBlank()) ? null : rodz.charAt(0));
+    terc.setCategory(rodz.isBlank() ? null : rodz.strip().charAt(0));
     terc.setVoivodeship(woj);
     terc.setDistrict(getFieldOrNullIfBlank(pow));
     terc.setCommunity(getFieldOrNullIfBlank(gmi));
     terc.setName(nazwa);
-    terc.setType(nazwa_dod);
+    terc.setType(nazwaDod);
     return terc;
+  }
+
+  private String getRecordValue(CSVRecord record, String column) {
+    if (record.isMapped(column)) {
+      return Objects.toString(record.get(column), "");
+    }
+    String bomColumn = "\uFEFF" + column;
+    if (record.isMapped(bomColumn)) {
+      return Objects.toString(record.get(bomColumn), "");
+    }
+    return "";
   }
 
   private String getFieldOrNullIfBlank(String field) {
