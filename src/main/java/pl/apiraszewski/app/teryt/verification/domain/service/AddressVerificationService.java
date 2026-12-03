@@ -33,7 +33,15 @@ public class AddressVerificationService {
   private final UlicService ulicService;
   private final TercService tercService;
 
+  private static final int MAX_HOUSE_NUMBERS = 100;
+  private static final int MAX_RAW_ADDRESS_LENGTH = 500;
+  private static final int MAX_PARSE_TOKENS = 20;
+
   public Map<String, Boolean> verifyAddressExists(String teryt, String simc, String ulic, @NotNull List<String> houseNumbers) {
+    if (houseNumbers == null || houseNumbers.isEmpty() || houseNumbers.size() > MAX_HOUSE_NUMBERS) {
+      throw new IllegalArgumentException("houseNumbers must contain between 1 and " + MAX_HOUSE_NUMBERS + " entries");
+    }
+
     List<BuildingExistsProjection> addressesExistenceResults = repository.verifyAddressExists(
         teryt,
         simc,
@@ -63,6 +71,9 @@ public class AddressVerificationService {
           .rawAddress(rawAddress)
           .status("EMPTY_INPUT")
           .build();
+    }
+    if (rawAddress.length() > MAX_RAW_ADDRESS_LENGTH) {
+      throw new IllegalArgumentException("rawAddress must not exceed " + MAX_RAW_ADDRESS_LENGTH + " characters");
     }
 
     String text = rawAddress.trim();
@@ -103,10 +114,11 @@ public class AddressVerificationService {
 
     SimcEntity matchedCity = null;
     UlicDetails matchedStreet = null;
+    int maxParts = Math.min(parts.length, MAX_PARSE_TOKENS);
 
     // Look for city match
-    for (String part : parts) {
-      String candidate = part.trim();
+    for (int i = 0; i < maxParts; i++) {
+      String candidate = parts[i].trim();
       if (candidate.length() >= 2) {
         List<SimcEntity> cities = simcService.findByName(candidate, Optional.empty());
         if (!cities.isEmpty()) {
@@ -117,8 +129,8 @@ public class AddressVerificationService {
     }
 
     if (matchedCity == null) {
-      for (String part : parts) {
-        String candidate = part.trim();
+      for (int i = 0; i < maxParts; i++) {
+        String candidate = parts[i].trim();
         if (candidate.length() >= 3) {
           List<SimcEntity> cities = simcService.autocompleteByName(candidate, Optional.empty(), 5);
           if (!cities.isEmpty()) {
@@ -131,8 +143,8 @@ public class AddressVerificationService {
 
     // Look for street match within city
     if (matchedCity != null) {
-      for (String part : parts) {
-        String candidate = part.trim();
+      for (int i = 0; i < maxParts; i++) {
+        String candidate = parts[i].trim();
         if (candidate.equalsIgnoreCase(matchedCity.getName())) {
           continue;
         }

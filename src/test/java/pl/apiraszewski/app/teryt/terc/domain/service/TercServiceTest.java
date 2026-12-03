@@ -124,4 +124,20 @@ public class TercServiceTest {
     verify(repository).findByCodeAndYear(tercCode, year);
   }
 
+  @Test
+  public void testSearchRejectsInvalidPhraseLength() {
+    TercRepository repository = mock(TercRepository.class);
+    TercYearRepository tercYearRepository = mock(TercYearRepository.class);
+    TercService tercService = new TercService(repository, tercYearRepository);
+
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+        () -> tercService.search(Optional.empty(), Optional.empty()));
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+        () -> tercService.search(Optional.of("a"), Optional.empty()));
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+        () -> tercService.search(Optional.of(" "), Optional.empty()));
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+        () -> tercService.search(Optional.of("a".repeat(101)), Optional.empty()));
+  }
+
 }

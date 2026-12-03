@@ -28,11 +28,15 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import java.io.IOException;
-import java.io.UnsupportedEncodingException;
+import java.io.InputStream;
+import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
-import org.apache.http.client.HttpClient;
-import org.apache.http.client.methods.HttpGet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.client.request.NominatimLookupRequest;
@@ -61,9 +65,9 @@ public final class JsonNominatimClient implements NominatimClient {
     
     /** The default nominatim base URL. */
     private static final String DEFAULT_BASE_URL = "https://nominatim.openstreetmap.org/";
-    
-    /** UTF-8 encoding.*/
-    public static final String ENCODING_UTF_8 = "UTF-8";
+
+    /** Request timeout for outbound Nominatim API calls. */
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
 
     /** Gson instance for Nominatim API calls. */
     private final Gson gsonInstance;
@@ -81,16 +85,19 @@ public final class JsonNominatimClient implements NominatimClient {
     private final NominatimOptions defaults;
 
     /** The HTTP client. */
-    private HttpClient httpClient;
+    private final HttpClient httpClient;
+
+    /** Optional User-Agent header sent on Nominatim requests. */
+    private final String userAgent;
 
     /** The default response handler for search requests. */
-    private NominatimResponseHandler<List<Address>> defaultSearchResponseHandler;
+    private final NominatimResponseHandler<List<Address>> defaultSearchResponseHandler;
 
     /** The default response handler for reverse geocoding requests. */
-    private NominatimResponseHandler<Address> defaultReverseGeocodingHandler;
+    private final NominatimResponseHandler<Address> defaultReverseGeocodingHandler;
     
     /** The default response handler for lookup requests. */
-    private NominatimResponseHandler<List<Address>> defaultLookupHandler;
+    private final NominatimResponseHandler<List<Address>> defaultLookupHandler;
 
     /**
      * Creates the json nominatim client with the default base URL ({@value #DEFAULT_BASE_URL}.
@@ -102,7 +109,7 @@ public final class JsonNominatimClient implements NominatimClient {
      */
     public JsonNominatimClient(final HttpClient httpClient, final String email) {
 
-        this(DEFAULT_BASE_URL, httpClient, email, new NominatimOptions());
+        this(DEFAULT_BASE_URL, httpClient, email, new NominatimOptions(), null);
     }
 
     /**
@@ -117,7 +124,15 @@ public final class JsonNominatimClient implements NominatimClient {
      */
     public JsonNominatimClient(final HttpClient httpClient, final String email, final NominatimOptions defaults) {
 
-        this(DEFAULT_BASE_URL, httpClient, email, defaults);
+        this(DEFAULT_BASE_URL, httpClient, email, defaults, null);
+    }
+
+    /**
+     * Creates the json nominatim client with the default base URL ({@value #DEFAULT_BASE_URL}) and User-Agent.
+     */
+    public JsonNominatimClient(final HttpClient httpClient, final String email, final NominatimOptions defaults, final String userAgent) {
+
+        this(DEFAULT_BASE_URL, httpClient, email, defaults, userAgent);
     }
 
     /**
@@ -133,7 +148,14 @@ public final class JsonNominatimClient implements NominatimClient {
      */
     public JsonNominatimClient(final String baseUrl, final HttpClient httpClient, final String email) {
 
-        this(baseUrl, httpClient, email, new NominatimOptions());
+        this(baseUrl, httpClient, email, new NominatimOptions(), null);
+    }
+
+    /**
+     * Creates the json nominatim client.
+     */
+    public JsonNominatimClient(final String baseUrl, final HttpClient httpClient, final String email, final NominatimOptions defaults) {
+        this(baseUrl, httpClient, email, defaults, null);
     }
 
     /**
@@ -148,15 +170,12 @@ public final class JsonNominatimClient implements NominatimClient {
      *            https://wiki.openstreetmap.org/wiki/Nominatim_usage_policy)
      * @param defaults
      *            defaults options, they override null valued requests options
+     * @param userAgent
+     *            optional User-Agent header value
      */
-    public JsonNominatimClient(final String baseUrl, final HttpClient httpClient, final String email, final NominatimOptions defaults) {
+    public JsonNominatimClient(final String baseUrl, final HttpClient httpClient, final String email, final NominatimOptions defaults, final String userAgent) {
 
-        String emailEncoded;
-        try {
-            emailEncoded = URLEncoder.encode(email, ENCODING_UTF_8);
-        } catch (UnsupportedEncodingException e) {
-            emailEncoded = email;
-        }
+        final String emailEncoded = URLEncoder.encode(email, StandardCharsets.UTF_8);
         this.searchUrl = String.format("%s/search?format=jsonv2&email=%s", baseUrl.replaceAll("/$", ""), emailEncoded);
         this.reverseUrl = String.format("%s/reverse?format=jsonv2&email=%s", baseUrl.replaceAll("/$", ""), emailEncoded);
         this.lookupUrl = String.format("%s/lookup?format=json&email=%s", baseUrl.replaceAll("/$", ""), emailEncoded);
@@ -167,6 +186,7 @@ public final class JsonNominatimClient implements NominatimClient {
         }
 
         this.defaults = defaults;
+        this.userAgent = userAgent;
 
         // prepare gson instance
         final GsonBuilder gsonBuilder = new GsonBuilder();
@@ -190,6 +210,23 @@ public final class JsonNominatimClient implements NominatimClient {
         }.getType());
     }
 
+    private <T> T executeGet(final String apiCall, final NominatimResponseHandler<T> responseHandler) throws IOException {
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
+                .uri(URI.create(apiCall))
+                .timeout(REQUEST_TIMEOUT)
+                .GET();
+        if (userAgent != null && !userAgent.isBlank()) {
+            builder.header("User-Agent", userAgent);
+        }
+        try {
+            HttpResponse<InputStream> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
+            return responseHandler.handleResponse(response);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Nominatim HTTP request interrupted", e);
+        }
+    }
+
     /**
      * {@inheritDoc}
      * 
@@ -201,8 +238,7 @@ public final class JsonNominatimClient implements NominatimClient {
         defaults.mergeTo(search);
         final String apiCall = String.format("%s&%s", searchUrl, search.getQueryString());
         LOGGER.debug("search url: {}", apiCall);
-        final HttpGet req = new HttpGet(apiCall);
-        return httpClient.execute(req, defaultSearchResponseHandler);
+        return executeGet(apiCall, defaultSearchResponseHandler);
     }
     
     /**
@@ -215,8 +251,7 @@ public final class JsonNominatimClient implements NominatimClient {
 
         final String apiCall = String.format("%s&%s", reverseUrl, reverse.getQueryString());
         LOGGER.debug("reverse geocoding url: {}", apiCall);
-        final HttpGet req = new HttpGet(apiCall);
-        return httpClient.execute(req, defaultReverseGeocodingHandler);
+        return executeGet(apiCall, defaultReverseGeocodingHandler);
     }
 
     /**
@@ -229,8 +264,7 @@ public final class JsonNominatimClient implements NominatimClient {
 
         final String apiCall = String.format("%s&%s", lookupUrl, lookup.getQueryString());
         LOGGER.debug("lookup url: {}", apiCall);
-        final HttpGet req = new HttpGet(apiCall);
-        return httpClient.execute(req, defaultLookupHandler);
+        return executeGet(apiCall, defaultLookupHandler);
     }
     
     /**

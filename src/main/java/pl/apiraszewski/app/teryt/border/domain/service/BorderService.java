@@ -96,6 +96,9 @@ public class BorderService {
   }
 
   public Border getByTercCode(TercCode tercCode, Optional<Year> optionalYear, double simplify) {
+    if (!Double.isFinite(simplify) || simplify < 0.0 || simplify > 10.0) {
+      throw new IllegalArgumentException("simplify must be between 0 and 10");
+    }
     TercDetails byTercCode = tercService.getByTercCode(tercCode, optionalYear);
     if (byTercCode == null) {
       return null;
@@ -123,6 +126,7 @@ public class BorderService {
    * @return List of Border objects covering this location
    */
   public List<Border> findByCoordinates(double lat, double lon) {
+    validateCoordinates(lat, lon);
     List<BorderEntity> entities = borderRepository.findByCoordinates(lon, lat);
     return borderEntityToBorderMapper.mapBorderEntityToBorder(entities);
   }
@@ -137,10 +141,23 @@ public class BorderService {
    * @return List of Border objects within radius
    */
   public List<Border> findNearby(double lat, double lon, double radiusKm, int limit) {
+    validateCoordinates(lat, lon);
+    if (!Double.isFinite(radiusKm) || radiusKm <= 0.0 || radiusKm > 500.0) {
+      throw new IllegalArgumentException("radiusKm must be between 0 (exclusive) and 500");
+    }
     double radiusMeters = radiusKm * 1000.0;
     int maxLimit = Math.min(Math.max(limit, 1), 50);
     List<BorderEntity> entities = borderRepository.findNearby(lon, lat, radiusMeters, maxLimit);
     return borderEntityToBorderMapper.mapBorderEntityToBorder(entities);
+  }
+
+  private void validateCoordinates(double lat, double lon) {
+    if (!Double.isFinite(lat) || lat < -90.0 || lat > 90.0) {
+      throw new IllegalArgumentException("lat must be between -90 and 90");
+    }
+    if (!Double.isFinite(lon) || lon < -180.0 || lon > 180.0) {
+      throw new IllegalArgumentException("lon must be between -180 and 180");
+    }
   }
 
   /**

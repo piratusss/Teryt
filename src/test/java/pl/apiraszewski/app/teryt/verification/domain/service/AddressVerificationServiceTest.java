@@ -59,4 +59,23 @@ class AddressVerificationServiceTest {
     var result = service.parseAndVerifyAddress("");
     Assertions.assertEquals("EMPTY_INPUT", result.status());
   }
+
+  @Test
+  void testVerifyAddressExistsRejectsEmptyOrOversizedHouseNumbers() {
+    Assertions.assertThrows(IllegalArgumentException.class,
+        () -> service.verifyAddressExists("0201011", "0987654", "12345", List.of()));
+
+    List<String> tooMany = java.util.stream.IntStream.rangeClosed(1, 101)
+        .mapToObj(String::valueOf)
+        .toList();
+    Assertions.assertThrows(IllegalArgumentException.class,
+        () -> service.verifyAddressExists("0201011", "0987654", "12345", tooMany));
+  }
+
+  @Test
+  void testParseAndVerifyAddressRejectsOversizedInput() {
+    String tooLong = "a".repeat(501);
+    Assertions.assertThrows(IllegalArgumentException.class,
+        () -> service.parseAndVerifyAddress(tooLong));
+  }
 }

@@ -29,17 +29,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Type;
-import org.apache.http.HttpResponse;
-import org.apache.http.HttpStatus;
-import org.apache.http.StatusLine;
-import org.apache.http.client.ResponseHandler;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Parses a json response from the Nominatim API for a reverse geocoding request.
  * 
  * @author Jérémie Huchet
  */
-public final class NominatimResponseHandler<T> implements ResponseHandler<T> {
+public final class NominatimResponseHandler<T> {
 
     /** Gson instance for Nominatim API calls. */
     private final Gson gsonInstance;
@@ -62,31 +60,19 @@ public final class NominatimResponseHandler<T> implements ResponseHandler<T> {
     }
 
     /**
-     * {@inheritDoc}
+     * Parses the HTTP response body from the Nominatim API.
      * 
-     * @see ResponseHandler#handleResponse(HttpResponse)
+     * @param response the JDK HttpResponse containing the body stream
+     * @return the deserialized payload
+     * @throws IOException if the response status is an error or reading fails
      */
-    @Override
-    public T handleResponse(final HttpResponse response) throws IOException {
-
-        InputStream content = null;
-        final T addresses;
-
-        try {
-            final StatusLine status = response.getStatusLine();
-            if (status.getStatusCode() >= HttpStatus.SC_BAD_REQUEST) {
-                throw new IOException(String.format("HTTP error: %s %s", status.getStatusCode(), status.getReasonPhrase()));
+    public T handleResponse(final HttpResponse<InputStream> response) throws IOException {
+        final int statusCode = response.statusCode();
+        try (InputStream content = response.body()) {
+            if (statusCode >= 400) {
+                throw new IOException(String.format("HTTP error: %s", statusCode));
             }
-            content = response.getEntity().getContent();
-            addresses = gsonInstance
-                    .fromJson(new InputStreamReader(content, "utf-8"), responseType);
-        } finally {
-            if (null != content) {
-                content.close();
-            }
-            response.getEntity().consumeContent();
+            return gsonInstance.fromJson(new InputStreamReader(content, StandardCharsets.UTF_8), responseType);
         }
-
-        return addresses;
     }
 }

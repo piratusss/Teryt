@@ -1,6 +1,7 @@
 package pl.apiraszewski.app.teryt.verification.endpoint;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,7 +25,7 @@ public class AddressVerificationController {
     private final AddressVerificationResponseMapper addressVerificationResponseMapper;
 
     @PostMapping()
-    public List<AddressVerificationResponse> verifyAddress(@RequestBody AddressVerificationRequest request) {
+    public List<AddressVerificationResponse> verifyAddress(@Valid @RequestBody AddressVerificationRequest request) {
         Map<String, Boolean> results = addressVerificationService.verifyAddressExists(
             request.getTeryt(),
             request.getSimc(),
@@ -40,7 +41,7 @@ public class AddressVerificationController {
     @io.swagger.v3.oas.annotations.Operation(summary = "Parse raw unstructured address string and verify building existence")
     @PostMapping("/parse")
     public pl.apiraszewski.app.teryt.verification.endpoint.model.AddressParseResponse parseAddress(
-        @RequestBody pl.apiraszewski.app.teryt.verification.endpoint.model.AddressParseRequest request
+        @Valid @RequestBody pl.apiraszewski.app.teryt.verification.endpoint.model.AddressParseRequest request
     ) {
         var parseResult = addressVerificationService.parseAndVerifyAddress(request.getRawAddress());
         return addressVerificationResponseMapper.toAddressParseResponse(parseResult);

@@ -70,14 +70,18 @@ public class SimcService {
    * Searches for SimcDetails based on the given parameters.
    */
   public Set<SimcDetails> search(final Optional<String> search, final Optional<Year> optionalYear, final Boolean basic) {
-    if (search.isEmpty()) {
-      throw new IllegalArgumentException();
+    if (search == null || search.isEmpty()) {
+      throw new IllegalArgumentException("Search phrase must not be empty");
+    }
+    String trimmed = search.get().trim();
+    if (trimmed.length() < 2 || trimmed.length() > 100) {
+      throw new IllegalArgumentException("Search phrase length must be between 2 and 100 characters");
     }
     if (basic != null && basic.booleanValue()) {
-      final var communityCitiesByYear = repository.searchByNameBasic(search.get(), getYear(optionalYear).getValue());
+      final var communityCitiesByYear = repository.searchByNameBasic(trimmed, getYear(optionalYear).getValue());
       return communityCitiesByYear.stream().map(SimcEntity::toSimcDetails).collect(Collectors.toSet());
     }
-    final var communityCitiesByYear = repository.searchByName(search.get(), getYear(optionalYear).getValue());
+    final var communityCitiesByYear = repository.searchByName(trimmed, getYear(optionalYear).getValue());
     return communityCitiesByYear.stream().map(SimcEntity::toSimcDetails).collect(Collectors.toSet());
   }
 

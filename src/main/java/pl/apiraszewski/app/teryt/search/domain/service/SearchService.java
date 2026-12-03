@@ -125,8 +125,15 @@ public class SearchService {
    */
   @Cacheable(value = CacheConfig.CACHE_AUTOCOMPLETE, key = "#phrase + '_' + (#year != null && #year.isPresent() ? #year.get().toString() : 'CURRENT') + '_' + #limit + '_' + (#type != null ? #type : 'ALL')")
   public List<AutocompleteItem> autocomplete(String phrase, Optional<Integer> year, int limit, String type) {
-    if (phrase == null || phrase.trim().isEmpty()) {
+    if (phrase == null) {
       return Collections.emptyList();
+    }
+    String trimmed = phrase.trim();
+    if (trimmed.length() < 2) {
+      return Collections.emptyList();
+    }
+    if (trimmed.length() > 100) {
+      throw new IllegalArgumentException("Autocomplete phrase must not exceed 100 characters");
     }
     int maxLimit = Math.min(Math.max(limit, 1), 50);
     Optional<Year> yearOptional = year.map(Year::of);

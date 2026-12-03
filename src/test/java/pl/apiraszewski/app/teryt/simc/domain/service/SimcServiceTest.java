@@ -61,4 +61,16 @@ public class SimcServiceTest {
         assertEquals(expectedSimcEntities.size(), resultCities.size(), "Number of cities should match");
         Mockito.verify(repository, Mockito.times(1)).findByCodeAndYear(code, year.get());
     }
+
+    @Test
+    public void testSearchRejectsInvalidPhraseLength() {
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> service.search(Optional.empty(), Optional.empty(), false));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> service.search(Optional.of("a"), Optional.empty(), false));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> service.search(Optional.of(" "), Optional.empty(), false));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> service.search(Optional.of("a".repeat(101)), Optional.empty(), false));
+    }
 }

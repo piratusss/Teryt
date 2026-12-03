@@ -29,8 +29,8 @@ import pl.apiraszewski.app.teryt.geocoding.client.nominatim.client.request.param
 
 import java.io.UnsupportedEncodingException;
 import java.lang.reflect.Field;
-import java.net.URI;
-import java.net.URISyntaxException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
@@ -101,12 +101,7 @@ class QueryParameterAnnotationHandler {
     }
 
     private static String uriEncode(String paramValue) {
-        try {
-            return new URI(null, null, null, paramValue, null).getRawQuery();
-        } catch (final URISyntaxException e) {
-            LOGGER.error("Failure encoding query parameter value {}", new Object[] { paramValue, e });
-            return paramValue;
-        }
+        return URLEncoder.encode(paramValue, StandardCharsets.UTF_8);
     }
 
     /**

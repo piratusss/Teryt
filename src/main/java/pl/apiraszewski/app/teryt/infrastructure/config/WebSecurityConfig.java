@@ -39,8 +39,9 @@ public class WebSecurityConfig {
             .requestMatchers(HttpMethod.POST, "/v1/verify-address/**", "/v2/verify-address/**").permitAll()
             // Swagger and OpenAPI documentation
             .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
-            // Actuator endpoints
-            .requestMatchers("/actuator/**").permitAll()
+            // Public Actuator health/info endpoints; other actuator endpoints require ADMIN role
+            .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+            .requestMatchers("/actuator/**").hasRole("ADMIN")
             // Default to authenticated
             .anyRequest().authenticated()
         )

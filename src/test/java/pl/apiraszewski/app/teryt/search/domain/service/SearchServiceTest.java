@@ -107,4 +107,14 @@ class SearchServiceTest {
     assertThat(result).isNotNull();
     assertThat(result).isEmpty();
   }
+
+  @Test
+  void shouldValidateAutocompletePhraseBounds() {
+    assertThat(searchService.autocomplete("a", Optional.empty(), 10, "ALL")).isEmpty();
+    assertThat(searchService.autocomplete(" ", Optional.empty(), 10, "ALL")).isEmpty();
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+        () -> searchService.autocomplete("a".repeat(101), Optional.empty(), 10, "ALL")
+    ).isInstanceOf(IllegalArgumentException.class);
+  }
 }

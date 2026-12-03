@@ -22,7 +22,7 @@ COPY --from=build /app/target/*.jar /app/app.jar
 
 USER appuser
 
-ENV PROFILE=local
+ENV PROFILE=prod
 EXPOSE 8080
 
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-Dspring.profiles.active=${PROFILE}", "-jar", "/app/app.jar"]

@@ -20,20 +20,34 @@ import org.springframework.web.util.ContentCachingRequestWrapper;
 
 
 
-import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.context.MessageSourceResolvable;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RequiredArgsConstructor
 @Slf4j
 @ControllerAdvice
 public class AppExceptionHandler {
+
+    private static final Set<String> SENSITIVE_HEADERS = Set.of(
+            "authorization",
+            "proxy-authorization",
+            "cookie",
+            "set-cookie",
+            "x-api-key"
+    );
+    private static final List<String> REDACTED_VALUE = List.of("[REDACTED]");
 
     private final MessageSource messageSource;
 
@@ -77,6 +91,37 @@ public class AppExceptionHandler {
                 .collect(Collectors.joining(", "));
         return getStatus(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(statusCode.value(), message, uuid));
+    }
+
+    @ExceptionHandler({HandlerMethodValidationException.class})
+    public ResponseEntity<ErrorResponse> handleException(HandlerMethodValidationException exception, HttpServletRequest request) {
+        UUID uuid = UUID.randomUUID();
+        logError(exception, request, uuid);
+        final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
+        String message = exception.getAllErrors().stream()
+                .map(MessageSourceResolvable::getDefaultMessage)
+                .filter(m -> m != null && !m.isBlank())
+                .collect(Collectors.joining(", "));
+        return getStatus(statusCode)
+                .body(new ErrorResponse(statusCode.value(), this.getMessage(message.isEmpty() ? null : message, "Validation failed"), uuid));
+    }
+
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ErrorResponse> handleException(MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
+        UUID uuid = UUID.randomUUID();
+        logError(exception, request, uuid);
+        final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
+        return getStatus(statusCode)
+                .body(new ErrorResponse(statusCode.value(), "Invalid parameter: " + exception.getName(), uuid));
+    }
+
+    @ExceptionHandler({MissingServletRequestParameterException.class})
+    public ResponseEntity<ErrorResponse> handleException(MissingServletRequestParameterException exception, HttpServletRequest request) {
+        UUID uuid = UUID.randomUUID();
+        logError(exception, request, uuid);
+        final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
+        return getStatus(statusCode)
+                .body(new ErrorResponse(statusCode.value(), "Missing required parameter: " + exception.getParameterName(), uuid));
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class})
@@ -141,24 +186,33 @@ public class AppExceptionHandler {
         UUID uuid = UUID.randomUUID();
         logError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
-        String message = this.getMessage(exception.getMessage(), "General error");
         return getStatus(statusCode)
-                .body(new ErrorResponse(statusCode.value(), message, uuid));
+                .body(new ErrorResponse(statusCode.value(), "Internal server error", uuid));
     }
 
     private void logError(Exception exception, HttpServletRequest request, UUID uuid) {
-        final Map<String, ArrayList<String>> headers = Collections.list(request.getHeaderNames())
+        final Map<String, List<String>> headers = Collections.list(request.getHeaderNames())
                 .stream()
                 .collect(Collectors.toMap(
-                        Function.identity(),
-                        h -> Collections.list(request.getHeaders(h))
+                        this::sanitizeForLog,
+                        h -> SENSITIVE_HEADERS.contains(h.toLowerCase(Locale.ROOT))
+                                ? REDACTED_VALUE
+                                : Collections.list(request.getHeaders(h)).stream()
+                                        .map(this::sanitizeForLog)
+                                        .toList(),
+                        (existing, replacement) -> existing
                 ));
         String content = "";
         if (request instanceof ContentCachingRequestWrapper contentCachingRequestWrapper && log.isDebugEnabled()) {
-            content = new String((contentCachingRequestWrapper).getContentAsByteArray());
+            content = sanitizeForLog(new String(contentCachingRequestWrapper.getContentAsByteArray(), StandardCharsets.UTF_8));
         }
-        log.debug("request: {}", request);
-        log.error("UUID: " + uuid.toString() + ", URI: {}, headers: {}, content: {}", request.getRequestURI(), headers, content, exception);
+        String sanitizedUri = sanitizeForLog(request.getRequestURI());
+        log.debug("request URI: {}", sanitizedUri);
+        log.error("UUID: {}, URI: {}, headers: {}, content: {}", uuid, sanitizedUri, headers, content, exception);
+    }
+
+    private String sanitizeForLog(String value) {
+        return value == null ? null : value.replaceAll("[\\r\\n\\t]", "_");
     }
 
     private String getErrorMessage(ConstraintViolation<?> error) {

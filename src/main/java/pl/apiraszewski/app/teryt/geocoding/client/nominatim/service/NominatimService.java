@@ -1,12 +1,12 @@
 package pl.apiraszewski.app.teryt.geocoding.client.nominatim.service;
 
 import java.io.IOException;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 
 import lombok.extern.slf4j.Slf4j;
-import org.apache.http.client.HttpClient;
-import org.apache.http.impl.client.HttpClientBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.client.JsonNominatimClient;
@@ -49,13 +49,15 @@ public class NominatimService implements NominatimServiceInterface {
     if (nominatimClient == null) {
       synchronized (this) {
         if (nominatimClient == null) {
-          HttpClient httpClient = HttpClientBuilder.create()
-              .setUserAgent("Teryt-Application/1.2.0 (" + emailAddress + ")")
+          HttpClient httpClient = HttpClient.newBuilder()
+              .connectTimeout(Duration.ofSeconds(5))
+              .followRedirects(HttpClient.Redirect.NORMAL)
               .build();
           NominatimOptions nominatimOptions = new NominatimOptions();
-          nominatimOptions.setAcceptLanguage(new Locale("pl", "PL"));
+          nominatimOptions.setAcceptLanguage(Locale.forLanguageTag("pl-PL"));
           nominatimOptions.setPolygonFormat(PolygonFormat.GEO_JSON);
-          nominatimClient = new JsonNominatimClient(httpClient, emailAddress, nominatimOptions);
+          String userAgent = "Teryt-Application/1.3.0 (" + emailAddress + ")";
+          nominatimClient = new JsonNominatimClient(httpClient, emailAddress, nominatimOptions, userAgent);
         }
       }
     }

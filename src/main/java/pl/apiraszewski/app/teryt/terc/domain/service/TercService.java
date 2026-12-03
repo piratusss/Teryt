@@ -187,10 +187,14 @@ public class TercService {
    * @throws IllegalArgumentException if the search name is empty.
    */
   public List<TercDetails> search(final Optional<String> search, final Optional<Year> optionalYear) {
-    if (search.isEmpty()) {
-      throw new IllegalArgumentException();
+    if (search == null || search.isEmpty()) {
+      throw new IllegalArgumentException("Search phrase must not be empty");
     }
-    final List<TercEntity> districts = repository.searchByName(search.get(), determineYear(optionalYear).getValue());
+    String trimmed = search.get().trim();
+    if (trimmed.length() < 2 || trimmed.length() > 100) {
+      throw new IllegalArgumentException("Search phrase length must be between 2 and 100 characters");
+    }
+    final List<TercEntity> districts = repository.searchByName(trimmed, determineYear(optionalYear).getValue());
     return districts.stream().map(TercEntity::toTercDetails).collect(Collectors.toList());
   }
 
