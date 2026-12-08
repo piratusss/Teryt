@@ -13,15 +13,24 @@ services:
       db-postgresql:
         condition: service_healthy
     environment:
-      PROFILE: local
+      PROFILE: ${PROFILE:-local}
+      SPRING_PROFILES_ACTIVE: ${PROFILE:-local}
       SPRING_CLOUD_CONFIG_ENABLED: "false"
       POSTGRESQL_SERVICE_URI: db-postgresql:5432
       POSTGRESQL_DB: teryt
       POSTGRESQL_DB_USER: teryt
       POSTGRESQL_DB_PASSWORD: teryt
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen3.5:9b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-bge-m3}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   db-postgresql:
-    image: postgis/postgis:16-3.4-alpine
+    build:
+      context: ./db
+      dockerfile: Dockerfile
+    image: teryt-postgis-pgvector:16-3.7
     container_name: teryt-db
     restart: always
     environment:

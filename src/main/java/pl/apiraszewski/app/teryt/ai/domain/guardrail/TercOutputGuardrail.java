@@ -1,0 +1,102 @@
+package pl.apiraszewski.app.teryt.ai.domain.guardrail;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Zero-Hallucination output guardrail ensuring that every 7-digit TERC code
+ * present in the LLM response originated from deterministic tool outputs within the same request.
+ */
+@Component
+@Slf4j
+public class TercOutputGuardrail {
+
+  public static final String VERIFICATION_BLOCKED_MESSAGE =
+      "Przepraszam, odpowiedź została zablokowana przez system weryfikacji danych TERC — "
+          + "wykryto niezweryfikowany kod TERC, który nie pochodzi z oficjalnych narzędzi rejestru. "
+          + "Spróbuj doprecyzować zapytanie.";
+
+  public static final String EMPTY_MODEL_RESPONSE_MESSAGE =
+      "Przepraszam, nie udało się wygenerować odpowiedzi na podstawie danych rejestru TERC. Spróbuj ponownie.";
+
+  private static final Pattern TOOL_JSON_TERC_CODE_PATTERN =
+      Pattern.compile("\"(?:tercCode|sourceTercCode)\"\\s*:\\s*\"(\\d{2,7})\"");
+
+  private static final Pattern SEVEN_DIGIT_CODE_PATTERN =
+      Pattern.compile("(?<!\\d)(\\d{7})(?!\\d)");
+
+  /**
+   * Extracts verified TERC codes strictly from JSON {@code tercCode} and {@code sourceTercCode}
+   * fields emitted by {@code TercSpatialTools}.
+   */
+  public Set<String> extractTercCodesFromToolOutput(String toolOutput) {
+    Set<String> codes = new LinkedHashSet<>();
+    if (toolOutput == null || toolOutput.isBlank()) {
+      return codes;
+    }
+
+    Matcher matcher = TOOL_JSON_TERC_CODE_PATTERN.matcher(toolOutput);
+    while (matcher.find()) {
+      codes.add(matcher.group(1));
+    }
+    return codes;
+  }
+
+  /**
+   * Extracts all standalone 7-digit numeric codes from the LLM answer text.
+   */
+  public Set<String> extractSevenDigitCodes(String modelText) {
+    Set<String> codes = new LinkedHashSet<>();
+    if (modelText == null || modelText.isBlank()) {
+      return codes;
+    }
+
+    Matcher matcher = SEVEN_DIGIT_CODE_PATTERN.matcher(modelText);
+    while (matcher.find()) {
+      codes.add(matcher.group(1));
+    }
+    return codes;
+  }
+
+  /**
+   * Verifies that every 7-digit code cited by the model is present in {@code observedTercCodes}.
+   * Blocks the response and logs a security incident if any hallucinated code is detected.
+   */
+  public String verify(String modelAnswer, Set<String> observedTercCodes, List<String> usedTools) {
+    if (modelAnswer == null || modelAnswer.isBlank()) {
+      log.warn("OUTPUT GUARDRAIL: LLM returned an empty response. usedTools={}", usedTools);
+      return EMPTY_MODEL_RESPONSE_MESSAGE;
+    }
+
+    Set<String> citedCodes = extractSevenDigitCodes(modelAnswer);
+    if (citedCodes.isEmpty()) {
+      return modelAnswer.trim();
+    }
+
+    Set<String> allowed = observedTercCodes == null ? Set.of() : observedTercCodes;
+    Set<String> hallucinatedCodes = new LinkedHashSet<>();
+    for (String code : citedCodes) {
+      if (!allowed.contains(code)) {
+        hallucinatedCodes.add(code);
+      }
+    }
+
+    if (!hallucinatedCodes.isEmpty()) {
+      log.error(
+          "ZERO-HALLUCINATION GUARDRAIL INCIDENT: Blocked LLM response containing unverified 7-digit TERC code(s) {}. usedTools={}, observedTercCodes={}",
+          hallucinatedCodes,
+          usedTools,
+          allowed
+      );
+      return VERIFICATION_BLOCKED_MESSAGE;
+    }
+
+    return modelAnswer.trim();
+  }
+}

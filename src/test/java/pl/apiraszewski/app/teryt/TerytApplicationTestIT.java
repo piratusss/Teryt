@@ -2,12 +2,17 @@ package pl.apiraszewski.app.teryt;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.context.WebApplicationContext;
+import pl.apiraszewski.app.teryt.infrastructure.config.OllamaProperties;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -26,9 +31,52 @@ class TerytApplicationTestIT extends BaseIT {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private OllamaProperties ollamaProperties;
+
+    @Autowired
+    @Qualifier("ollamaRestClient")
+    private RestClient ollamaRestClient;
+
     @Test
     void contextLoads() {
         assertNotNull(applicationContext);
+        assertNotNull(ollamaRestClient);
+        assertEquals("http://localhost:11434", ollamaProperties.getBaseUrl());
+        assertEquals("bge-m3", ollamaProperties.getEmbeddingModel());
+    }
+
+    @Test
+    void postgisAndPgvectorExtensionsShouldBeEnabled() {
+        Integer extensionCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM pg_extension WHERE extname IN ('postgis', 'vector')",
+                Integer.class);
+        assertEquals(2, extensionCount);
+
+        Double distance = jdbcTemplate.queryForObject(
+                "SELECT '[1,2,3]'::vector <-> '[1,2,4]'::vector",
+                Double.class);
+        assertEquals(1.0, distance);
+
+        String hnswIndexDef = jdbcTemplate.queryForObject(
+                "SELECT indexdef FROM pg_indexes WHERE tablename = 'terc_embeddings' AND indexname = 'idx_terc_embeddings_embedding_hnsw'",
+                String.class);
+        assertNotNull(hnswIndexDef);
+        assertEquals(true, hnswIndexDef.contains("USING hnsw") && hnswIndexDef.contains("vector_cosine_ops"));
+
+        String zeroVector1024 = "[" + "0,".repeat(1023) + "1]";
+        jdbcTemplate.update(
+                "INSERT INTO terc_embeddings (terc_code, content, embedding) VALUES (?, ?, ?::vector)",
+                "1465011", "Warszawa, mazowieckie", zeroVector1024);
+
+        Double cosineDistance = jdbcTemplate.queryForObject(
+                "SELECT embedding <=> ?::vector FROM terc_embeddings WHERE terc_code = ?",
+                Double.class,
+                zeroVector1024, "1465011");
+        assertEquals(0.0, cosineDistance);
     }
 
     @Test

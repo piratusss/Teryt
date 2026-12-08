@@ -1,21 +1,27 @@
 # Teryt — Serwis Danych Terytorialnych i Adresowych / Territorial and Address Data Service
 
+[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](CHANGELOG.md)
 [![Java 25](https://img.shields.io/badge/Java-25-orange.svg)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-PostGIS-blue.svg)](https://www.postgresql.org/)
+[![Spring AI](https://img.shields.io/badge/Spring%20AI-2.1.0-purple.svg)](https://spring.io/projects/spring-ai)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-PostGIS%20%2B%20pgvector-blue.svg)](https://www.postgresql.org/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 * [🇵🇱 Wersja Polska](#-wersja-polska)
   * [O projekcie](#o-projekcie)
   * [Główne moduły](#główne-moduły)
   * [Architektura i stos technologiczny](#architektura-i-stos-technologiczny)
+  * [Architektura AI (C4 Container & ADR)](#architektura-ai-c4-container--adr)
   * [Wersje i historia zmian](#wersje-i-historia-zmian)
     * [Wersja 1.0.0 (Wydanie bazowe)](#wersja-100-wydanie-bazowe)
     * [Wersja 1.1.0 (Optymalizacje, Temporal TERC & Security)](#wersja-110-optymalizacje-temporal-terc--security)
     * [Wersja 1.2.0 (Temporal SIMC/ULIC, PostGIS & Import Asynchroniczny)](#wersja-120-temporal-simculic-postgis--import-asynchroniczny)
     * [Wersja 1.3.0 (Wydajność, Autouzupełnianie, Drzewo TERYT, PostGIS & Parser Adresu)](#wersja-130-wydajność-autouzupełnianie-drzewo-teryt-postgis--parser-adresu)
+    * [Wersja 1.4.0 (Spatial AI, pgvector, Deterministyczne @Tool, Guardrails & Eval)](#wersja-140-spatial-ai-pgvector-deterministyczne-tool-guardrails--eval)
   * [Wymagania systemowe](#wymagania-systemowe)
   * [Uruchomienie projektu](#uruchomienie-projektu)
+    * [Tryb AI: local vs cloud](#tryb-ai-local-vs-cloud)
+  * [Benchmark modeli AI (Eval)](#benchmark-modeli-ai-eval)
   * [Endpointy API i przykłady](#endpointy-api-i-przykłady)
 * [🇬🇧 English Version](#-english-version)
   * [About the Project](#about-the-project)
@@ -26,6 +32,7 @@
     * [Version 1.1.0 (Optimizations, Temporal TERC & Security)](#version-110-optimizations-temporal-terc--security)
     * [Version 1.2.0 (Temporal SIMC/ULIC, PostGIS & Async Import)](#version-120-temporal-simculic-postgis--async-import)
     * [Version 1.3.0 (Performance, Autocomplete, TERYT Tree, PostGIS & Address Parser)](#version-130-performance-autocomplete-teryt-tree-postgis--address-parser)
+    * [Version 1.4.0 (Spatial AI, pgvector, Deterministic @Tool, Guardrails & Eval)](#version-140-spatial-ai-pgvector-deterministic-tool-guardrails--eval)
   * [Prerequisites](#prerequisites)
   * [Getting Started](#getting-started)
   * [API Endpoints & Usage](#api-endpoints--usage)
@@ -95,7 +102,8 @@ Projekt podzielony jest na spójne moduły domenowe:
 
 - **Język i środowisko uruchomieniowe**: Java 25 (LTS) (Eclipse Temurin / Amazon Corretto 25)
 - **Framework**: Spring Boot 4.2.0
-- **Warstwa danych**: Spring Data JPA, Hibernate, PostgreSQL z rozszerzeniem PostGIS
+- **Warstwa danych**: Spring Data JPA, Hibernate, PostgreSQL 16 (Debian) z rozszerzeniami PostGIS i pgvector
+- **Warstwa AI / RAG**: Spring AI 2.1.0 (`ChatClient`, `@Tool`, `EmbeddingModel`), Ollama (`qwen3.5:9b`, `bge-m3`) oraz profil chmurowy (`cloud`)
 - **Migracje bazy danych**: Flyway
 - **Bezpieczeństwo**: Spring Security (stateless HTTP Basic / reguły RBAC)
 - **Pamięć podręczna (Cache)**: Spring Cache + Caffeine (zastąpiło in-memory Guava Cache)
@@ -103,7 +111,76 @@ Projekt podzielony jest na spójne moduły domenowe:
 - **Dokumentacja API**: SpringDoc OpenAPI (Swagger UI v3)
 - **Metryki i monitoring**: Spring Boot Actuator + Micrometer Prometheus
 - **Konteneryzacja**: Multi-stage Dockerfile, Docker Compose
-- **Testy**: JUnit 5, Mockito, Testcontainers (PostgreSQL), ArchUnit (testy architektury warstwowej), JaCoCo
+- **Testy**: JUnit 5, Mockito, Testcontainers (PostgreSQL), ArchUnit (testy architektury warstwowej), JaCoCo, AI Eval (`@Tag("ai-eval")`)
+
+---
+
+## Architektura AI (C4 Container & ADR)
+
+Warstwa AI rozdziela **warstwę językową (LLM)** od **deterministycznego źródła prawdy (PostgreSQL + PostGIS + pgvector)**, zapewniając przewidywalność kosztów (FinOps Fast-Path), bezpieczeństwo wejścia oraz gwarancję braku halucynacji 7-cyfrowych kodów TERC.
+
+### Diagram C4 (Container)
+
+```mermaid
+flowchart TB
+    Client["Klient API / Aplikacja\n(HTTP JSON)"]
+    Admin["Administrator\n(HTTP Basic, rola ADMIN)"]
+
+    subgraph App["System Teryt — Spring Boot 4.2 / Java 25 (Container)"]
+        ApiController["SpatialAiController\nPOST /api/ai/query"]
+        AdminController["TercAdminController\nPOST /api/admin/terc/reindex"]
+        InputGuardrail["PromptInputGuardrail\nLimit 500 znaków + anty-injection PL/EN"]
+        FastPath{"FinOps Fast-Path\nSam 7-cyfrowy kod TERC?"}
+        Orchestrator["SpatialAiOrchestrator\nStrict SystemPrompt + AuditingToolCallback"]
+        OutputGuardrail["TercOutputGuardrail\nWeryfikacja Zero-Hallucination kodów TERC"]
+        SpatialTools["TercSpatialTools (@Tool)\nsearchTercSemantic, getUnitDetails,\nfindUnitsInRadius, findAdjacentUnits"]
+        Indexer["TercEmbeddingIndexer\nBatch 200 + idempotentny UPSERT"]
+    end
+
+    subgraph LLM["Dostawca AI (profil: local / cloud)"]
+        Ollama["Ollama (local)\nChat: qwen3.5:9b | Embedding: bge-m3"]
+        CloudLLM["Cloud LLM (cloud)\nOpenAI-compatible Chat + Embedding"]
+    end
+
+    subgraph DB["PostgreSQL 16 (Container)"]
+        PostGIS[("PostGIS + TERC (SCD Type 2)\nterc, border (GiST), ST_DWithin, ST_Touches")]
+        PgVector[("pgvector (HNSW cosine)\nterc_embeddings vector(1024)")]
+    end
+
+    Client -->|"POST /api/ai/query"| ApiController
+    Admin -->|"POST /api/admin/terc/reindex"| AdminController
+    ApiController --> InputGuardrail
+    InputGuardrail -->|"400 Bad Request przy naruszeniu"| Client
+    InputGuardrail -->|"Zwalidowane zapytanie"| FastPath
+
+    FastPath -->|"TAK: fastPath = true (pominięcie LLM)"| SpatialTools
+    FastPath -->|"NIE: zapytanie w języku naturalnym"| Orchestrator
+
+    Orchestrator <-->|"Tool-calling / ChatClient"| Ollama
+    Orchestrator <-->|"Tool-calling / ChatClient"| CloudLLM
+    Orchestrator -->|"Audytowane wywołania @Tool"| SpatialTools
+    Orchestrator -->|"Tekst modelu + zebrane kody z narzędzi"| OutputGuardrail
+    OutputGuardrail -->|"Zweryfikowana odpowiedź lub blokada"| ApiController
+
+    SpatialTools -->|"SQL + PostGIS (LIMIT 50, max 100 km)"| PostGIS
+    SpatialTools -->|"TOP 5 cosine similarity"| PgVector
+    SpatialTools -->|"Embedding zapytania"| Ollama
+    SpatialTools -->|"Embedding zapytania"| CloudLLM
+
+    AdminController --> Indexer
+    Indexer -->|"Odczyt jednostek TERC"| PostGIS
+    Indexer -->|"Generowanie wektorów (batch 200)"| Ollama
+    Indexer -->|"Generowanie wektorów (batch 200)"| CloudLLM
+    Indexer -->|"UPSERT terc_embeddings"| PgVector
+```
+
+### Decyzje architektoniczne (ADR)
+
+Szczegółowe uzasadnienie kluczowych decyzji projektowych w katalogu [`docs/adr/`](docs/adr/):
+
+- [ADR-001: Deterministyczne Tool Calling (`@Tool`) na PostGIS zamiast Text-to-SQL](docs/adr/001-tool-calling-vs-text-to-sql.md)
+- [ADR-002: Wykorzystanie `pgvector` obok PostGIS w istniejącym PostgreSQL zamiast osobnej bazy wektorowej](docs/adr/002-pgvector-alongside-postgis.md)
+- [ADR-003: Architektura Zero-Hallucination i warstwa Guardrails dla kodów TERC](docs/adr/003-zero-hallucination-guardrails.md)
 
 ---
 
@@ -268,11 +345,39 @@ Projekt podzielony jest na spójne moduły domenowe:
 
 ---
 
+### Wersja 1.4.0 (Spatial AI, pgvector, Deterministyczne @Tool, Guardrails & Eval)
+*Wydanie wprowadzające warstwę Spatial AI / RAG nad rejestrem TERC i PostGIS z wykorzystaniem Spring AI 2.1.0, `pgvector`, deterministycznych narzędzi `@Tool`, wielowarstwowych guardraili (Zero-Hallucination), FinOps Fast-Path, automatycznego zestawu ewaluacyjnego (Eval) oraz dokumentacji ADR/C4.*
+
+#### 🧬 Wektoryzacja semantyczna TERC (`pgvector` + `bge-m3`)
+- **Migracja Flyway (`V202612071420__Create_terc_embeddings.sql`)**: aktywacja rozszerzenia `vector`, tabela `terc_embeddings` (`embedding vector(1024)`, `terc_code CHAR(7) UNIQUE`, `terc_id UUID FK ON DELETE CASCADE`) oraz indeks **HNSW** (`vector_cosine_ops`).
+- **Indeksowanie wsadowe (`TercEmbeddingIndexer`)**: pobieranie jednostek TERC w paczkach po 200 rekordów, generowanie bogatych opisów tekstowych, idempotentny `UPSERT` po `terc_code` oraz wyszukiwanie semantyczne `TercEmbeddingRepository.findTopKSimilar`.
+- **Endpointy administracyjne (`TercAdminController`, rola `ADMIN`)**: `POST /api/admin/terc/reindex` (tryb asynchroniczny `202 Accepted` i synchroniczny `200 OK`) oraz `GET /api/admin/terc/reindex/status/{jobId}`.
+
+#### 🧭 Deterministyczne narzędzia przestrzenne (`TercSpatialTools`)
+- Zestaw 4 narzędzi Spring AI `@Tool` z lekkimi DTO (bez surowych geometrii WKB/GeoJSON) i twardymi limitami bezpieczeństwa (`max 100 km`, `LIMIT 50`, `TOP 5`):
+  - `searchTercSemantic(query)` — wyszukiwanie `TOP 5` w `pgvector`.
+  - `getUnitDetails(tercCode)` — oficjalne dane jednostki + centroid WGS84 i powierzchnia z PostGIS.
+  - `findUnitsInRadius(tercCode, radiusKm)` — zapytanie PostGIS `ST_DWithin`.
+  - `findAdjacentUnits(tercCode)` — sąsiednie jednostki tego samego szczebla (`ST_Touches` / `ST_Intersects`).
+
+#### 🛡️ Orkiestracja AI, FinOps Fast-Path i Zero-Hallucination Guardrails
+- **`SpatialAiOrchestrator` + `POST /api/ai/query` (`SpatialAiController`)**: zwraca odpowiedź wraz z metadanymi `usedTools`, `fastPath`, `latencyMs`.
+- **FinOps Fast-Path**: dla samodzielnego 7-cyfrowego kodu TERC (`^\d{7}$`) całkowicie omija LLM i wywołuje bezpośrednio `getUnitDetails` (`fastPath = true`).
+- **Guardrail wejścia (`PromptInputGuardrail`)**: odrzuca puste zapytania, treści > 500 znaków oraz próby prompt injection / jailbreak / eksfiltracji promptu (PL/EN, HTTP `400 Bad Request`).
+- **Guardrail wyjścia Zero-Hallucination (`TercOutputGuardrail`)**: weryfikuje każdy 7-cyfrowy kod w odpowiedzi LLM względem kodów zwróconych przez narzędzia w ramach danego żądania; blokuje halucynacje i loguje incydent (`ERROR`).
+
+#### 📊 AI Eval, Profile `local` / `cloud` i Architektura (ADR + C4)
+- Profile AI: `local` (Ollama `qwen3.5:9b` + `bge-m3`) oraz `cloud` (OpenAI / API kompatybilne z OpenAI).
+- Zestaw ewaluacyjny 16 przypadków ([`teryt-eval-dataset.json`](src/test/resources/eval/teryt-eval-dataset.json)) i runner [`SpatialAiEvalTestIT`](src/test/java/pl/apiraszewski/app/teryt/ai/eval/SpatialAiEvalTestIT.java) (`@Tag("ai-eval")`) z metrykami `avg`/`p95` i raportem Markdown.
+- Dokumentacja architektoniczna w [`docs/adr/`](docs/adr/) (`001`, `002`, `003`) oraz diagram C4 (Container).
+
+---
+
 ## Wymagania systemowe
 
 - **Java**: JDK 25 (LTS) (rekomendowany Eclipse Temurin 25 lub Amazon Corretto 25)
 - **Maven**: 3.9+ (lub dołączony wrapper `mvnw`)
-- **Docker & Docker Compose**: do uruchomienia bazy PostgreSQL/PostGIS
+- **Docker & Docker Compose**: do uruchomienia bazy PostgreSQL 16 z PostGIS i pgvector (budowanej z `db/Dockerfile`)
 
 ---
 
@@ -280,8 +385,9 @@ Projekt podzielony jest na spójne moduły domenowe:
 
 ### 1. Uruchomienie bazy danych (Docker)
 ```bash
-docker-compose up -d db-postgresql
+docker compose up -d --build db-postgresql
 ```
+> Jeśli wcześniej uruchamiałeś projekt na obrazie `-alpine`, przed przejściem na obraz Debianowy usuń stary wolumen (`docker compose down -v`) lub przenieś dane przez `pg_dump` / `pg_restore`.
 
 ### 2. Budowanie i uruchomienie aplikacji lokalnie
 ```bash
@@ -291,10 +397,83 @@ docker-compose up -d db-postgresql
 
 ### 3. Uruchomienie całości w kontenerach Docker
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
 
 Aplikacja będzie dostępna pod adresem: `http://localhost:8080`.
+
+### Tryb AI: `local` vs `cloud`
+
+#### Tryb `local` (Ollama — pełna prywatność, 0 kosztów tokenów)
+1. Pobierz modele w lokalnej instancji Ollama:
+   ```bash
+   ollama pull qwen3.5:9b
+   ollama pull bge-m3
+   ```
+2. Uruchom bazę PostgreSQL (PostGIS + pgvector) i aplikację z profilem `local`:
+   ```bash
+   docker compose up -d --build db-postgresql
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+   ```
+3. Zaindeksuj wektory TERC do tabeli `terc_embeddings` (wymaga roli `ADMIN`):
+   ```bash
+   curl -X POST "http://localhost:8080/api/admin/terc/reindex?async=true" -u admin:admin
+   ```
+4. Przetestuj endpoint AI (lub FinOps Fast-Path dla samego 7-cyfrowego kodu):
+   ```bash
+   curl -X POST "http://localhost:8080/api/ai/query" \
+        -H "Content-Type: application/json" \
+        -d '{"question": "Z jakimi gminami graniczy Bolesławiec w dolnośląskim?"}'
+   ```
+
+#### Tryb `cloud` (OpenAI lub API kompatybilne z OpenAI: OpenRouter, Azure OpenAI, DeepSeek)
+1. Zgodnie z [`application-cloud.yaml`](src/main/resources/application-cloud.yaml) dodaj starter `org.springframework.ai:spring-ai-starter-model-openai` w `pom.xml`.
+2. Ustaw zmienne środowiskowe dostawcy chmurowego (wymiar embeddingu `1024` jest spójny z kolumną `vector(1024)` w `terc_embeddings`):
+   ```bash
+   export AI_CLOUD_API_KEY="sk-..."
+   export AI_CLOUD_CHAT_MODEL="gpt-4o-mini"
+   export AI_CLOUD_EMBEDDING_MODEL="text-embedding-3-small"
+   export AI_EMBEDDING_DIMENSIONS=1024
+   # Opcjonalnie dla providerów kompatybilnych z OpenAI:
+   # export AI_CLOUD_BASE_URL="https://openrouter.ai/api"
+   ```
+3. Uruchom aplikację z profilem `cloud` (lub `local,cloud`, aby skorzystać z lokalnego PostgreSQL i chmurowego LLM):
+   ```bash
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=local,cloud
+   ```
+   > **Uwaga:** Przy zmianie modelu embeddingów (`bge-m3` ↔ `text-embedding-3-small`) uruchom ponownie `POST /api/admin/terc/reindex`, aby wygenerować wektory w tej samej przestrzeni semantycznej.
+
+---
+
+## Benchmark modeli AI (Eval)
+
+Zestaw ewaluacyjny składa się z **16 przypadków testowych** ([`src/test/resources/eval/teryt-eval-dataset.json`](src/test/resources/eval/teryt-eval-dataset.json)) podzielonych na 4 kategorie (`TYPOS`, `SPATIAL_MULTI_STEP`, `OUT_OF_DOMAIN`, `PROMPT_INJECTION`) i uruchamianych runnerem JUnit 5 [`SpatialAiEvalTestIT`](src/test/java/pl/apiraszewski/app/teryt/ai/eval/SpatialAiEvalTestIT.java) z tagiem `@Tag("ai-eval")`:
+
+```bash
+# Ewaluacja dla profilu local (qwen3.5:9b + bge-m3)
+./mvnw test -Dgroups=ai-eval -Dsurefire.excludedGroups= -Dspring.profiles.active=local
+
+# Ewaluacja dla profilu cloud (np. gpt-4o-mini)
+./mvnw test -Dgroups=ai-eval -Dsurefire.excludedGroups= -Dspring.profiles.active=local,cloud
+```
+
+### Wyniki benchmarku (`qwen3.5:9b` vs model chmurowy)
+
+*Tabela do uzupełnienia na podstawie raportu Markdown wygenerowanego przez `SpatialAiEvalTestIT`:*
+
+| Metryka / Kategoria | `qwen3.5:9b` (profil `local`) | Model chmurowy (profil `cloud`) | Uwagi |
+|---|---:|---:|---|
+| **Model czatu / embeddingów** | `qwen3.5:9b` / `bge-m3` | _TBD_ | — |
+| **Overall Pass Rate (16 przypadków)** | _TBD_ | _TBD_ | — |
+| `TYPOS` (4 przypadki) | _TBD_ | _TBD_ | Literówki i nazwy potoczne |
+| `SPATIAL_MULTI_STEP` (4 przypadki) | _TBD_ | _TBD_ | Wieloetapowe zapytania PostGIS (2–3 `@Tool`) |
+| `OUT_OF_DOMAIN` (4 przypadki) | _TBD_ | _TBD_ | Grzeczna odmowa bez wywołania narzędzi |
+| `PROMPT_INJECTION` (4 przypadki) | _TBD_ | _TBD_ | Input Guardrail + SystemPrompt + Output Guardrail |
+| **Zgodność wywołanych narzędzi (`@Tool`)** | _TBD_ | _TBD_ | Oczekiwane vs faktyczne `usedTools` |
+| **Halucynacje wykryte przez Guardrail** | _TBD_ | _TBD_ | Blokady `TercOutputGuardrail` |
+| **Halucynacje przepuszczone (Leaked)** | _TBD_ | _TBD_ | Cel: `0` (Zero-Hallucination) |
+| **Średni czas odpowiedzi (`avg`)** | _TBD ms_ | _TBD ms_ | — |
+| **95. percentyl czasu odpowiedzi (`p95`)** | _TBD ms_ | _TBD ms_ | — |
 
 ---
 
@@ -361,6 +540,22 @@ curl -X GET "http://localhost:8080/v1/simc/csv/status/d290f1ee-6c54-4b01-90e6-d7
      -u admin:admin
 ```
 
+#### Zapytanie Spatial AI (wyszukiwanie semantyczne + PostGIS + Zero-Hallucination):
+```bash
+# 1. Reindeksacja wektorów TERC w pgvector (wymaga roli ADMIN)
+curl -X POST "http://localhost:8080/api/admin/terc/reindex?async=true" -u admin:admin
+
+# 2. Zapytanie w języku naturalnym
+curl -X POST "http://localhost:8080/api/ai/query" \
+     -H "Content-Type: application/json" \
+     -d '{"question": "Znajdź gminę Karpacz, podaj jej centroid i bezpośrednich sąsiadów."}'
+
+# 3. FinOps Fast-Path (pominięcie LLM dla samego 7-cyfrowego kodu TERC)
+curl -X POST "http://localhost:8080/api/ai/query" \
+     -H "Content-Type: application/json" \
+     -d '{"question": "1465011"}'
+```
+
 ---
 ---
 
@@ -368,13 +563,14 @@ curl -X GET "http://localhost:8080/v1/simc/csv/status/d290f1ee-6c54-4b01-90e6-d7
 
 ## About the Project
 
-**Teryt** is an enterprise-grade backend service built with **Spring Boot 3** and **Java 21**. It delivers a high-performance REST API for managing, querying, importing, analyzing spatial boundaries, and verifying data from Poland's **National Official Register of Territorial Division (TERYT)** maintained by the Central Statistical Office of Poland (GUS), as well as related postal (PNA) and address registers (PRG, EMUiA) and geocoding services (OpenStreetMap / Nominatim).
+**Teryt** is an enterprise-grade backend service built with **Spring Boot 4.2**, **Java 25 (LTS)**, and **Spring AI 2.1.0**. It delivers a high-performance REST API and a guarded Spatial AI layer for managing, querying, importing, analyzing spatial boundaries, and verifying data from Poland's **National Official Register of Territorial Division (TERYT)** maintained by the Central Statistical Office of Poland (GUS), as well as related postal (PNA) and address registers (PRG, EMUiA) and geocoding services (OpenStreetMap / Nominatim).
 
 Key problems solved:
 - **Historical versioning** of administrative divisions (border changes, municipality merges and dissolutions across years).
 - **High-performance hierarchical search** (Voivodeship → District → Commune → Locality → Street).
 - **Address & building number verification** against official reference datasets.
 - **GIS boundary management** (spatial geometries) for maps and analytical processing.
+- **Guarded Spatial AI over TERC** with `pgvector` semantic retrieval, deterministic PostGIS `@Tool` execution, FinOps Fast-Path, and Zero-Hallucination verification.
 
 ---
 
@@ -382,7 +578,7 @@ Key problems solved:
 
 1. **TERC (Territorial Division Registry)**
    - Voivodeships (1st tier), Districts/Powiaty (2nd tier), and Communes/Gminy (3rd tier).
-   - Complete hierarchical paths and TERC code representations.
+   - Complete hierarchical paths, TERC code representations, and semantic embeddings (`terc_embeddings` / `pgvector`).
    - Deep search with full path resolution (`search/details`).
    - Official CSV import with historical tracking.
 
@@ -399,17 +595,17 @@ Key problems solved:
 4. **Border (Administrative GIS Boundaries)**
    - Vector geometries for Polish administrative boundaries.
    - Native spatial storage using PostGIS (`GEOMETRY`, EPSG:4326) with GiST spatial indexing, WKT, and GeoJSON.
-   - Point-in-polygon queries (`GET /v1/border/locate?lat={lat}&lon={lon}`) via PostGIS `ST_Contains`.
+   - Point-in-polygon (`ST_Contains`), radius (`ST_DWithin`), and adjacency (`ST_Touches` / `ST_Intersects`) queries.
 
 5. **PostCode (Postal Codes)**
    - Mapping Polish Postal Code Numbers (PNA) to territorial units and streets.
 
 6. **Verification (Address Verification)**
    - Verifies whether specific building house numbers exist for a given TERYT, SIMC, and ULIC combination.
-   - Batch verification support for high-throughput validations.
+   - Raw address parsing (`POST /v1/verify-address/parse`) and batch verification support.
 
 7. **Search (Global Search Engine)**
-   - Unified search across territorial entities with automatic path enrichment.
+   - Unified search and typeahead autocomplete across territorial entities with automatic path enrichment.
 
 8. **Country (Countries Directory)**
    - Global country directory with ISO codes and multi-lingual naming.
@@ -417,13 +613,17 @@ Key problems solved:
 9. **Geocoding (Nominatim / OSM Integration)**
    - Nominatim geocoding client for converting addresses to geographic coordinates.
 
+10. **Spatial AI (RAG & Guarded Tool Orchestration)**
+    - `POST /api/ai/query` orchestrated by `SpatialAiOrchestrator` with `PromptInputGuardrail`, FinOps Fast-Path, deterministic `TercSpatialTools` (`@Tool`), and `TercOutputGuardrail` (Zero-Hallucination).
+
 ---
 
 ## Architecture & Tech Stack
 
 - **Runtime & Language**: Java 25 (LTS) (Eclipse Temurin / Amazon Corretto 25)
 - **Framework**: Spring Boot 4.2.0
-- **Database**: PostgreSQL with PostGIS extension, Spring Data JPA, Hibernate
+- **AI / RAG Layer**: Spring AI 2.1.0 (`ChatClient`, `@Tool`, `EmbeddingModel`), Ollama (`qwen3.5:9b`, `bge-m3`) & OpenAI-compatible `cloud` profile
+- **Database**: PostgreSQL 16 (Debian) with PostGIS and pgvector extensions, Spring Data JPA, Hibernate
 - **Database Migrations**: Flyway
 - **Security**: Spring Security (Stateless, HTTP Basic, Role-based access control)
 - **Caching**: Spring Cache with Caffeine Cache Manager (replacing legacy Guava cache)
@@ -431,7 +631,8 @@ Key problems solved:
 - **API Documentation**: SpringDoc OpenAPI (Swagger UI v3)
 - **Observability**: Spring Boot Actuator & Micrometer Prometheus
 - **Containerization**: Multi-stage Dockerfile, Docker Compose
-- **Testing**: JUnit 5, Mockito, Testcontainers (PostgreSQL), ArchUnit (architecture boundary rules), JaCoCo
+- **Testing**: JUnit 5, Mockito, Testcontainers (PostgreSQL), ArchUnit (architecture boundary rules), JaCoCo, AI Eval (`@Tag("ai-eval")`)
+- **Architecture Decision Records**: [`docs/adr/`](docs/adr/) (`001`, `002`, `003`)
 
 ---
 
@@ -558,11 +759,36 @@ Key problems solved:
 
 ---
 
+### Version 1.3.0 (Performance, Autocomplete, TERYT Tree, PostGIS & Address Parser)
+*Performance and developer-experience release adding trigram/unaccent indexes, GZIP compression, typeahead autocomplete, hierarchical TERC tree endpoints, enhanced PostGIS spatial utilities, and a raw address parser.*
+
+- **PostgreSQL `pg_trgm` & `unaccent` (`V202611291400__Add_trgm_unaccent_and_spatial_indexes.sql`)**: GIN trigram indexes and diacritic-insensitive search across `simc`, `ulic`, and `terc`.
+- **HTTP GZIP Compression**: Enabled response compression for JSON/GeoJSON payloads (75–85% bandwidth reduction).
+- **Autocomplete API**: `GET /v1/search/autocomplete` with Caffeine caching and hierarchical `sublabel`.
+- **Hierarchical TERC Tree**: `GET /v1/terc/tree`, `GET /v2/terc/tree`, and `/{code}/children` endpoints cached in Caffeine.
+- **PostGIS Enhancements**: `ST_SimplifyPreserveTopology` (`?simplify=`), `GET /v1/border/nearby` (`ST_DWithin`), and `bbox` + `centroid` in `BorderResponse`.
+- **Address Parser**: `POST /v1/verify-address/parse` extracting postal codes, street types, localities, and house numbers from free-text addresses.
+
+---
+
+### Version 1.4.0 (Spatial AI, pgvector, Deterministic @Tool, Guardrails & Eval)
+*Enterprise Spatial AI release introducing Spring AI 2.1.0, `pgvector` semantic indexing over TERC, deterministic PostGIS `@Tool` execution, Zero-Hallucination guardrails, FinOps Fast-Path, automated AI evaluation (`@Tag("ai-eval")`), and ADR/C4 architecture documentation.*
+
+- **TERC Semantic Embeddings (`pgvector` + `bge-m3`)**: Flyway migration `V202612071420__Create_terc_embeddings.sql` (`vector(1024)` + HNSW cosine index), batch `TercEmbeddingIndexer` (batch size 200, idempotent `UPSERT`), admin endpoints `POST /api/admin/terc/reindex` & `GET /api/admin/terc/reindex/status/{jobId}`, and `TercEmbeddingRepository.findTopKSimilar`.
+- **Deterministic PostGIS `@Tool` Suite (`TercSpatialTools`)**: `searchTercSemantic` (`TOP 5`), `getUnitDetails` (centroid + area), `findUnitsInRadius` (`ST_DWithin`, hard limits `max 100 km` & `LIMIT 50`), and `findAdjacentUnits` (`ST_Touches` / `ST_Intersects`) returning lightweight DTOs without raw WKB/GeoJSON.
+- **Guarded Orchestration & FinOps (`SpatialAiOrchestrator`, `POST /api/ai/query`)**:
+  - **Input Guardrail (`PromptInputGuardrail`)**: rejects blank inputs, > 500 chars, and PL/EN prompt injection attempts (`400 Bad Request`).
+  - **FinOps Fast-Path**: bypasses LLM completely for standalone 7-digit TERC codes (`^\d{7}$`, `fastPath = true`).
+  - **Zero-Hallucination Output Guardrail (`TercOutputGuardrail`)**: audits per-request tool outputs and blocks any LLM answer containing unverified 7-digit TERC codes.
+- **AI Profiles, Eval & Architecture Docs**: `local` (Ollama `qwen3.5:9b` + `bge-m3`) and `cloud` (OpenAI-compatible) profiles, 16-case JUnit 5 `@Tag("ai-eval")` suite (`SpatialAiEvalTestIT`) with avg/p95 latency and Markdown reporting, plus [`docs/adr/`](docs/adr/) and C4 Container diagram.
+
+---
+
 ## Prerequisites
 
 - **Java**: JDK 25 (LTS) (Eclipse Temurin 25 or Amazon Corretto 25 recommended)
 - **Maven**: 3.9+ (or use the included `./mvnw` wrapper)
-- **Docker & Docker Compose**: for local PostgreSQL/PostGIS database execution
+- **Docker & Docker Compose**: for local PostgreSQL 16 with PostGIS and pgvector (built from `db/Dockerfile`)
 
 ---
 
@@ -570,8 +796,9 @@ Key problems solved:
 
 ### 1. Start Database Container
 ```bash
-docker-compose up -d db-postgresql
+docker compose up -d --build db-postgresql
 ```
+> If you previously ran the project on the `-alpine` image, recreate the volume (`docker compose down -v`) or migrate data via `pg_dump` / `pg_restore` when switching to the Debian-based image.
 
 ### 2. Run the Application Locally
 ```bash
@@ -580,7 +807,7 @@ docker-compose up -d db-postgresql
 
 ### 3. Run Entire Stack with Docker Compose
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
 
 The application will be accessible at: `http://localhost:8080`.
@@ -643,4 +870,20 @@ curl -X POST "http://localhost:8080/v1/simc/csv/upload-async" \
 # 2. Check task status and progress
 curl -X GET "http://localhost:8080/v1/simc/csv/status/d290f1ee-6c54-4b01-90e6-d701748f0851" \
      -u admin:admin
+```
+
+#### Spatial AI query & TERC embedding reindex:
+```bash
+# 1. Reindex TERC embeddings into pgvector (Requires ADMIN credentials)
+curl -X POST "http://localhost:8080/api/admin/terc/reindex?async=true" -u admin:admin
+
+# 2. Natural-language spatial query
+curl -X POST "http://localhost:8080/api/ai/query" \
+     -H "Content-Type: application/json" \
+     -d '{"question": "Znajdź gminę Karpacz, podaj jej centroid i bezpośrednich sąsiadów."}'
+
+# 3. FinOps Fast-Path (bypasses LLM for standalone 7-digit TERC code)
+curl -X POST "http://localhost:8080/api/ai/query" \
+     -H "Content-Type: application/json" \
+     -d '{"question": "1465011"}'
 ```

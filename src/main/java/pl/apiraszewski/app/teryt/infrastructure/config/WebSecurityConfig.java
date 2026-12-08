@@ -31,12 +31,12 @@ public class WebSecurityConfig {
         .cors(cors -> cors.configurationSource(corsConfigurationSource()))
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth
-            // Data import endpoints require authentication
-            .requestMatchers("/v1/*/csv/**", "/v1/*/import/**", "/v2/*/csv/**", "/v2/*/import/**").hasRole("ADMIN")
+            // Data import and admin endpoints require ADMIN role
+            .requestMatchers("/v1/*/csv/**", "/v1/*/import/**", "/v2/*/csv/**", "/v2/*/import/**", "/api/admin/**").hasRole("ADMIN")
             // Public read access to API
             .requestMatchers(HttpMethod.GET, "/v1/**", "/v2/**").permitAll()
-            // Public address verification endpoint
-            .requestMatchers(HttpMethod.POST, "/v1/verify-address/**", "/v2/verify-address/**").permitAll()
+            // Public address verification and spatial AI query endpoints
+            .requestMatchers(HttpMethod.POST, "/v1/verify-address/**", "/v2/verify-address/**", "/api/ai/query").permitAll()
             // Swagger and OpenAPI documentation
             .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
             // Public Actuator health/info endpoints; other actuator endpoints require ADMIN role

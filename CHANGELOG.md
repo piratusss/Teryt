@@ -11,6 +11,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.0] - 2026-12-08
+
+### Dodano / Added
+- **🤖 Integracja Spring AI 2.1.0 & profile AI (`local` / `cloud`)**:
+  - Dodano startery `spring-ai-starter-model-ollama` i `spring-ai-starter-vector-store-pgvector` (BOM Spring AI `2.1.0`).
+  - Skonfigurowano profil `local` (`application-local.yaml`) dla Ollama (`qwen3.5:9b`, `temperature=0.0`, `num-ctx=8192`, `think=false`; embeddingi `bge-m3`) oraz szkielet profilu chmurowego `cloud` (`application-cloud.yaml`, OpenAI / API kompatybilne z OpenAI).
+  - Dedykowana konfiguracja klienta Ollama (`OllamaConfig`, `OllamaProperties`) i test łączności na żywo `OllamaAiSmokeTestIT` (`@Tag("ai-smoke")`).
+- **🧬 Wektoryzacja semantyczna TERC w `pgvector` (`terc_embeddings`)**:
+  - Obraz bazy danych `db/Dockerfile` rozszerzony o `postgresql-16-pgvector` obok PostGIS (`postgis/postgis:16-3.7`), zaktualizowany `docker-compose.yml` i `BaseIT` (Testcontainers).
+  - Migracja Flyway `V202612071420__Create_terc_embeddings.sql`: aktywacja rozszerzenia `vector`, tabela `terc_embeddings` (`embedding vector(1024)`, `terc_code CHAR(7) UNIQUE`, `terc_id UUID FK ON DELETE CASCADE`) oraz indeks **HNSW** (`vector_cosine_ops`).
+  - Serwis `TercEmbeddingIndexer` pobierający jednostki TERC w paczkach po 200 rekordów, budujący bogaty opis tekstowy i wykonujący idempotentny `UPSERT` po `terc_code` z logowaniem postępu.
+  - Chroniony endpoint administracyjny (rola `ADMIN`): `POST /api/admin/terc/reindex` (tryb asynchroniczny `202 Accepted` i synchroniczny `200 OK`) oraz `GET /api/admin/terc/reindex/status/{jobId}` (`TercAdminController`).
+  - Wyszukiwanie semantyczne `TercEmbeddingRepository.findTopKSimilar(float[] embedding, int limit)` zwracające TOP K jednostek z wynikiem cosine similarity.
+- **🧭 Deterministyczne narzędzia przestrzenne `@Tool` (`TercSpatialTools`)**:
+  - 4 narzędzia Spring AI z precyzyjnymi opisami po polsku dla LLM i lekkimi DTO (bez surowych geometrii WKB/GeoJSON):
+    - `searchTercSemantic(String query)` — wyszukiwanie `TOP 5` w `pgvector`.
+    - `getUnitDetails(String tercCode)` — oficjalne dane jednostki + centroid WGS84 i powierzchnia w km² z PostGIS.
+    - `findUnitsInRadius(String tercCode, double radiusKm)` — PostGIS `ST_DWithin` z twardymi limitami bezpieczeństwa (`max 100.0 km`, `LIMIT 50`).
+    - `findAdjacentUnits(String tercCode)` — PostGIS `ST_Touches` / `ST_Intersects` dla sąsiadów tego samego szczebla.
+  - Nowe repozytorium zapytań przestrzennych `TercSpatialRepository`.
+- **🛡️ Orkiestracja AI, FinOps Fast-Path i Guardrails (`SpatialAiOrchestrator`)**:
+  - Publiczny endpoint `POST /api/ai/query` (`SpatialAiController`) zwracający odpowiedź wraz z metadanymi `usedTools`, `fastPath`, `latencyMs`.
+  - Rygorystyczny `SYSTEM_PROMPT` zabraniający zgadywania kodów TERC z pamięci i wymuszający odmowę dla pytań spoza domeny geograficzno-administracyjnej.
+  - **FinOps Fast-Path**: dla samodzielnego 7-cyfrowego kodu TERC (`^\d{7}$`) całkowite ominięcie LLM i bezpośredni odczyt z `getUnitDetails` (`fastPath = true`).
+  - **Guardrail wejścia (`PromptInputGuardrail`)**: odrzuca puste zapytania, zapytania `> 500` znaków oraz próby prompt injection / jailbreak / eksfiltracji promptu (PL/EN, `400 Bad Request`).
+  - **Guardrail wyjścia Zero-Hallucination (`TercOutputGuardrail` + per-request `AuditingToolCallback`)**: weryfikuje wszystkie 7-cyfrowe kody z odpowiedzi LLM względem kodów zwróconych przez narzędzia w ramach danego żądania; blokuje halucynacje bezpiecznym komunikatem i loguje incydent (`ERROR`).
+- **📊 Zestaw ewaluacyjny AI (Eval) i dokumentacja architektoniczna (ADR + C4)**:
+  - Zbiór 16 przypadków testowych `src/test/resources/eval/teryt-eval-dataset.json` (4 kategorie: `TYPOS`, `SPATIAL_MULTI_STEP`, `OUT_OF_DOMAIN`, `PROMPT_INJECTION`).
+  - Runner JUnit 5 `SpatialAiEvalTestIT` (`@Tag("ai-eval")`) z obsługą profili `local`/`cloud`, metrykami `avg`/`p95` i raportem Markdown w konsoli.
+  - Dokumentacja architektoniczna w `docs/adr/` (`001-tool-calling-vs-text-to-sql.md`, `002-pgvector-alongside-postgis.md`, `003-zero-hallucination-guardrails.md`) oraz diagram C4 (Container) w `README.md`.
+
+### Zmieniono / Changed
+- Podbicie wersji projektu w `pom.xml` z `1.3.0` do `1.4.0`.
+- Wykluczenie tagów `ai-smoke,ai-eval` z domyślnego przebiegu `maven-surefire-plugin`.
+- Rozszerzenie `WebSecurityConfig` o publiczny dostęp `POST /api/ai/query` przy zachowaniu ochrony `/api/admin/**` rolą `ADMIN`.
+- Rozszerzenie `AppExceptionHandler` o obsługę `PromptGuardrailException` (`400 Bad Request`) i `ReindexInProgressException` (`409 Conflict`).
+
+---
+
 ## [1.3.0] - 2026-11-29
 
 ### Dodano / Added

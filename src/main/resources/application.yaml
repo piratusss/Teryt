@@ -3,6 +3,16 @@ spring:
     name: teryt
   jpa:
     open-in-view: false
+  ai:
+    vectorstore:
+      pgvector:
+        initialize-schema: false
+        schema-name: public
+        table-name: terc_embeddings
+        dimensions: ${AI_EMBEDDING_DIMENSIONS:1024}
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+        id-type: UUID
   config:
     import: "optional:configserver:"
   zipkin:
@@ -35,3 +45,10 @@ management:
   endpoint:
     health:
       show-details: when_authorized
+
+ollama:
+  base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+  embedding-model: ${OLLAMA_EMBEDDING_MODEL:bge-m3}
+  connect-timeout: ${OLLAMA_CONNECT_TIMEOUT:5s}
+  read-timeout: ${OLLAMA_READ_TIMEOUT:60s}
+

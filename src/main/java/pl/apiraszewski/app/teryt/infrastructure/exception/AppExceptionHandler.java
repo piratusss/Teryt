@@ -181,6 +181,26 @@ public class AppExceptionHandler {
                 .body(new ErrorResponse(statusCode.value(), message, uuid));
     }
 
+    @ExceptionHandler({ReindexInProgressException.class})
+    public ResponseEntity<ErrorResponse> handleException(ReindexInProgressException exception, HttpServletRequest request) {
+        UUID uuid = UUID.randomUUID();
+        logError(exception, request, uuid);
+        final HttpStatus statusCode = HttpStatus.CONFLICT;
+        String message = this.getMessage(exception.getMessage(), "Reindexing is already in progress");
+        return getStatus(statusCode)
+                .body(new ErrorResponse(statusCode.value(), message, uuid));
+    }
+
+    @ExceptionHandler({PromptGuardrailException.class})
+    public ResponseEntity<ErrorResponse> handleException(PromptGuardrailException exception, HttpServletRequest request) {
+        UUID uuid = UUID.randomUUID();
+        logError(exception, request, uuid);
+        final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
+        String message = this.getMessage(exception.getMessage(), "Request rejected by AI input guardrail");
+        return getStatus(statusCode)
+                .body(new ErrorResponse(statusCode.value(), message, uuid));
+    }
+
     @ExceptionHandler({Exception.class})
     public ResponseEntity<ErrorResponse> handleException(Exception exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();

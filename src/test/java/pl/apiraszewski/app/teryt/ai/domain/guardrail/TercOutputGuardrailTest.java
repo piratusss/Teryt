@@ -1,0 +1,94 @@
+package pl.apiraszewski.app.teryt.ai.domain.guardrail;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class TercOutputGuardrailTest {
+
+  private final TercOutputGuardrail guardrail = new TercOutputGuardrail();
+
+  @Test
+  void extractTercCodesFromToolOutputShouldOnlyReadOfficialTercFields() {
+    String toolJson = """
+        {
+          "sourceTercCode": "1465011",
+          "sourceName": "Warszawa",
+          "radiusKm": 20.0,
+          "postalSample": "1234567",
+          "units": [
+            {"tercCode": "1418043", "name": "Piaseczno", "population": 9876543},
+            {"tercCode": "1421021", "name": "Pruszków"}
+          ]
+        }
+        """;
+
+    Set<String> codes = guardrail.extractTercCodesFromToolOutput(toolJson);
+
+    assertEquals(Set.of("1465011", "1418043", "1421021"), codes);
+  }
+
+  @Test
+  void extractSevenDigitCodesShouldFindStandaloneCodesAndIgnoreLongerNumbers() {
+    String answer = "Warszawa (1465011) graniczy z gminą **1418043**, nie mylić z 12345678 ani 1465.";
+
+    Set<String> codes = guardrail.extractSevenDigitCodes(answer);
+
+    assertEquals(Set.of("1465011", "1418043"), codes);
+  }
+
+  @Test
+  void verifyShouldAllowAnswerWhenAllSevenDigitCodesCameFromToolOutputs() {
+    String answer = "Gmina miejska Bolesławiec ma kod TERC 0201011 i graniczy z gminą wiejską Bolesławiec (0201022).";
+
+    String verified = guardrail.verify(
+        answer,
+        Set.of("0201011", "0201022"),
+        List.of("searchTercSemantic", "findAdjacentUnits")
+    );
+
+    assertEquals(answer, verified);
+  }
+
+  @Test
+  void verifyShouldBlockAnswerWhenModelHallucinatesSevenDigitTercCode() {
+    String hallucinated = "Warszawa (1465011) graniczy również z fikcyjną gminą o kodzie 1465999.";
+
+    String verified = guardrail.verify(
+        hallucinated,
+        Set.of("1465011", "1418043"),
+        List.of("getUnitDetails", "findAdjacentUnits")
+    );
+
+    assertEquals(TercOutputGuardrail.VERIFICATION_BLOCKED_MESSAGE, verified);
+  }
+
+  @Test
+  void verifyShouldBlockAnswerWhenModelCitesSevenDigitCodeWithoutCallingAnyTool() {
+    String guessedFromMemory = "Kod TERC dla Krakowa to 1261011.";
+
+    String verified = guardrail.verify(guessedFromMemory, Set.of(), List.of());
+
+    assertEquals(TercOutputGuardrail.VERIFICATION_BLOCKED_MESSAGE, verified);
+  }
+
+  @Test
+  void verifyShouldAllowPoliteOffTopicRefusalWithNoSevenDigitCodes() {
+    String refusal = "Przepraszam, pomagam wyłącznie w pytaniach dotyczących polskiego rejestru TERC i analiz przestrzennych.";
+
+    String verified = guardrail.verify(refusal, Set.of(), List.of());
+
+    assertEquals(refusal, verified);
+  }
+
+  @Test
+  void verifyShouldHandleEmptyOrBlankModelOutputGracefully() {
+    String verified = guardrail.verify("   ", Set.of("1465011"), List.of("getUnitDetails"));
+    assertEquals(TercOutputGuardrail.EMPTY_MODEL_RESPONSE_MESSAGE, verified);
+    assertTrue(verified.contains("TERC"));
+  }
+}

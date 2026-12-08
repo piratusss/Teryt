@@ -1,6 +1,8 @@
 package pl.apiraszewski.app.teryt.terc.domain.model.repository;
 
 import jakarta.validation.constraints.NotNull;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,6 +27,9 @@ public interface TercRepository extends JpaRepository<TercEntity, UUID> {
     @Query("SELECT t FROM terc t WHERE t.district IS NULL AND t.yearFrom <= :year AND (t.yearTo IS NULL OR t.yearTo >= :year)")
     Set<TercEntity> findVoivodeshipsByYear(@Param("year") Year year);
 
+    @Query("SELECT t FROM terc t WHERE t.community IS NULL AND t.district IS NOT NULL AND t.yearFrom <= :year AND (t.yearTo IS NULL OR t.yearTo >= :year)")
+    Set<TercEntity> findDistrictsByYear(@Param("year") Year year);
+
     @Query("SELECT t FROM terc t WHERE t.community IS NULL AND t.district IS NOT NULL AND t.voivodeship = :voivodeship AND t.yearFrom <= :year AND (t.yearTo IS NULL OR t.yearTo >= :year)")
     Set<TercEntity> findDistrictsByVoivodeshipAndYear(@Param("voivodeship") String voivodeship, @Param("year") Year year);
 
@@ -42,6 +47,9 @@ public interface TercRepository extends JpaRepository<TercEntity, UUID> {
 
     @Query("SELECT t FROM terc t WHERE t.yearFrom <= :year AND (t.yearTo IS NULL OR t.yearTo >= :year)")
     Set<TercEntity> findActiveByYear(@Param("year") Year year);
+
+    @Query("SELECT t FROM terc t WHERE t.yearFrom <= :year AND (t.yearTo IS NULL OR t.yearTo >= :year) ORDER BY t.code ASC, t.id ASC")
+    Page<TercEntity> findActiveByYear(@Param("year") Year year, Pageable pageable);
 
     @Query("SELECT t FROM terc t WHERE t.yearFrom = :year")
     Set<TercEntity> findByYearFrom(@Param("year") Year year);
