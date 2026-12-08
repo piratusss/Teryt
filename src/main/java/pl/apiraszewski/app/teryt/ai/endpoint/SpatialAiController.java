@@ -50,7 +50,8 @@ public class SpatialAiController {
         result.usedTools(),
         result.fastPath(),
         result.latencyMs(),
-        result.cached()
+        result.cached(),
+        result.referencedTercCodes()
     ));
   }
 }

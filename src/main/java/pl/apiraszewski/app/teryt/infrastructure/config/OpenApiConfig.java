@@ -20,7 +20,7 @@ public class OpenApiConfig {
     return new OpenAPI()
         .info(new Info()
             .title("TERYT API - Krajowy Rejestr Urzędowy Podziału Terytorialnego Kraju")
-            .version("1.4.1")
+            .version("1.4.2")
             .description("Kompleksowe API do zarządzania, importu, wyszukiwania, analizy przestrzennej oraz weryfikacji danych z Krajowego Rejestru Urzędowego Podziału Terytorialnego Kraju (TERYT) i rejestrów powiązanych.")
             .contact(new Contact()
                 .name("Adrian Piraszewski")

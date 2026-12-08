@@ -95,21 +95,32 @@ class TercOutputGuardrailTest {
   @Test
   void verifyWithOutcomeShouldDistinguishVerifiedAndBlockedResponses() {
     TercOutputGuardrail.VerificationResult ok = guardrail.verifyWithOutcome(
-        "Warszawa ma kod 1465011.", Set.of("1465011"), List.of("getUnitDetails")
+        "Warszawa ma kod 1465011 i graniczy z Piasecznem (1418043).",
+        Set.of("1465011", "1418043", "1261011"),
+        List.of("getUnitDetails", "findAdjacentUnits")
     );
     assertTrue(ok.verified());
-    assertEquals("Warszawa ma kod 1465011.", ok.answer());
+    assertEquals("Warszawa ma kod 1465011 i graniczy z Piasecznem (1418043).", ok.answer());
+    assertEquals(List.of("1465011", "1418043"), ok.verifiedTercCodes());
+
+    TercOutputGuardrail.VerificationResult noCodes = guardrail.verifyWithOutcome(
+        "Przepraszam, pomagam wyłącznie w pytaniach o rejestr TERC.", Set.of(), List.of()
+    );
+    assertTrue(noCodes.verified());
+    assertTrue(noCodes.verifiedTercCodes().isEmpty());
 
     TercOutputGuardrail.VerificationResult blocked = guardrail.verifyWithOutcome(
         "Zmyślony kod 1499999.", Set.of("1465011"), List.of("getUnitDetails")
     );
     org.junit.jupiter.api.Assertions.assertFalse(blocked.verified());
     assertEquals(TercOutputGuardrail.VERIFICATION_BLOCKED_MESSAGE, blocked.answer());
+    assertTrue(blocked.verifiedTercCodes().isEmpty());
 
     TercOutputGuardrail.VerificationResult empty = guardrail.verifyWithOutcome(
-        "   ", Set.of(), List.of()
+        "   ", Set.of("1465011"), List.of("getUnitDetails")
     );
     org.junit.jupiter.api.Assertions.assertFalse(empty.verified());
     assertEquals(TercOutputGuardrail.EMPTY_MODEL_RESPONSE_MESSAGE, empty.answer());
+    assertTrue(empty.verifiedTercCodes().isEmpty());
   }
 }

@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.infrastructure.config;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -10,29 +11,37 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import pl.apiraszewski.app.teryt.infrastructure.security.McpApiKeyAuthenticationFilter;
 
 import java.util.List;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
+@EnableConfigurationProperties(McpSecurityProperties.class)
 public class WebSecurityConfig {
 
   // CSRF protection is disabled because this is a stateless REST API without cookie sessions
   @SuppressWarnings("java:S4502")
   @Bean
-  public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+  public SecurityFilterChain filterChain(HttpSecurity http, McpSecurityProperties mcpSecurityProperties) throws Exception {
     return http
         .csrf(AbstractHttpConfigurer::disable)
         .cors(cors -> cors.configurationSource(corsConfigurationSource()))
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .addFilterBefore(new McpApiKeyAuthenticationFilter(mcpSecurityProperties), BasicAuthenticationFilter.class)
         .authorizeHttpRequests(auth -> auth
             // Data import and admin endpoints require ADMIN role
             .requestMatchers("/v1/*/csv/**", "/v1/*/import/**", "/v2/*/csv/**", "/v2/*/import/**", "/api/admin/**").hasRole("ADMIN")
+            // MCP Server endpoints require ADMIN role or configured MCP API key (strictly separated from public /api/ai/query)
+            .requestMatchers("/mcp", "/mcp/**").hasAnyRole("ADMIN", "MCP_CLIENT")
+            // Public static frontend demo resources
+            .requestMatchers("/", "/index.html", "/ai-map.html").permitAll()
             // Public read access to API
             .requestMatchers(HttpMethod.GET, "/v1/**", "/v2/**").permitAll()
             // Public address verification and spatial AI query endpoints
@@ -57,6 +66,7 @@ public class WebSecurityConfig {
     configuration.setAllowedOriginPatterns(List.of("*"));
     configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
     configuration.setAllowedHeaders(List.of("*"));
+    configuration.setExposedHeaders(List.of("Mcp-Session-Id", "Retry-After"));
     configuration.setAllowCredentials(false);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", configuration);

@@ -10,7 +10,7 @@
   </parent>
   <groupId>pl.apiraszewski.app</groupId>
   <artifactId>teryt</artifactId>
-  <version>1.4.1</version>
+  <version>1.4.2</version>
   <name>teryt</name>
   <description>Teryt</description>
   <packaging>${packaging.type}</packaging>
@@ -161,6 +161,10 @@
     <dependency>
       <groupId>org.springframework.ai</groupId>
       <artifactId>spring-ai-starter-vector-store-pgvector</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>

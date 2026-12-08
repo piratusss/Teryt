@@ -17,7 +17,7 @@ import pl.apiraszewski.app.teryt.border.domain.model.TercNearbyUnitInfo;
 import pl.apiraszewski.app.teryt.border.domain.model.TercUnitSpatialInfo;
 import pl.apiraszewski.app.teryt.border.domain.model.repository.TercSpatialRepository;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
-import pl.apiraszewski.app.teryt.terc.domain.model.TercSimilarityMatch;
+import pl.apiraszewski.app.teryt.terc.domain.model.TercHybridMatch;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercEmbeddingRepository;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
@@ -29,8 +29,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Deterministic Spring AI {@code @Tool} suite exposing pgvector semantic search and PostGIS spatial queries
- * over Polish TERC administrative units. All responses are lightweight DTOs without raw WKB/GeoJSON geometries.
+ * Deterministic Spring AI {@code @Tool} suite exposing hybrid semantic/lexical search (pgvector + pg_trgm RRF)
+ * and PostGIS spatial queries over Polish TERC administrative units. All responses are lightweight DTOs without
+ * raw WKB/GeoJSON geometries.
  */
 @Component
 @RequiredArgsConstructor
@@ -50,9 +51,10 @@ public class TercSpatialTools {
 
   @Tool(
       name = "searchTercSemantic",
-      description = "Wyszukuje semantycznie jednostki podziału terytorialnego Polski TERC (województwa, powiaty, gminy, miasta, dzielnice) "
-          + "w indeksie wektorowym pgvector na podstawie nazwy lub opisu tekstowego (odporne na odmianę, literówki i nazwy potoczne). "
-          + "Zwraca TOP 5 najbardziej dopasowanych kandydatów (kod TERC, nazwa, typ, województwo, wynik podobieństwa score w skali 0..1). "
+      description = "Wyszukuje hybrydowo (pgvector + pg_trgm/unaccent z fuzją rankingów RRF) jednostki podziału terytorialnego Polski TERC "
+          + "(województwa, powiaty, gminy, miasta, dzielnice) na podstawie nazwy lub opisu tekstowego "
+          + "(odporne na brak polskich znaków, odmianę, literówki i nazwy potoczne). "
+          + "Zwraca TOP 5 najbardziej dopasowanych kandydatów (kod TERC, nazwa, typ, województwo, wynik dopasowania RRF score — im wyższy, tym lepsze dopasowanie). "
           + "Użyj tego narzędzia zawsze w pierwszej kolejności, gdy nie masz jeszcze pewnego kodu TERC."
   )
   public List<TercSemanticCandidate> searchTercSemantic(
@@ -69,9 +71,13 @@ public class TercSpatialTools {
       );
     }
 
-    log.debug("Tool searchTercSemantic invoked for query length={}", trimmedQuery.length());
+    log.debug("Tool searchTercSemantic (hybrid RRF) invoked for query length={}", trimmedQuery.length());
     float[] queryEmbedding = embeddingModel.embed(trimmedQuery);
-    List<TercSimilarityMatch> matches = tercEmbeddingRepository.findTopKSimilar(queryEmbedding, SEMANTIC_TOP_K);
+    List<TercHybridMatch> matches = tercEmbeddingRepository.findTopKHybrid(
+        trimmedQuery,
+        queryEmbedding,
+        SEMANTIC_TOP_K
+    );
 
     return matches.stream()
         .limit(SEMANTIC_TOP_K)
@@ -80,7 +86,7 @@ public class TercSpatialTools {
             match.name(),
             match.type(),
             match.voivodeship(),
-            round(match.similarity(), 4)
+            round(match.rrfScore(), 6)
         ))
         .toList();
   }

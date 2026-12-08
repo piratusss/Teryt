@@ -13,6 +13,27 @@ spring:
         index-type: HNSW
         distance-type: COSINE_DISTANCE
         id-type: UUID
+    mcp:
+      server:
+        enabled: ${MCP_SERVER_ENABLED:true}
+        name: teryt-spatial-mcp
+        version: 1.4.2
+        type: SYNC
+        protocol: STREAMABLE
+        streamable-http:
+          mcp-endpoint: /mcp
+        instructions: >-
+          Serwer MCP dla urzędowego rejestru TERYT/TERC i analiz przestrzennych PostGIS Polski.
+          Udostępnia 4 deterministyczne narzędzia bez surowych geometrii:
+          searchTercSemantic (TOP 5, maks. 500 znaków), getUnitDetails,
+          findUnitsInRadius (promień <= 100 km, LIMIT 50) oraz findAdjacentUnits (LIMIT 50).
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false
+        annotation-scanner:
+          enabled: false
   config:
     import: "optional:configserver:"
   zipkin:
@@ -59,4 +80,10 @@ ai:
     burst: ${AI_RATE_LIMIT_BURST:15}
     bucket-ttl: ${AI_RATE_LIMIT_BUCKET_TTL:15m}
     max-buckets: ${AI_RATE_LIMIT_MAX_BUCKETS:10000}
+
+mcp:
+  security:
+    api-key: ${MCP_API_KEY:}
+    api-key-header: ${MCP_API_KEY_HEADER:X-API-Key}
+
 

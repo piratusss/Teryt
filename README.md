@@ -1,6 +1,6 @@
 # Teryt — Serwis Danych Terytorialnych i Adresowych / Territorial and Address Data Service
 
-[![Version](https://img.shields.io/badge/version-1.4.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.2-blue.svg)](CHANGELOG.md)
 [![Java 25](https://img.shields.io/badge/Java-25-orange.svg)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Spring AI](https://img.shields.io/badge/Spring%20AI-2.1.0-purple.svg)](https://spring.io/projects/spring-ai)
@@ -12,6 +12,8 @@
   * [Główne moduły](#główne-moduły)
   * [Architektura i stos technologiczny](#architektura-i-stos-technologiczny)
   * [Architektura AI (C4 Container & ADR)](#architektura-ai-c4-container--adr)
+  * [Podłączenie klienta MCP (Claude Desktop / Cursor / Roo Code)](#podłączenie-klienta-mcp-claude-desktop--cursor--roo-code)
+  * [Interaktywne Demo (Spatial AI + Mapa Leaflet)](#interaktywne-demo-spatial-ai--mapa-leaflet)
   * [Wersje i historia zmian](#wersje-i-historia-zmian)
     * [Wersja 1.0.0 (Wydanie bazowe)](#wersja-100-wydanie-bazowe)
     * [Wersja 1.1.0 (Optymalizacje, Temporal TERC & Security)](#wersja-110-optymalizacje-temporal-terc--security)
@@ -19,6 +21,7 @@
     * [Wersja 1.3.0 (Wydajność, Autouzupełnianie, Drzewo TERYT, PostGIS & Parser Adresu)](#wersja-130-wydajność-autouzupełnianie-drzewo-teryt-postgis--parser-adresu)
     * [Wersja 1.4.0 (Spatial AI, pgvector, Deterministyczne @Tool, Guardrails & Eval)](#wersja-140-spatial-ai-pgvector-deterministyczne-tool-guardrails--eval)
     * [Wersja 1.4.1 (Rate Limiting OWASP LLM10 & FinOps Query Cache)](#wersja-141-rate-limiting-owasp-llm10--finops-query-cache)
+    * [Wersja 1.4.2 (MCP Server, Hybrid Search RRF & Mapa AI)](#wersja-142-mcp-server-hybrid-search-rrf--mapa-ai)
   * [Wymagania systemowe](#wymagania-systemowe)
   * [Uruchomienie projektu](#uruchomienie-projektu)
     * [Tryb AI: local vs cloud](#tryb-ai-local-vs-cloud)
@@ -35,6 +38,7 @@
     * [Version 1.3.0 (Performance, Autocomplete, TERYT Tree, PostGIS & Address Parser)](#version-130-performance-autocomplete-teryt-tree-postgis--address-parser)
     * [Version 1.4.0 (Spatial AI, pgvector, Deterministic @Tool, Guardrails & Eval)](#version-140-spatial-ai-pgvector-deterministic-tool-guardrails--eval)
     * [Version 1.4.1 (OWASP LLM10 Rate Limiting & FinOps Query Cache)](#version-141-owasp-llm10-rate-limiting--finops-query-cache)
+    * [Version 1.4.2 (MCP Server, Hybrid Search RRF & Interactive AI Map)](#version-142-mcp-server-hybrid-search-rrf--interactive-ai-map)
   * [Prerequisites](#prerequisites)
   * [Getting Started](#getting-started)
   * [API Endpoints & Usage](#api-endpoints--usage)
@@ -104,10 +108,11 @@ Projekt podzielony jest na spójne moduły domenowe:
 
 - **Język i środowisko uruchomieniowe**: Java 25 (LTS) (Eclipse Temurin / Amazon Corretto 25)
 - **Framework**: Spring Boot 4.2.0
-- **Warstwa danych**: Spring Data JPA, Hibernate, PostgreSQL 16 (Debian) z rozszerzeniami PostGIS i pgvector
-- **Warstwa AI / RAG**: Spring AI 2.1.0 (`ChatClient`, `@Tool`, `EmbeddingModel`), Ollama (`qwen3.5:9b`, `bge-m3`) oraz profil chmurowy (`cloud`)
+- **Warstwa danych**: Spring Data JPA, Hibernate, PostgreSQL 16 (Debian) z rozszerzeniami **PostGIS**, **pgvector**, **pg_trgm** i **unaccent** (w tym Hybrid Search RRF `k=60`)
+- **Warstwa AI / RAG / MCP**: Spring AI 2.1.0 (`ChatClient`, `@Tool`, `EmbeddingModel`, **MCP Server Streamable HTTP** `/mcp`), Ollama (`qwen3.5:9b`, `bge-m3`) oraz profil chmurowy (`cloud`)
+- **Interaktywne demo UI**: statyczna strona [`ai-map.html`](src/main/resources/static/ai-map.html) (Leaflet 1.9.4 + OpenStreetMap + uproszczone granice GeoJSON z PostGIS)
 - **Migracje bazy danych**: Flyway
-- **Bezpieczeństwo**: Spring Security (stateless HTTP Basic / reguły RBAC) + Bucket4j 8.23.0 (per-IP rate limiting OWASP LLM10 dla `POST /api/ai/query`)
+- **Bezpieczeństwo**: Spring Security (stateless HTTP Basic / reguły RBAC + opcjonalny `McpApiKeyAuthenticationFilter` z rolą `ROLE_MCP_CLIENT`) + Bucket4j 8.23.0 (per-IP rate limiting OWASP LLM10 dla `POST /api/ai/query`)
 - **Pamięć podręczna (Cache)**: Spring Cache + Caffeine (w tym dedykowany FinOps Query Cache `aiQuery`: TTL 15 min, max 1000 wpisów)
 - **Mapowanie obiektów**: MapStruct 1.6.3 + Lombok
 - **Dokumentacja API**: SpringDoc OpenAPI (Swagger UI v3)
@@ -119,25 +124,29 @@ Projekt podzielony jest na spójne moduły domenowe:
 
 ## Architektura AI (C4 Container & ADR)
 
-Warstwa AI rozdziela **warstwę językową (LLM)** od **deterministycznego źródła prawdy (PostgreSQL + PostGIS + pgvector)**, zapewniając ochronę przed atakami Denial of Wallet (Bucket4j per-IP rate limiting — OWASP LLM10), przewidywalność kosztów (FinOps Query Cache + FinOps Fast-Path), bezpieczeństwo wejścia oraz gwarancję braku halucynacji 7-cyfrowych kodów TERC.
+Warstwa AI rozdziela **warstwę językową (LLM)** od **deterministycznego źródła prawdy (PostgreSQL + PostGIS + pgvector + pg_trgm)**, zapewniając ochronę przed atakami Denial of Wallet (Bucket4j per-IP rate limiting — OWASP LLM10), przewidywalność kosztów (FinOps Query Cache + FinOps Fast-Path), wyszukiwanie hybrydowe RRF, standardową ekspozycję narzędzi przez **serwer MCP (Streamable HTTP)**, bezpieczeństwo wejścia oraz gwarancję braku halucynacji 7-cyfrowych kodów TERC (w tym zwracanie zweryfikowanych kodów `referencedTercCodes` dla mapy Leaflet).
 
 ### Diagram C4 (Container)
 
 ```mermaid
 flowchart TB
     Client["Klient API / Aplikacja\n(HTTP JSON)"]
+    BrowserDemo["Interaktywne Demo UI\n/ai-map.html (Leaflet + OSM)"]
+    McpClient["Klient MCP\n(Claude Desktop / Cursor / Roo Code)"]
     Admin["Administrator\n(HTTP Basic, rola ADMIN)"]
 
     subgraph App["System Teryt — Spring Boot 4.2 / Java 25 (Container)"]
         RateLimiter["AiRateLimitInterceptor\nBucket4j per IP + Caffeine TTL\n(domyślnie 10 rpm / burst 15)"]
         ApiController["SpatialAiController\nPOST /api/ai/query"]
+        BorderController["BorderController\nGET /v1/border/{tercCode}?simplify=0.005"]
+        McpServer["Spring AI MCP Server (McpServerConfig)\nStreamable HTTP /mcp\n(ROLE_ADMIN lub X-API-Key / Bearer → ROLE_MCP_CLIENT)"]
         AdminController["TercAdminController\nPOST /api/admin/terc/reindex"]
         InputGuardrail["PromptInputGuardrail\nLimit 500 znaków + anty-injection PL/EN"]
         QueryCache{"FinOps Query Cache\nCaffeine aiQuery (15m / 1000)\nTrafienie po znormalizowanym kluczu?"}
         FastPath{"FinOps Fast-Path\nSam 7-cyfrowy kod TERC?"}
         Orchestrator["SpatialAiOrchestrator\nStrict SystemPrompt + AuditingToolCallback"]
-        OutputGuardrail["TercOutputGuardrail\nWeryfikacja Zero-Hallucination kodów TERC"]
-        SpatialTools["TercSpatialTools (@Tool)\nsearchTercSemantic, getUnitDetails,\nfindUnitsInRadius, findAdjacentUnits"]
+        OutputGuardrail["TercOutputGuardrail\nZero-Hallucination + referencedTercCodes"]
+        SpatialTools["TercSpatialTools (@Tool)\nsearchTercSemantic (Hybrid RRF),\ngetUnitDetails, findUnitsInRadius, findAdjacentUnits"]
         Indexer["TercEmbeddingIndexer\nBatch 200 + idempotentny UPSERT"]
     end
 
@@ -147,14 +156,21 @@ flowchart TB
     end
 
     subgraph DB["PostgreSQL 16 (Container)"]
-        PostGIS[("PostGIS + TERC (SCD Type 2)\nterc, border (GiST), ST_DWithin, ST_Touches")]
-        PgVector[("pgvector (HNSW cosine)\nterc_embeddings vector(1024)")]
+        PostGIS[("PostGIS + TERC (SCD Type 2)\nterc, border (GiST), ST_DWithin,\nST_Touches, ST_SimplifyPreserveTopology")]
+        HybridSearch[("Hybrid Search RRF (k=60)\npgvector HNSW (terc_embeddings) +\npg_trgm + immutable_unaccent GIN (terc)")]
     end
 
     Client -->|"POST /api/ai/query"| RateLimiter
+    BrowserDemo -->|"POST /api/ai/query"| RateLimiter
+    BrowserDemo -->|"GET /v1/border/{code}?simplify=0.005\n(dla referencedTercCodes)"| BorderController
+    BorderController -->|"Uproszczone poligony GeoJSON"| PostGIS
+
     RateLimiter -->|"429 Too Many Requests + Retry-After"| Client
     RateLimiter -->|"W limicie (X-Rate-Limit-Remaining)"| ApiController
+    McpClient -->|"Streamable HTTP /mcp\n(tools/list, tools/call)"| McpServer
+    McpServer -->|"ToolCallbackProvider (zachowane limity narzędzi)"| SpatialTools
     Admin -->|"POST /api/admin/terc/reindex"| AdminController
+
     ApiController --> InputGuardrail
     InputGuardrail -->|"400 Bad Request przy naruszeniu"| Client
     InputGuardrail -->|"Zwalidowane zapytanie"| QueryCache
@@ -169,10 +185,10 @@ flowchart TB
     Orchestrator <-->|"Tool-calling / ChatClient"| CloudLLM
     Orchestrator -->|"Audytowane wywołania @Tool"| SpatialTools
     Orchestrator -->|"Tekst modelu + zebrane kody z narzędzi"| OutputGuardrail
-    OutputGuardrail -->|"Zweryfikowana odpowiedź (zapis do aiQuery) lub blokada (bez cache)"| ApiController
+    OutputGuardrail -->|"Zweryfikowana odpowiedź + referencedTercCodes (aiQuery) lub blokada"| ApiController
 
     SpatialTools -->|"SQL + PostGIS (LIMIT 50, max 100 km)"| PostGIS
-    SpatialTools -->|"TOP 5 cosine similarity"| PgVector
+    SpatialTools -->|"Hybrid RRF TOP 5 (TOP 20 HNSW + TOP 20 GIN)"| HybridSearch
     SpatialTools -->|"Embedding zapytania"| Ollama
     SpatialTools -->|"Embedding zapytania"| CloudLLM
 
@@ -180,7 +196,7 @@ flowchart TB
     Indexer -->|"Odczyt jednostek TERC"| PostGIS
     Indexer -->|"Generowanie wektorów (batch 200)"| Ollama
     Indexer -->|"Generowanie wektorów (batch 200)"| CloudLLM
-    Indexer -->|"UPSERT terc_embeddings"| PgVector
+    Indexer -->|"UPSERT terc_embeddings"| HybridSearch
 ```
 
 ### Decyzje architektoniczne (ADR)
@@ -190,6 +206,82 @@ Szczegółowe uzasadnienie kluczowych decyzji projektowych w katalogu [`docs/adr
 - [ADR-001: Deterministyczne Tool Calling (`@Tool`) na PostGIS zamiast Text-to-SQL](docs/adr/001-tool-calling-vs-text-to-sql.md)
 - [ADR-002: Wykorzystanie `pgvector` obok PostGIS w istniejącym PostgreSQL zamiast osobnej bazy wektorowej](docs/adr/002-pgvector-alongside-postgis.md)
 - [ADR-003: Architektura Zero-Hallucination i warstwa Guardrails dla kodów TERC](docs/adr/003-zero-hallucination-guardrails.md)
+- [ADR-004: Ochrona OWASP LLM10 — Rate Limiting per IP (`Bucket4j`) i FinOps Query Cache (`Caffeine`)](docs/adr/004-owasp-llm10-rate-limiting-and-caching.md)
+- [ADR-005: Udostępnienie narzędzi przestrzennych PostGIS przez serwer MCP (Model Context Protocol)](docs/adr/005-mcp-server-for-spatial-tools.md)
+- [ADR-006: Hybrid Search z Reciprocal Rank Fusion (RRF) łączący `pgvector` i `pg_trgm` w PostgreSQL](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md)
+
+---
+
+## Podłączenie klienta MCP (Claude Desktop / Cursor / Roo Code)
+
+Aplikacja uruchamia wbudowany serwer **Spring AI MCP Server** (`teryt-spatial-mcp`) z transportem **Streamable HTTP** (`spring.ai.mcp.server.protocol: STREAMABLE`) pod ścieżką **`http://localhost:8080/mcp`**. Udostępnia on dokładnie te same 4 deterministyczne narzędzia z [`TercSpatialTools`](src/main/java/pl/apiraszewski/app/teryt/ai/tool/TercSpatialTools.java) (`searchTercSemantic`, `getUnitDetails`, `findUnitsInRadius`, `findAdjacentUnits`) z pełnym zachowaniem limitów bezpieczeństwa (brak surowych geometrii, promień ≤ `100 km`, `LIMIT 50`, `TOP 5`, zapytanie ≤ `500` znaków).
+
+### Uwierzytelnianie endpointu `/mcp`
+
+Ścieżki `/mcp` i `/mcp/**` są chronione w [`WebSecurityConfig`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/WebSecurityConfig.java) i wspierają dwa tryby autoryzacji:
+
+1. **Rekomendowany (zasada najmniejszych uprawnień — `ROLE_MCP_CLIENT`):** ustaw zmienną środowiskową `MCP_API_KEY` (właściwość `mcp.security.api-key`) przed uruchomieniem aplikacji i przekazuj klucz w nagłówku `X-API-Key` (konfigurowalnym przez `MCP_API_KEY_HEADER`) lub `Authorization: Bearer <klucz>`. Klucz ten działa wyłącznie dla `/mcp/**` i nie daje dostępu do `/api/admin/**` ani importów CSV.
+2. **Domyślny (gdy `MCP_API_KEY` jest puste — `ROLE_ADMIN`):** HTTP Basic Auth (w profilu `local` domyślnie `admin:admin`, tj. `Authorization: Basic YWRtaW46YWRtaW4=`).
+
+### Konfiguracja JSON (Cursor / Roo Code — Streamable HTTP)
+
+Przy włączonym `MCP_API_KEY` (np. `export MCP_API_KEY="moj-sekretny-klucz-mcp"`):
+
+```json
+{
+  "mcpServers": {
+    "teryt-spatial-mcp": {
+      "type": "streamable-http",
+      "url": "http://localhost:8080/mcp",
+      "headers": {
+        "X-API-Key": "moj-sekretny-klucz-mcp"
+      }
+    }
+  }
+}
+```
+
+W wariancie domyślnym bez `MCP_API_KEY` (HTTP Basic dla lokalnego profilu `admin:admin`) zamień sekcję `headers` na:
+
+```json
+"headers": {
+  "Authorization": "Basic YWRtaW46YWRtaW4="
+}
+```
+
+### Konfiguracja JSON dla Claude Desktop (przez mostek `mcp-remote`)
+
+Dla wersji Claude Desktop obsługujących w pliku `claude_desktop_config.json` transport `stdio` można podpiąć zdalny endpoint Streamable HTTP za pomocą `mcp-remote`:
+
+```json
+{
+  "mcpServers": {
+    "teryt-spatial-mcp": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://localhost:8080/mcp",
+        "--header",
+        "X-API-Key: moj-sekretny-klucz-mcp"
+      ]
+    }
+  }
+}
+```
+
+---
+
+## Interaktywne Demo (Spatial AI + Mapa Leaflet)
+
+Po uruchomieniu aplikacji dostępny jest gotowy, publiczny interfejs webowy (bez dodatkowego kroku builda frontendu):
+
+👉 **`http://localhost:8080/ai-map.html`**
+
+### Jak działa demo?
+1. **Panel czatu (lewa strona)** wysyła zapytania w języku naturalnym lub samodzielne 7-cyfrowe kody TERC na endpoint `POST /api/ai/query` oraz prezentuje metryki wykonania (`fastPath`, `cached`, `latencyMs`, `usedTools`) i dedykowane komunikaty dla `400` (Input Guardrail), `429` (Rate Limit z odliczaniem `Retry-After`) oraz blokad Output Guardrail.
+2. **Zweryfikowane kody `referencedTercCodes`**: backend (`TercOutputGuardrail.verifyWithOutcome` / fast-path w `SpatialAiOrchestrator`) dołącza do odpowiedzi JSON tablicę `referencedTercCodes` zawierającą wyłącznie zweryfikowane 7-cyfrowe kody TERC występujące w odpowiedzi. W treści odpowiedzi kody te stają się klikalnymi chipami przybliżającymi mapę do wybranej jednostki.
+3. **Automatyczne renderowanie granic na mapie Leaflet (prawa strona)**: dla każdego kodu z `referencedTercCodes` przeglądarka pobiera równolegle uproszczone granice GeoJSON z **`GET /v1/border/{tercCode}?simplify=0.005`** (`ST_SimplifyPreserveTopology`), nanosi kolorowe poligony z markerami centroidów i popupami (nazwa, kod TERC, powiat, województwo, centroid) oraz automatycznie dopasowuje widok (`fitBounds`).
 
 ---
 
@@ -405,6 +497,27 @@ Szczegółowe uzasadnienie kluczowych decyzji projektowych w katalogu [`docs/adr
 
 ---
 
+### Wersja 1.4.2 (MCP Server, Hybrid Search RRF & Mapa AI)
+*Wydanie rozszerzające warstwę Spatial AI o natywny serwer MCP (Streamable HTTP), wyszukiwanie hybrydowe RRF (`pgvector` + `pg_trgm`), interaktywną mapę Leaflet (`ai-map.html`) oraz pełną dokumentację architektoniczną (`ADR-004`–`ADR-006`).*
+
+#### 🔌 Serwer MCP (`Model Context Protocol` — Streamable HTTP)
+- Dodano starter `spring-ai-starter-mcp-server-webmvc` oraz konfigurację [`McpServerConfig`](src/main/java/pl/apiraszewski/app/teryt/ai/mcp/McpServerConfig.java) wystawiającą istniejące 4 narzędzia `@Tool` z `TercSpatialTools` przez `ToolCallbackProvider` pod ścieżką **`/mcp`** (`protocol: STREAMABLE`, `name: teryt-spatial-mcp`, `capabilities.tool: true`).
+- Odseparowany model bezpieczeństwa w [`WebSecurityConfig`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/WebSecurityConfig.java): `/mcp` i `/mcp/**` wymagają roli `ROLE_ADMIN` (HTTP Basic) lub opcjonalnego klucza API (`mcp.security.api-key` / `MCP_API_KEY`) weryfikowanego przez [`McpApiKeyAuthenticationFilter`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/security/McpApiKeyAuthenticationFilter.java) (`X-API-Key` lub `Authorization: Bearer`) z zasadą najmniejszych uprawnień (`ROLE_MCP_CLIENT`).
+- Zachowanie wszystkich twardych limitów narzędzi (brak surowych geometrii, promień ≤ `100 km`, `LIMIT 50`, `TOP 5`, zapytanie ≤ `500` znaków) oraz ujawnienie nagłówków `Mcp-Session-Id` i `Retry-After` w CORS.
+
+#### 🔎 Hybrid Search RRF (`pgvector` + `pg_trgm` / `immutable_unaccent`)
+- Nowa metoda [`TercEmbeddingRepository.findTopKHybrid`](src/main/java/pl/apiraszewski/app/teryt/terc/domain/model/repository/TercEmbeddingRepository.java) i rekord [`TercHybridMatch`](src/main/java/pl/apiraszewski/app/teryt/terc/domain/model/TercHybridMatch.java) łączące w jednym zapytaniu SQL `TOP 20` z indeksu HNSW (`pgvector`) oraz `TOP 20` z indeksu GIN (`pg_trgm` + `immutable_unaccent`) metodą **Reciprocal Rank Fusion (`k = 60`)** z zachowaniem filtrowania temporalnego `latest_year` (SCD Type 2).
+- Zaktualizowano narzędzie `TercSpatialTools.searchTercSemantic` do wyszukiwania hybrydowego RRF (`TOP 5`), zachowując wsteczną kompatybilność kontraktu `TercSemanticCandidate`.
+
+#### 🗺️ Interaktywny frontend mapowy (`ai-map.html`) i `referencedTercCodes`
+- Rozszerzono `TercOutputGuardrail.VerificationResult` o `verifiedTercCodes` oraz `SpatialAiQueryResult` / `SpatialAiQueryResponse` o listę `referencedTercCodes` (zapisywaną także w cache `aiQuery`).
+- Dodano publiczną stronę demo [`src/main/resources/static/ai-map.html`](src/main/resources/static/ai-map.html) (`http://localhost:8080/ai-map.html`, reguła `permitAll()` w `WebSecurityConfig` dla `/`, `/index.html`, `/ai-map.html`) z mapą Leaflet 1.9.4 + OpenStreetMap, klikalnymi kodami TERC oraz automatycznym renderowaniem uproszczonych granic z `GET /v1/border/{tercCode}?simplify=0.005`.
+
+#### 📐 Dokumentacja architektoniczna (ADR-004 – ADR-006)
+- Utworzono dokumenty [`ADR-004`](docs/adr/004-owasp-llm10-rate-limiting-and-caching.md), [`ADR-005`](docs/adr/005-mcp-server-for-spatial-tools.md) oraz [`ADR-006`](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md) i zaktualizowano diagram C4 (Container), konfigurację klientów MCP oraz instrukcję demo.
+
+---
+
 ## Wymagania systemowe
 
 - **Java**: JDK 25 (LTS) (rekomendowany Eclipse Temurin 25 lub Amazon Corretto 25)
@@ -587,7 +700,7 @@ curl -X POST "http://localhost:8080/api/ai/query" \
      -H "Content-Type: application/json" \
      -d '{"question": "1465011"}'
 ```
-> Endpoint `POST /api/ai/query` zwraca metadane `usedTools`, `fastPath`, `latencyMs` oraz `cached` (trafienie w FinOps Query Cache `aiQuery`), a dodatkowo jest chroniony limitem per IP (domyślnie `10 req/min`, `burst=15` — przekroczenie zwraca HTTP `429 Too Many Requests` z nagłówkiem `Retry-After`).
+> Endpoint `POST /api/ai/query` zwraca metadane `usedTools`, `fastPath`, `latencyMs`, `cached` (trafienie w FinOps Query Cache `aiQuery`) oraz `referencedTercCodes` (zweryfikowane 7-cyfrowe kody TERC wykorzystywane m.in. przez mapę `/ai-map.html`), a dodatkowo jest chroniony limitem per IP (domyślnie `10 req/min`, `burst=15` — przekroczenie zwraca HTTP `429 Too Many Requests` z nagłówkiem `Retry-After`).
 
 ---
 ---
@@ -603,7 +716,7 @@ Key problems solved:
 - **High-performance hierarchical search** (Voivodeship → District → Commune → Locality → Street).
 - **Address & building number verification** against official reference datasets.
 - **GIS boundary management** (spatial geometries) for maps and analytical processing.
-- **Guarded Spatial AI over TERC** with `pgvector` semantic retrieval, deterministic PostGIS `@Tool` execution, Bucket4j per-IP rate limiting (OWASP LLM10), FinOps Query Cache + Fast-Path, and Zero-Hallucination verification.
+- **Guarded Spatial AI & MCP over TERC** with Hybrid Search RRF (`pgvector` + `pg_trgm`/`immutable_unaccent`), deterministic PostGIS `@Tool` execution exposed also via a Streamable HTTP MCP Server (`/mcp`), Bucket4j per-IP rate limiting (OWASP LLM10), FinOps Query Cache + Fast-Path, Zero-Hallucination verification (`referencedTercCodes`), and an interactive Leaflet map demo (`/ai-map.html`).
 
 ---
 
@@ -646,8 +759,9 @@ Key problems solved:
 9. **Geocoding (Nominatim / OSM Integration)**
    - Nominatim geocoding client for converting addresses to geographic coordinates.
 
-10. **Spatial AI (RAG & Guarded Tool Orchestration)**
-    - `POST /api/ai/query` protected by `AiRateLimitInterceptor` (Bucket4j per-IP rate limiting) and orchestrated by `SpatialAiOrchestrator` with `PromptInputGuardrail`, FinOps Query Cache (`aiQuery`), FinOps Fast-Path, deterministic `TercSpatialTools` (`@Tool`), and `TercOutputGuardrail` (Zero-Hallucination).
+10. **Spatial AI & MCP Server (RAG, Guarded Tool Orchestration & Map Demo)**
+    - `POST /api/ai/query` protected by `AiRateLimitInterceptor` (Bucket4j per-IP rate limiting) and orchestrated by `SpatialAiOrchestrator` with `PromptInputGuardrail`, FinOps Query Cache (`aiQuery`), FinOps Fast-Path, deterministic `TercSpatialTools` (`@Tool`, backed by Hybrid Search RRF and PostGIS), and `TercOutputGuardrail` (Zero-Hallucination + `referencedTercCodes`).
+    - Streamable HTTP MCP Server (`/mcp`, `teryt-spatial-mcp`) via `McpServerConfig` secured by `ROLE_ADMIN` or `MCP_API_KEY` (`ROLE_MCP_CLIENT`), plus an interactive Leaflet map frontend at `/ai-map.html`.
 
 ---
 
@@ -655,17 +769,18 @@ Key problems solved:
 
 - **Runtime & Language**: Java 25 (LTS) (Eclipse Temurin / Amazon Corretto 25)
 - **Framework**: Spring Boot 4.2.0
-- **AI / RAG Layer**: Spring AI 2.1.0 (`ChatClient`, `@Tool`, `EmbeddingModel`), Ollama (`qwen3.5:9b`, `bge-m3`) & OpenAI-compatible `cloud` profile
-- **Database**: PostgreSQL 16 (Debian) with PostGIS and pgvector extensions, Spring Data JPA, Hibernate
+- **AI / RAG / MCP Layer**: Spring AI 2.1.0 (`ChatClient`, `@Tool`, `EmbeddingModel`, **MCP Server Streamable HTTP** `/mcp`), Ollama (`qwen3.5:9b`, `bge-m3`) & OpenAI-compatible `cloud` profile
+- **Database**: PostgreSQL 16 (Debian) with **PostGIS**, **pgvector**, **pg_trgm**, and **unaccent** extensions (including Hybrid Search RRF `k=60`), Spring Data JPA, Hibernate
+- **Interactive Demo UI**: static [`ai-map.html`](src/main/resources/static/ai-map.html) (Leaflet 1.9.4 + OpenStreetMap + simplified GeoJSON borders)
 - **Database Migrations**: Flyway
-- **Security**: Spring Security (Stateless, HTTP Basic, Role-based access control) + Bucket4j 8.23.0 (OWASP LLM10 per-IP rate limiting for `POST /api/ai/query`)
+- **Security**: Spring Security (Stateless, HTTP Basic, Role-based access control + optional `McpApiKeyAuthenticationFilter` granting `ROLE_MCP_CLIENT`) + Bucket4j 8.23.0 (OWASP LLM10 per-IP rate limiting for `POST /api/ai/query`)
 - **Caching**: Spring Cache with Caffeine Cache Manager (including dedicated FinOps `aiQuery` cache: 15-min TTL, max 1000 entries)
 - **Object Mapping**: MapStruct 1.6.3 & Lombok
 - **API Documentation**: SpringDoc OpenAPI (Swagger UI v3)
 - **Observability**: Spring Boot Actuator & Micrometer Prometheus
 - **Containerization**: Multi-stage Dockerfile, Docker Compose
 - **Testing**: JUnit 5, Mockito, Testcontainers (PostgreSQL), ArchUnit (architecture boundary rules), JaCoCo, AI Eval (`@Tag("ai-eval")`)
-- **Architecture Decision Records**: [`docs/adr/`](docs/adr/) (`001`, `002`, `003`)
+- **Architecture Decision Records**: [`docs/adr/`](docs/adr/) (`001`, `002`, `003`, `004`, `005`, `006`)
 
 ---
 
@@ -832,6 +947,24 @@ Key problems solved:
 
 ---
 
+### Version 1.4.2 (MCP Server, Hybrid Search RRF & Interactive AI Map)
+*Release extending the Spatial AI layer with a Streamable HTTP MCP Server, Hybrid Search RRF (`pgvector` + `pg_trgm`), an interactive Leaflet map frontend (`ai-map.html`), and architecture decision records (`ADR-004`–`ADR-006`).*
+
+- **MCP Server (`Model Context Protocol` — Streamable HTTP)**:
+  - Added `spring-ai-starter-mcp-server-webmvc` and [`McpServerConfig`](src/main/java/pl/apiraszewski/app/teryt/ai/mcp/McpServerConfig.java) exposing all 4 existing `TercSpatialTools` `@Tool` methods via `ToolCallbackProvider` at **`/mcp`** (`protocol: STREAMABLE`, `name: teryt-spatial-mcp`, `capabilities.tool: true`).
+  - Separated MCP security in [`WebSecurityConfig`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/WebSecurityConfig.java): `/mcp` and `/mcp/**` require `ROLE_ADMIN` (HTTP Basic) or an optional static API key (`mcp.security.api-key` / `MCP_API_KEY`) authenticated by [`McpApiKeyAuthenticationFilter`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/security/McpApiKeyAuthenticationFilter.java) (`X-API-Key` or `Authorization: Bearer`) with least-privilege `ROLE_MCP_CLIENT`.
+  - Preserves all deterministic tool safety limits (no raw geometries, `radiusKm <= 100`, `LIMIT 50`, `TOP 5`, query `<= 500` chars) and exposes `Mcp-Session-Id` and `Retry-After` in CORS.
+- **Hybrid Search RRF (`pgvector` + `pg_trgm` / `immutable_unaccent`)**:
+  - Added [`TercEmbeddingRepository.findTopKHybrid`](src/main/java/pl/apiraszewski/app/teryt/terc/domain/model/repository/TercEmbeddingRepository.java) and [`TercHybridMatch`](src/main/java/pl/apiraszewski/app/teryt/terc/domain/model/TercHybridMatch.java) combining TOP 20 `pgvector` HNSW matches and TOP 20 `pg_trgm` + `immutable_unaccent` GIN matches via **Reciprocal Rank Fusion (`k = 60`)** in a single native SQL query while respecting temporal `latest_year` SCD Type 2 filtering.
+  - Upgraded `TercSpatialTools.searchTercSemantic` to use Hybrid Search RRF (`TOP 5`) while preserving the `TercSemanticCandidate` DTO contract.
+- **Interactive Spatial AI Map (`ai-map.html`) & `referencedTercCodes`**:
+  - Extended `TercOutputGuardrail.VerificationResult` with `verifiedTercCodes` and `SpatialAiQueryResult` / `SpatialAiQueryResponse` with `referencedTercCodes` (also stored in the `aiQuery` cache).
+  - Added public static frontend [`src/main/resources/static/ai-map.html`](src/main/resources/static/ai-map.html) (`http://localhost:8080/ai-map.html`) powered by Leaflet 1.9.4 + OpenStreetMap, automatically rendering simplified GeoJSON polygons from `GET /v1/border/{tercCode}?simplify=0.005` for every verified code in `referencedTercCodes`.
+- **Architecture Documentation (`ADR-004`–`ADR-006`)**:
+  - Added [`ADR-004`](docs/adr/004-owasp-llm10-rate-limiting-and-caching.md), [`ADR-005`](docs/adr/005-mcp-server-for-spatial-tools.md), and [`ADR-006`](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md), updated the C4 Container diagram, and added MCP client JSON snippets & interactive map demo documentation.
+
+---
+
 ## Prerequisites
 
 - **Java**: JDK 25 (LTS) (Eclipse Temurin 25 or Amazon Corretto 25 recommended)
@@ -935,4 +1068,4 @@ curl -X POST "http://localhost:8080/api/ai/query" \
      -H "Content-Type: application/json" \
      -d '{"question": "1465011"}'
 ```
-> `POST /api/ai/query` returns `usedTools`, `fastPath`, `latencyMs`, and `cached` (FinOps Query Cache `aiQuery` hit indicator), and enforces per-IP rate limiting (default `10 req/min`, `burst=15` — exceeding the limit returns HTTP `429 Too Many Requests` with a `Retry-After` header).
+> `POST /api/ai/query` returns `usedTools`, `fastPath`, `latencyMs`, `cached` (FinOps Query Cache `aiQuery` hit indicator), and `referencedTercCodes` (verified 7-digit TERC codes rendered on the interactive Leaflet map at `http://localhost:8080/ai-map.html`), and enforces per-IP rate limiting (default `10 req/min`, `burst=15` — exceeding the limit returns HTTP `429 Too Many Requests` with a `Retry-After` header). External MCP clients can connect via Streamable HTTP to `http://localhost:8080/mcp` (secured with `ROLE_ADMIN` or `MCP_API_KEY`).

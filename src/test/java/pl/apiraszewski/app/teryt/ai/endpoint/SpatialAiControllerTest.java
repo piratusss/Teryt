@@ -47,7 +47,8 @@ class SpatialAiControllerTest {
         List.of("getUnitDetails"),
         true,
         12L,
-        true
+        true,
+        List.of("1465011")
     ));
 
     mockMvc.perform(post("/api/ai/query")
@@ -58,7 +59,8 @@ class SpatialAiControllerTest {
         .andExpect(jsonPath("$.usedTools[0]").value("getUnitDetails"))
         .andExpect(jsonPath("$.fastPath").value(true))
         .andExpect(jsonPath("$.latencyMs").value(12))
-        .andExpect(jsonPath("$.cached").value(true));
+        .andExpect(jsonPath("$.cached").value(true))
+        .andExpect(jsonPath("$.referencedTercCodes[0]").value("1465011"));
   }
 
   @Test

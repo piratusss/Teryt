@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TERYT Spatial AI — Interaktywna Mapa TERC</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-panel: #ffffff;
+      --bg-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+      --emerald-bg: #ecfdf5;
+      --emerald-text: #047857;
+      --emerald-border: #a7f3d0;
+      --violet-bg: #f5f3ff;
+      --violet-text: #6d28d9;
+      --violet-border: #ddd6fe;
+      --amber-bg: #fffbeb;
+      --amber-text: #b45309;
+      --amber-border: #fde68a;
+      --red-bg: #fef2f2;
+      --red-text: #b91c1c;
+      --red-border: #fecaca;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.1);
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: var(--font-sans);
+      color: var(--text-main);
+      background: var(--bg-app);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: minmax(360px, 460px) 1fr;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Left panel: Chat */
+    .chat-panel {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      height: 100vh;
+      min-width: 0;
+      z-index: 10;
+      box-shadow: 2px 0 12px rgba(15, 23, 42, 0.04);
+    }
+
+    .chat-header {
+      padding: 16px 20px 14px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .brand-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+      color: var(--text-main);
+    }
+
+    /* Example prompts */
+    .examples-section {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+      flex-shrink: 0;
+    }
+
+    .examples-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .examples-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .example-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+      max-width: 100%;
+    }
+
+    .example-chip:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .example-chip:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .chip-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      flex-shrink: 0;
+    }
+
+    .chip-tag.fast {
+      background: var(--emerald-bg);
+      color: var(--emerald-text);
+    }
+
+    /* Chat messages */
+    .messages-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+
+    .welcome-card {
+      background: var(--bg-subtle);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .welcome-card strong {
+      color: var(--text-main);
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
+    .welcome-card ul {
+      margin: 8px 0 0 18px;
+    }
+
+    .welcome-card li {
+      margin-bottom: 4px;
+    }
+
+    .message-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message-row.user {
+      align-items: flex-end;
+    }
+
+    .message-row.assistant,
+    .message-row.error {
+      align-items: flex-start;
+    }
+
+    .bubble {
+      max-width: 92%;
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      font-size: 14px;
+      line-height: 1.55;
+      word-break: break-word;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .message-row.user .bubble {
+      background: var(--primary);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message-row.assistant .bubble {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-bottom-left-radius: 4px;
+    }
+
+    .bubble.guardrail-blocked {
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      color: #78350f;
+    }
+
+    .bubble.error-400 {
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      color: #78350f;
+    }
+
+    .bubble.error-429,
+    .bubble.error-generic {
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: #7f1d1d;
+    }
+
+    .alert-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 6px;
+    }
+
+    .answer-text {
+      white-space: pre-wrap;
+    }
+
+    .terc-inline-code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      background: var(--primary-soft);
+      color: var(--primary-hover);
+      border: 1px solid var(--primary-border);
+      border-radius: 5px;
+      padding: 0 5px;
+      cursor: pointer;
+      display: inline-block;
+      transition: background 0.15s ease;
+    }
+
+    .terc-inline-code:hover {
+      background: #dbeafe;
+    }
+
+    /* Metadata badges */
+    .meta-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      max-width: 95%;
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.2;
+      padding: 3px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-secondary);
+    }
+
+    .badge.active-fast {
+      background: var(--emerald-bg);
+      border-color: var(--emerald-border);
+      color: var(--emerald-text);
+      font-weight: 600;
+    }
+
+    .badge.active-cache {
+      background: var(--violet-bg);
+      border-color: var(--violet-border);
+      color: var(--violet-text);
+      font-weight: 600;
+    }
+
+    .badge.tools {
+      background: var(--bg-subtle);
+      color: #334155;
+    }
+
+    .badge.guardrail {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: var(--amber-text);
+      font-weight: 600;
+    }
+
+    .badge.map-action {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary-hover);
+      cursor: pointer;
+      font-family: var(--font-sans);
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    .badge.map-action:hover {
+      background: #dbeafe;
+    }
+
+    /* Loading indicator */
+    .loading-bubble {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2.5px solid #cbd5e1;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .spinner.light {
+      border-color: rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Input form */
+    .input-area {
+      padding: 12px 16px 14px;
+      border-top: 1px solid var(--border);
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .input-form {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+
+    .input-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .chat-input {
+      width: 100%;
+      resize: none;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--text-main);
+      background: var(--bg-subtle);
+      min-height: 44px;
+      max-height: 120px;
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .chat-input:focus {
+      background: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    .input-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 0 2px;
+    }
+
+    .char-count.warn {
+      color: var(--red-text);
+      font-weight: 600;
+    }
+
+    .send-btn {
+      height: 44px;
+      padding: 0 18px;
+      border: none;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s ease, transform 0.1s ease;
+      flex-shrink: 0;
+      margin-bottom: 18px;
+    }
+
+    .send-btn:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .send-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Right panel: Map */
+    .map-panel {
+      position: relative;
+      height: 100vh;
+      width: 100%;
+      background: #e2e8f0;
+    }
+
+    #map {
+      height: 100%;
+      width: 100%;
+    }
+
+    .map-hud {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .map-status-card {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--text-main);
+    }
+
+    .map-controls {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .map-btn {
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.15s ease;
+    }
+
+    .map-btn:hover {
+      background: #ffffff;
+      color: var(--text-main);
+      border-color: var(--border-strong);
+    }
+
+    /* Custom centroid marker */
+    .centroid-pin {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.45);
+    }
+
+    /* Leaflet popup tweaks */
+    .leaflet-popup-content {
+      margin: 10px 12px;
+      font-family: var(--font-sans);
+      min-width: 170px;
+    }
+
+    .popup-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+
+    .popup-code {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--primary-soft);
+      color: var(--primary-hover);
+      border: 1px solid var(--primary-border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      margin-bottom: 6px;
+    }
+
+    .popup-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 900px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: 52vh 48vh;
+      }
+
+      .chat-panel {
+        height: 52vh;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .map-panel {
+        height: 48vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left panel: Spatial AI Chat -->
+    <aside class="chat-panel" aria-label="Czat Spatial AI">
+      <header class="chat-header">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">AI</div>
+          <div>
+            <div class="brand-title">TERYT Spatial AI</div>
+            <div class="brand-subtitle">Rejestr TERC · PostGIS · Zero-Hallucination</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="clearChatBtn" class="icon-btn" title="Wyczyść rozmowę i mapę">Wyczyść</button>
+        </div>
+      </header>
+
+      <section class="examples-section" aria-label="Przykładowe zapytania">
+        <div class="examples-label">Przykładowe zapytania</div>
+        <div class="examples-grid">
+          <button type="button" class="example-chip" data-query="Z jakimi gminami graniczy Bolesławiec?">
+            <span class="chip-tag">Sąsiedzi</span>
+            <span>Bolesławiec — sąsiednie gminy</span>
+          </button>
+          <button type="button" class="example-chip" data-query="Jakie gminy leżą w promieniu 15 km od Warszawy?">
+            <span class="chip-tag">Promień</span>
+            <span>15 km od Warszawy</span>
+          </button>
+          <button type="button" class="example-chip" data-query="Podaj kod TERC dla gminy Warsawa">
+            <span class="chip-tag">Literówka</span>
+            <span>Gmina „Warsawa”</span>
+          </button>
+          <button type="button" class="example-chip" data-query="1465011">
+            <span class="chip-tag fast">Fast-Path</span>
+            <span>1465011</span>
+          </button>
+        </div>
+      </section>
+
+      <main id="messagesContainer" class="messages-container" aria-live="polite">
+        <div class="welcome-card" id="welcomeCard">
+          <strong>Witaj w asystencie przestrzennym TERYT!</strong>
+          Zadaj pytanie o jednostki administracyjne Polski, sąsiedztwo lub odległości, albo wpisz bezpośrednio 7-cyfrowy kod TERC.
+          <ul>
+            <li>Każdy 7-cyfrowy kod TERC w odpowiedzi jest weryfikowany przez <code>TercOutputGuardrail</code>.</li>
+            <li>Zweryfikowane jednostki automatycznie pojawią się na mapie Leaflet po prawej stronie.</li>
+            <li>Sam kod (np. <code>1465011</code>) uruchamia <strong>FinOps Fast-Path</strong> z pominięciem LLM.</li>
+          </ul>
+        </div>
+      </main>
+
+      <footer class="input-area">
+        <form id="chatForm" class="input-form" autocomplete="off">
+          <div class="input-wrapper">
+            <textarea
+              id="questionInput"
+              class="chat-input"
+              rows="1"
+              maxlength="600"
+              placeholder="Zapytaj o gminy, sąsiedztwo, promień w km lub wpisz 7-cyfrowy kod TERC..."
+              aria-label="Treść zapytania"
+            ></textarea>
+            <div class="input-footer">
+              <span>Enter — wyślij · Shift+Enter — nowa linia</span>
+              <span id="charCount" class="char-count">0 / 500</span>
+            </div>
+          </div>
+          <button type="submit" id="sendBtn" class="send-btn">
+            <span id="sendBtnSpinner" class="spinner light hidden" aria-hidden="true"></span>
+            <span id="sendBtnText">Wyślij</span>
+          </button>
+        </form>
+      </footer>
+    </aside>
+
+    <!-- Right panel: Interactive Leaflet Map -->
+    <section class="map-panel" aria-label="Mapa jednostek TERC">
+      <div id="map"></div>
+      <div class="map-hud">
+        <div id="mapStatusCard" class="map-status-card">
+          <span id="mapSpinner" class="spinner hidden" aria-hidden="true"></span>
+          <span id="mapStatusText">Polska · Brak zaznaczonych jednostek</span>
+        </div>
+        <div class="map-controls">
+          <button type="button" id="fitBoundsBtn" class="map-btn hidden">Dopasuj widok</button>
+          <button type="button" id="resetMapBtn" class="map-btn">Resetuj mapę</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const POLAND_CENTER = [52.0693, 19.4803];
+      const POLAND_ZOOM = 6;
+      const BORDER_SIMPLIFY = 0.005;
+      const OUTPUT_GUARDRAIL_SIGNATURE = 'odpowiedź została zablokowana przez system weryfikacji danych TERC';
+      const UNIT_COLORS = [
+        '#2563eb', // Indigo-Blue (primary unit)
+        '#0d9488', // Teal
+        '#d97706', // Amber
+        '#7c3aed', // Violet
+        '#e11d48', // Rose
+        '#059669', // Emerald
+        '#0284c7', // Sky
+        '#c026d3'  // Fuchsia
+      ];
+
+      // DOM elements
+      const messagesContainer = document.getElementById('messagesContainer');
+      const welcomeCard = document.getElementById('welcomeCard');
+      const chatForm = document.getElementById('chatForm');
+      const questionInput = document.getElementById('questionInput');
+      const charCount = document.getElementById('charCount');
+      const sendBtn = document.getElementById('sendBtn');
+      const sendBtnSpinner = document.getElementById('sendBtnSpinner');
+      const sendBtnText = document.getElementById('sendBtnText');
+      const clearChatBtn = document.getElementById('clearChatBtn');
+      const exampleChips = document.querySelectorAll('.example-chip');
+      const mapSpinner = document.getElementById('mapSpinner');
+      const mapStatusText = document.getElementById('mapStatusText');
+      const fitBoundsBtn = document.getElementById('fitBoundsBtn');
+      const resetMapBtn = document.getElementById('resetMapBtn');
+
+      // State
+      let isQueryInFlight = false;
+      let borderRenderToken = 0;
+      const borderCache = new Map(); // tercCode -> BorderResponse JSON
+
+      // Initialize Leaflet Map centered on Poland
+      const map = L.map('map', {
+        center: POLAND_CENTER,
+        zoom: POLAND_ZOOM,
+        zoomControl: true
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+      }).addTo(map);
+
+      const bordersLayerGroup = L.featureGroup().addTo(map);
+      const markersLayerGroup = L.layerGroup().addTo(map);
+      const markerByTercCode = new Map();
+
+      // Utility: safe HTML escaping
+      function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Utility: highlight verified 7-digit TERC codes in answer text as clickable chips
+      function formatAnswerHtml(text, referencedCodes) {
+        const escaped = escapeHtml(text || '');
+        if (!Array.isArray(referencedCodes) || referencedCodes.length === 0) {
+          return escaped;
+        }
+        const allowed = new Set(referencedCodes);
+        return escaped.replace(/(?<!\d)(\d{7})(?!\d)/g, (match) => {
+          if (allowed.has(match)) {
+            return `<button type="button" class="terc-inline-code" data-focus-terc="${match}" title="Pokaż jednostkę ${match} na mapie">${match}</button>`;
+          }
+          return match;
+        });
+      }
+
+      function setLoadingState(loading) {
+        isQueryInFlight = loading;
+        sendBtn.disabled = loading;
+        questionInput.disabled = loading;
+        sendBtnSpinner.classList.toggle('hidden', !loading);
+        sendBtnText.textContent = loading ? 'Przetwarzam...' : 'Wyślij';
+        exampleChips.forEach((chip) => {
+          chip.disabled = loading;
+        });
+      }
+
+      function setMapStatus(text, loading = false, showFitButton = false) {
+        mapStatusText.textContent = text;
+        mapSpinner.classList.toggle('hidden', !loading);
+        fitBoundsBtn.classList.toggle('hidden', !showFitButton);
+      }
+
+      function scrollToBottom() {
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      }
+
+      function hideWelcomeIfPresent() {
+        if (welcomeCard && !welcomeCard.classList.contains('hidden')) {
+          welcomeCard.classList.add('hidden');
+        }
+      }
+
+      function appendUserMessage(text) {
+        hideWelcomeIfPresent();
+        const row = document.createElement('div');
+        row.className = 'message-row user';
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+        bubble.textContent = text;
+        row.appendChild(bubble);
+        messagesContainer.appendChild(row);
+        scrollToBottom();
+      }
+
+      function appendLoadingIndicator() {
+        const row = document.createElement('div');
+        row.className = 'message-row assistant';
+        row.innerHTML = `
+          <div class="loading-bubble">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Analizuję zapytanie w rejestrze TERC i PostGIS...</span>
+          </div>
+        `;
+        messagesContainer.appendChild(row);
+        scrollToBottom();
+        return row;
+      }
+
+      function isOutputGuardrailBlocked(data) {
+        const answer = (data && data.answer) ? String(data.answer) : '';
+        return answer.includes(OUTPUT_GUARDRAIL_SIGNATURE);
+      }
+
+      function appendAssistantMessage(data) {
+        const row = document.createElement('div');
+        row.className = 'message-row assistant';
+
+        const blocked = isOutputGuardrailBlocked(data);
+        const referencedCodes = Array.isArray(data.referencedTercCodes) ? data.referencedTercCodes : [];
+        const usedTools = Array.isArray(data.usedTools) ? data.usedTools : [];
+
+        const bubble = document.createElement('div');
+        bubble.className = blocked ? 'bubble guardrail-blocked' : 'bubble';
+
+        if (blocked) {
+          bubble.innerHTML = `
+            <div class="alert-header">&#9888;&#65039; Output Guardrail · Zero-Hallucination</div>
+            <div class="answer-text">${escapeHtml(data.answer)}</div>
+          `;
+        } else {
+          bubble.innerHTML = `<div class="answer-text">${formatAnswerHtml(data.answer, referencedCodes)}</div>`;
+        }
+
+        // Metadata badges
+        const badges = document.createElement('div');
+        badges.className = 'meta-badges';
+
+        const fastBadge = document.createElement('span');
+        fastBadge.className = data.fastPath ? 'badge active-fast' : 'badge';
+        fastBadge.textContent = `fastPath: ${Boolean(data.fastPath)}`;
+        badges.appendChild(fastBadge);
+
+        const cachedBadge = document.createElement('span');
+        cachedBadge.className = data.cached ? 'badge active-cache' : 'badge';
+        cachedBadge.textContent = `cached: ${Boolean(data.cached)}`;
+        badges.appendChild(cachedBadge);
+
+        const latencyBadge = document.createElement('span');
+        latencyBadge.className = 'badge';
+        const latencyVal = Number.isFinite(data.latencyMs) ? data.latencyMs : 0;
+        latencyBadge.textContent = `latencyMs: ${latencyVal} ms`;
+        badges.appendChild(latencyBadge);
+
+        const toolsBadge = document.createElement('span');
+        toolsBadge.className = 'badge tools';
+        toolsBadge.textContent = `usedTools: ${usedTools.length > 0 ? usedTools.join(', ') : 'brak'}`;
+        badges.appendChild(toolsBadge);
+
+        if (blocked) {
+          const guardBadge = document.createElement('span');
+          guardBadge.className = 'badge guardrail';
+          guardBadge.textContent = 'guardrail: zablokowano';
+          badges.appendChild(guardBadge);
+        } else if (referencedCodes.length > 0) {
+          const mapBtn = document.createElement('button');
+          mapBtn.type = 'button';
+          mapBtn.className = 'badge map-action';
+          mapBtn.textContent = `Mapa: ${referencedCodes.length} ${polishUnitPlural(referencedCodes.length)}`;
+          mapBtn.title = `Pokaż na mapie: ${referencedCodes.join(', ')}`;
+          mapBtn.addEventListener('click', () => {
+            renderTercCodesOnMap(referencedCodes);
+          });
+          badges.appendChild(mapBtn);
+        }
+
+        // Delegate clicks on inline 7-digit TERC codes
+        bubble.addEventListener('click', (event) => {
+          const btn = event.target.closest('[data-focus-terc]');
+          if (!btn) return;
+          const code = btn.getAttribute('data-focus-terc');
+          focusUnitOnMap(code, referencedCodes);
+        });
+
+        row.appendChild(bubble);
+        row.appendChild(badges);
+        messagesContainer.appendChild(row);
+        scrollToBottom();
+      }
+
+      function appendErrorMessage({ type, title, message, retryAfterSeconds }) {
+        const row = document.createElement('div');
+        row.className = 'message-row error';
+
+        const bubble = document.createElement('div');
+        bubble.className = `bubble ${type}`;
+
+        const headerHtml = `<div class="alert-header">${escapeHtml(title)}</div>`;
+        const msgHtml = `<div class="answer-text">${escapeHtml(message)}</div>`;
+
+        bubble.innerHTML = headerHtml + msgHtml;
+
+        if (type === 'error-429' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+          const countdownEl = document.createElement('div');
+          countdownEl.style.marginTop = '8px';
+          countdownEl.style.fontWeight = '600';
+          countdownEl.style.fontSize = '12.5px';
+          let remaining = Math.ceil(retryAfterSeconds);
+          countdownEl.textContent = `Retry-After: spróbuj ponownie za ${remaining} s.`;
+          bubble.appendChild(countdownEl);
+
+          const intervalId = window.setInterval(() => {
+            remaining -= 1;
+            if (remaining <= 0) {
+              window.clearInterval(intervalId);
+              countdownEl.textContent = 'Limit odświeżony — możesz wysłać kolejne zapytanie.';
+            } else {
+              countdownEl.textContent = `Retry-After: spróbuj ponownie za ${remaining} s.`;
+            }
+          }, 1000);
+        }
+
+        row.appendChild(bubble);
+        messagesContainer.appendChild(row);
+        scrollToBottom();
+      }
+
+      function polishUnitPlural(count) {
+        if (count === 1) return 'jednostka';
+        const mod10 = count % 10;
+        const mod100 = count % 100;
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+          return 'jednostki';
+        }
+        return 'jednostek';
+      }
+
+      async function fetchBorderForCode(tercCode) {
+        if (borderCache.has(tercCode)) {
+          return borderCache.get(tercCode);
+        }
+        const url = `/v1/border/${encodeURIComponent(tercCode)}?simplify=${BORDER_SIMPLIFY}`;
+        const response = await fetch(url, {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const data = await response.json();
+        if (!data || !data.geometry) {
+          throw new Error('Brak geometrii GeoJSON');
+        }
+        borderCache.set(tercCode, data);
+        return data;
+      }
+
+      function clearMapLayers(resetView = false) {
+        bordersLayerGroup.clearLayers();
+        markersLayerGroup.clearLayers();
+        markerByTercCode.clear();
+        if (resetView) {
+          map.setView(POLAND_CENTER, POLAND_ZOOM, { animate: true });
+        }
+        setMapStatus('Polska · Brak zaznaczonych jednostek', false, false);
+      }
+
+      function buildPopupHtml(properties, fallbackCode) {
+        const name = properties.tercName || `Jednostka ${fallbackCode}`;
+        const code = properties.tercCode || fallbackCode;
+        const parts = [];
+        if (properties.tercVoiName) {
+          parts.push(`Województwo: <strong>${escapeHtml(properties.tercVoiName)}</strong>`);
+        }
+        if (properties.tercDisName) {
+          parts.push(`Powiat: <strong>${escapeHtml(properties.tercDisName)}</strong>`);
+        }
+        if (properties.centroid && Number.isFinite(properties.centroid.lat) && Number.isFinite(properties.centroid.lon)) {
+          parts.push(`Centroid: ${properties.centroid.lat.toFixed(5)}, ${properties.centroid.lon.toFixed(5)}`);
+        }
+        return `
+          <div class="popup-title">${escapeHtml(name)}</div>
+          <div class="popup-code">TERC: ${escapeHtml(code)}</div>
+          ${parts.length > 0 ? `<div class="popup-meta">${parts.join('<br/>')}</div>` : ''}
+        `;
+      }
+
+      async function renderTercCodesOnMap(rawCodes) {
+        const token = ++borderRenderToken;
+        const uniqueCodes = Array.from(new Set((rawCodes || []).filter((c) => /^\d{7}$/.test(c))));
+
+        bordersLayerGroup.clearLayers();
+        markersLayerGroup.clearLayers();
+        markerByTercCode.clear();
+
+        if (uniqueCodes.length === 0) {
+          setMapStatus('Polska · Brak jednostek do wyświetlenia', false, false);
+          return;
+        }
+
+        setMapStatus(`Pobieranie granic (${uniqueCodes.length})...`, true, false);
+
+        const results = await Promise.allSettled(
+          uniqueCodes.map((code) => fetchBorderForCode(code).then((border) => ({ code, border })))
+        );
+
+        // Ignore stale async renders if a newer query already started
+        if (token !== borderRenderToken) {
+          return;
+        }
+
+        let renderedCount = 0;
+        let failedCount = 0;
+
+        results.forEach((result, idx) => {
+          if (result.status !== 'fulfilled') {
+            failedCount += 1;
+            return;
+          }
+
+          const { code, border } = result.value;
+          const color = UNIT_COLORS[idx % UNIT_COLORS.length];
+          const props = border.properties || {};
+          const feature = {
+            type: 'Feature',
+            geometry: border.geometry,
+            properties: props
+          };
+
+          const baseStyle = {
+            color: color,
+            weight: idx === 0 ? 3 : 2.2,
+            opacity: 0.95,
+            fillColor: color,
+            fillOpacity: idx === 0 ? 0.28 : 0.18
+          };
+
+          const geoJsonLayer = L.geoJSON(feature, {
+            style: () => baseStyle,
+            onEachFeature: (_feat, layer) => {
+              layer.bindPopup(buildPopupHtml(props, code));
+              layer.on('mouseover', () => {
+                layer.setStyle({ weight: 4, fillOpacity: 0.4 });
+                if (layer.bringToFront) layer.bringToFront();
+              });
+              layer.on('mouseout', () => {
+                layer.setStyle(baseStyle);
+              });
+            }
+          });
+
+          geoJsonLayer.addTo(bordersLayerGroup);
+
+          // Add marker on centroid (fallback to polygon bounds center)
+          let markerLatLng = null;
+          if (props.centroid && Number.isFinite(props.centroid.lat) && Number.isFinite(props.centroid.lon)) {
+            markerLatLng = [props.centroid.lat, props.centroid.lon];
+          } else {
+            const bounds = geoJsonLayer.getBounds();
+            if (bounds && bounds.isValid()) {
+              const center = bounds.getCenter();
+              markerLatLng = [center.lat, center.lng];
+            }
+          }
+
+          if (markerLatLng) {
+            const markerIcon = L.divIcon({
+              className: '',
+              html: `<div class="centroid-pin" style="background:${color};"></div>`,
+              iconSize: [16, 16],
+              iconAnchor: [8, 8],
+              popupAnchor: [0, -10]
+            });
+
+            const marker = L.marker(markerLatLng, { icon: markerIcon })
+              .bindPopup(buildPopupHtml(props, code))
+              .addTo(markersLayerGroup);
+
+            markerByTercCode.set(code, { marker, layer: geoJsonLayer });
+          }
+
+          renderedCount += 1;
+        });
+
+        if (renderedCount > 0) {
+          const bounds = bordersLayerGroup.getBounds();
+          if (bounds && bounds.isValid()) {
+            map.fitBounds(bounds, { padding: [48, 48], maxZoom: 12 });
+          }
+
+          // Open popup automatically when a single unit is displayed
+          if (renderedCount === 1) {
+            const firstEntry = markerByTercCode.values().next().value;
+            if (firstEntry && firstEntry.marker) {
+              firstEntry.marker.openPopup();
+            }
+          }
+
+          const missingNote = failedCount > 0 ? ` (brak geometrii: ${failedCount})` : '';
+          setMapStatus(
+            `Wyświetlono ${renderedCount} ${polishUnitPlural(renderedCount)}${missingNote}`,
+            false,
+            true
+          );
+        } else {
+          setMapStatus('Brak dostępnych granic GeoJSON dla wskazanych kodów TERC', false, false);
+        }
+      }
+
+      async function focusUnitOnMap(code, allCodesInMessage) {
+        if (!markerByTercCode.has(code)) {
+          await renderTercCodesOnMap(allCodesInMessage && allCodesInMessage.length > 0 ? allCodesInMessage : [code]);
+        }
+        const entry = markerByTercCode.get(code);
+        if (entry) {
+          const bounds = entry.layer.getBounds();
+          if (bounds && bounds.isValid()) {
+            map.fitBounds(bounds, { padding: [64, 64], maxZoom: 12 });
+          }
+          entry.marker.openPopup();
+        }
+      }
+
+      async function submitQuery(rawQuestion) {
+        const question = rawQuestion.trim();
+        if (!question || isQueryInFlight) {
+          return;
+        }
+
+        appendUserMessage(question);
+        questionInput.value = '';
+        updateCharCounter();
+        autoResizeTextarea();
+        setLoadingState(true);
+        const loadingRow = appendLoadingIndicator();
+
+        try {
+          const response = await fetch('/api/ai/query', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({ question })
+          });
+
+          loadingRow.remove();
+
+          if (response.ok) {
+            const data = await response.json();
+            appendAssistantMessage(data);
+
+            const codes = Array.isArray(data.referencedTercCodes) ? data.referencedTercCodes : [];
+            if (codes.length > 0 && !isOutputGuardrailBlocked(data)) {
+              renderTercCodesOnMap(codes);
+            } else if (isOutputGuardrailBlocked(data)) {
+              clearMapLayers(false);
+              setMapStatus('Odpowiedź zablokowana przez Output Guardrail', false, false);
+            }
+            return;
+          }
+
+          // Parse structured ErrorResponse from AppExceptionHandler
+          let errorPayload = null;
+          try {
+            errorPayload = await response.json();
+          } catch (_) {
+            errorPayload = null;
+          }
+          const serverMessage = errorPayload && errorPayload.message ? errorPayload.message : null;
+
+          if (response.status === 400) {
+            appendErrorMessage({
+              type: 'error-400',
+              title: '400 · Input Guardrail',
+              message: serverMessage || 'Zapytanie zostało odrzucone przez filtr bezpieczeństwa wejścia (puste, ponad 500 znaków lub niedozwolona instrukcja).'
+            });
+          } else if (response.status === 429) {
+            const retryHeader = response.headers.get('Retry-After');
+            const retrySeconds = retryHeader ? parseInt(retryHeader, 10) : NaN;
+            appendErrorMessage({
+              type: 'error-429',
+              title: '429 · Przekroczono limit zapytań (Rate Limit)',
+              message: serverMessage || 'Zbyt wiele zapytań w krótkim czasie. Odczekaj chwilę przed wysłaniem kolejnego zapytania.',
+              retryAfterSeconds: Number.isFinite(retrySeconds) ? retrySeconds : null
+            });
+          } else {
+            appendErrorMessage({
+              type: 'error-generic',
+              title: `Błąd serwera (HTTP ${response.status})`,
+              message: serverMessage || 'Wystąpił nieoczekiwany błąd podczas przetwarzania zapytania.'
+            });
+          }
+        } catch (err) {
+          loadingRow.remove();
+          appendErrorMessage({
+            type: 'error-generic',
+            title: 'Błąd połączenia',
+            message: 'Nie udało się połączyć z serwerem TERYT Spatial AI. Sprawdź czy aplikacja jest uruchomiona.'
+          });
+        } finally {
+          setLoadingState(false);
+          questionInput.focus();
+        }
+      }
+
+      function updateCharCounter() {
+        const len = questionInput.value.length;
+        charCount.textContent = `${len} / 500`;
+        charCount.classList.toggle('warn', len > 500);
+      }
+
+      function autoResizeTextarea() {
+        questionInput.style.height = 'auto';
+        questionInput.style.height = `${Math.min(questionInput.scrollHeight, 120)}px`;
+      }
+
+      // Event bindings
+      chatForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        submitQuery(questionInput.value);
+      });
+
+      questionInput.addEventListener('input', () => {
+        updateCharCounter();
+        autoResizeTextarea();
+      });
+
+      questionInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          submitQuery(questionInput.value);
+        }
+      });
+
+      exampleChips.forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const query = chip.getAttribute('data-query');
+          if (query) {
+            submitQuery(query);
+          }
+        });
+      });
+
+      clearChatBtn.addEventListener('click', () => {
+        Array.from(messagesContainer.children).forEach((child) => {
+          if (child !== welcomeCard) {
+            child.remove();
+          }
+        });
+        if (welcomeCard) {
+          welcomeCard.classList.remove('hidden');
+        }
+        clearMapLayers(true);
+        questionInput.focus();
+      });
+
+      fitBoundsBtn.addEventListener('click', () => {
+        const bounds = bordersLayerGroup.getBounds();
+        if (bounds && bounds.isValid()) {
+          map.fitBounds(bounds, { padding: [48, 48], maxZoom: 12 });
+        }
+      });
+
+      resetMapBtn.addEventListener('click', () => {
+        clearMapLayers(true);
+      });
+
+      // Handle viewport resize cleanly
+      window.addEventListener('resize', () => {
+        map.invalidateSize();
+      });
+    })();
+  </script>
+</body>
+</html>

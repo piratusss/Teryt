@@ -100,7 +100,8 @@ public class SpatialAiOrchestrator {
           cachedEntry.usedTools(),
           cachedEntry.fastPath(),
           elapsedMillis(startNanos),
-          true
+          true,
+          cachedEntry.referencedTercCodes()
       );
     }
 
@@ -121,17 +122,21 @@ public class SpatialAiOrchestrator {
     log.debug("FinOps fast-path triggered for standalone 7-digit TERC code={}", tercCode);
     List<String> usedTools = List.of(FAST_PATH_TOOL_NAME);
     String answer;
+    List<String> referencedTercCodes = List.of();
     try {
       TercUnitDetailsDto details = tercSpatialTools.getUnitDetails(tercCode);
       answer = formatUnitDetails(details);
-      putInCache(cacheKey, new CachedQueryEntry(answer, usedTools, true));
+      if (details.tercCode() != null && SEVEN_DIGIT_TERC_ONLY_PATTERN.matcher(details.tercCode()).matches()) {
+        referencedTercCodes = List.of(details.tercCode());
+      }
+      putInCache(cacheKey, new CachedQueryEntry(answer, usedTools, true, referencedTercCodes));
     } catch (IllegalArgumentException ex) {
       log.debug("FinOps fast-path unit lookup did not find tercCode={}: {}", tercCode, ex.getMessage());
       answer = ex.getMessage();
     }
 
     long latencyMs = elapsedMillis(startNanos);
-    return new SpatialAiQueryResult(answer, usedTools, true, latencyMs, false);
+    return new SpatialAiQueryResult(answer, usedTools, true, latencyMs, false, referencedTercCodes);
   }
 
   private SpatialAiQueryResult executeLlmPath(String validatedQuestion, String cacheKey, long startNanos) {
@@ -150,15 +155,16 @@ public class SpatialAiOrchestrator {
     Set<String> observedCodes = audit.getObservedTercCodes();
     TercOutputGuardrail.VerificationResult verification =
         tercOutputGuardrail.verifyWithOutcome(rawAnswer, observedCodes, usedTools);
+    List<String> referencedTercCodes = verification.verified() ? verification.verifiedTercCodes() : List.of();
 
     if (verification.verified()) {
-      putInCache(cacheKey, new CachedQueryEntry(verification.answer(), usedTools, false));
+      putInCache(cacheKey, new CachedQueryEntry(verification.answer(), usedTools, false, referencedTercCodes));
     } else {
       log.debug("Skipping AI query cache write because output guardrail did not verify the response");
     }
 
     long latencyMs = elapsedMillis(startNanos);
-    return new SpatialAiQueryResult(verification.answer(), usedTools, false, latencyMs, false);
+    return new SpatialAiQueryResult(verification.answer(), usedTools, false, latencyMs, false, referencedTercCodes);
   }
 
   private CachedQueryEntry getFromCache(String cacheKey) {
@@ -204,7 +210,12 @@ public class SpatialAiOrchestrator {
     return Math.max(0L, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos));
   }
 
-  private record CachedQueryEntry(String answer, List<String> usedTools, boolean fastPath) {
+  private record CachedQueryEntry(
+      String answer,
+      List<String> usedTools,
+      boolean fastPath,
+      List<String> referencedTercCodes
+  ) {
   }
 
   private static final class ToolExecutionAudit {

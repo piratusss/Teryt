@@ -17,7 +17,7 @@ import pl.apiraszewski.app.teryt.border.domain.model.TercNearbyUnitInfo;
 import pl.apiraszewski.app.teryt.border.domain.model.TercSpatialLevel;
 import pl.apiraszewski.app.teryt.border.domain.model.TercUnitSpatialInfo;
 import pl.apiraszewski.app.teryt.border.domain.model.repository.TercSpatialRepository;
-import pl.apiraszewski.app.teryt.terc.domain.model.TercSimilarityMatch;
+import pl.apiraszewski.app.teryt.terc.domain.model.TercHybridMatch;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercEmbeddingRepository;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercYearRepository;
@@ -102,20 +102,24 @@ class TercSpatialToolsTest {
     float[] vector = new float[]{1.0f, 0.0f};
     when(embeddingModel.embed("Warszawa mazowieckie")).thenReturn(vector);
 
-    List<TercSimilarityMatch> repoMatches = new ArrayList<>();
+    List<TercHybridMatch> repoMatches = new ArrayList<>();
     for (int i = 0; i < 7; i++) {
-      repoMatches.add(new TercSimilarityMatch(
-          UUID.randomUUID(),
+      repoMatches.add(new TercHybridMatch(
           "14650" + i + "1",
           UUID.randomUUID(),
           "Jednostka " + i,
           "gmina miejska",
           "mazowieckie",
           "content " + i,
-          0.987654 - i * 0.05
+          0.03278689 - i * 0.001,
+          0.98 - i * 0.05,
+          i + 1,
+          1.0 - i * 0.1,
+          i + 1
       ));
     }
-    when(tercEmbeddingRepository.findTopKSimilar(vector, TercSpatialTools.SEMANTIC_TOP_K)).thenReturn(repoMatches);
+    when(tercEmbeddingRepository.findTopKHybrid("Warszawa mazowieckie", vector, TercSpatialTools.SEMANTIC_TOP_K))
+        .thenReturn(repoMatches);
 
     List<TercSemanticCandidate> result = tools.searchTercSemantic("  Warszawa mazowieckie  ");
 
@@ -124,8 +128,8 @@ class TercSpatialToolsTest {
     assertEquals("Jednostka 0", result.get(0).name());
     assertEquals("gmina miejska", result.get(0).type());
     assertEquals("mazowieckie", result.get(0).voivodeship());
-    assertEquals(0.9877, result.get(0).score());
-    verify(tercEmbeddingRepository).findTopKSimilar(vector, 5);
+    assertEquals(0.032787, result.get(0).score());
+    verify(tercEmbeddingRepository).findTopKHybrid("Warszawa mazowieckie", vector, 5);
   }
 
   @Test

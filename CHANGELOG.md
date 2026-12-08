@@ -11,6 +11,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.2] - 2026-12-08
+
+### Dodano / Added
+- **🔌 Serwer MCP (`Model Context Protocol` — Streamable HTTP) / MCP Server**:
+  - Dodano starter `org.springframework.ai:spring-ai-starter-mcp-server-webmvc` oraz konfigurację `McpServerConfig` wystawiającą istniejące 4 deterministyczne narzędzia `@Tool` z `TercSpatialTools` poprzez `ToolCallbackProvider` pod ścieżką `/mcp` (`spring.ai.mcp.server.protocol=STREAMABLE`, `type=SYNC`, `name=teryt-spatial-mcp`, `version=1.4.2`, `capabilities.tool=true`).
+  - Dodano `McpSecurityProperties` (`mcp.security.api-key`, `mcp.security.api-key-header=X-API-Key`) oraz `McpApiKeyAuthenticationFilter` (stałoczasowe porównanie `MessageDigest.isEqual`, akceptacja nagłówka `X-API-Key` i `Authorization: Bearer <key>`, zasada najmniejszych uprawnień `ROLE_MCP_CLIENT` ograniczona wyłącznie do `/mcp` i `/mcp/**`).
+  - Zabezpieczono `/mcp` i `/mcp/**` w `WebSecurityConfig` regułą `hasAnyRole("ADMIN", "MCP_CLIENT")` (domyślnie HTTP Basic `ROLE_ADMIN`, opcjonalnie `MCP_API_KEY`) oraz ujawniono nagłówki `Mcp-Session-Id` i `Retry-After` w CORS.
+  - Zachowano wszystkie twarde limity bezpieczeństwa narzędzi (`radiusKm <= 100.0`, `LIMIT 50`, `TOP 5`, zapytanie `<= 500` znaków, brak surowych geometrii WKB/GeoJSON) — zweryfikowane testami `McpServerConfigTest`, `McpApiKeyAuthenticationFilterTest`, `SpatialMcpServerTestIT` i `SpatialMcpApiKeySecurityTestIT`.
+- **🔎 Hybrid Search RRF (`pgvector` + `pg_trgm` / `immutable_unaccent`)**:
+  - Dodano `TercEmbeddingRepository.findTopKHybrid` oraz rekord `TercHybridMatch` łączące w jednym natywnym zapytaniu SQL `TOP 20` wyników z indeksu HNSW (`pgvector`) oraz `TOP 20` aktywnych jednostek TERC z indeksu GIN (`pg_trgm` + `immutable_unaccent`) metodą **Reciprocal Rank Fusion (`k = 60`)** z zachowaniem modelu temporalnego SCD Type 2 (`latest_year`).
+  - Zaktualizowano `TercSpatialTools.searchTercSemantic` do wyszukiwania hybrydowego RRF (`TOP 5`), utrzymując wsteczną kompatybilność kontraktu `TercSemanticCandidate`.
+  - Rozszerzono testy `TercEmbeddingRepositoryTestIT`, `TercSpatialToolsTest` i `TercSpatialToolsTestIT` o scenariusze RRF, wyszukiwania bez polskich znaków oraz filtrowania zamkniętych rekordów historycznych.
+- **🗺️ Interaktywny frontend mapowy Spatial AI (`ai-map.html`) i `referencedTercCodes` / Interactive Spatial AI Map Frontend**:
+  - Rozszerzono `TercOutputGuardrail.VerificationResult` o listę `verifiedTercCodes` oraz `SpatialAiQueryResult` i `SpatialAiQueryResponse` o pole `referencedTercCodes` (przechowywane również w FinOps Query Cache `aiQuery`).
+  - Utworzono publiczną stronę demo `src/main/resources/static/ai-map.html` (`http://localhost:8080/ai-map.html`, `permitAll()` dla `/`, `/index.html`, `/ai-map.html` w `WebSecurityConfig`) z mapą Leaflet 1.9.4 + OpenStreetMap, prezentacją metryk `fastPath`/`cached`/`latencyMs`/`usedTools`, obsługą `400`/`429` (`Retry-After`) i Output Guardrail oraz automatycznym renderowaniem uproszczonych granic GeoJSON z `GET /v1/border/{tercCode}?simplify=0.005` dla kodów z `referencedTercCodes`.
+- **📐 Dokumentacja architektoniczna / Architecture Documentation (ADR-004 – ADR-006, C4, MCP & Demo)**:
+  - Dodano dokumenty `docs/adr/004-owasp-llm10-rate-limiting-and-caching.md`, `docs/adr/005-mcp-server-for-spatial-tools.md` oraz `docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md`.
+  - Zaktualizowano `README.md` (diagram C4 Container z Rate Limiterem, Query Cache, serwerem MCP i Hybrid Search RRF; gotowe konfiguracje JSON dla Claude Desktop / Cursor / Roo Code; opis demo `ai-map.html`; historia zmian PL/EN) oraz `AGENTS.md`.
+
+### Zmieniono / Changed
+- Podbicie wersji projektu w `pom.xml`, konfiguracji (`OpenApiConfig`, `application.yaml` — `spring.ai.mcp.server.version`) oraz dokumentacji (`README.md`, `AGENTS.md`) z `1.4.1` do `1.4.2`.
+
+---
+
 ## [1.4.1] - 2026-12-08
 
 ### Dodano / Added

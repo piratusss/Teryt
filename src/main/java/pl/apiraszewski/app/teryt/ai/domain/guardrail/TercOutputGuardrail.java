@@ -73,8 +73,9 @@ public class TercOutputGuardrail {
   }
 
   /**
-   * Verifies the LLM response and returns both the safe text and whether verification succeeded
-   * (used by FinOps caching to guarantee blocked or empty responses are never cached).
+   * Verifies the LLM response and returns the safe text, whether verification succeeded
+   * (used by FinOps caching to guarantee blocked or empty responses are never cached),
+   * and the ordered list of verified 7-digit TERC codes referenced in the answer.
    */
   public VerificationResult verifyWithOutcome(
       String modelAnswer,
@@ -83,12 +84,12 @@ public class TercOutputGuardrail {
   ) {
     if (modelAnswer == null || modelAnswer.isBlank()) {
       log.warn("OUTPUT GUARDRAIL: LLM returned an empty response. usedTools={}", usedTools);
-      return new VerificationResult(EMPTY_MODEL_RESPONSE_MESSAGE, false);
+      return new VerificationResult(EMPTY_MODEL_RESPONSE_MESSAGE, false, List.of());
     }
 
     Set<String> citedCodes = extractSevenDigitCodes(modelAnswer);
     if (citedCodes.isEmpty()) {
-      return new VerificationResult(modelAnswer.trim(), true);
+      return new VerificationResult(modelAnswer.trim(), true, List.of());
     }
 
     Set<String> allowed = observedTercCodes == null ? Set.of() : observedTercCodes;
@@ -106,15 +107,24 @@ public class TercOutputGuardrail {
           usedTools,
           allowed
       );
-      return new VerificationResult(VERIFICATION_BLOCKED_MESSAGE, false);
+      return new VerificationResult(VERIFICATION_BLOCKED_MESSAGE, false, List.of());
     }
 
-    return new VerificationResult(modelAnswer.trim(), true);
+    return new VerificationResult(modelAnswer.trim(), true, List.copyOf(citedCodes));
   }
 
   /**
-   * Result of output guardrail verification indicating whether the answer passed all checks.
+   * Result of output guardrail verification indicating whether the answer passed all checks
+   * along with the verified 7-digit TERC codes referenced in the response.
    */
-  public record VerificationResult(String answer, boolean verified) {
+  public record VerificationResult(String answer, boolean verified, List<String> verifiedTercCodes) {
+
+    public VerificationResult {
+      verifiedTercCodes = verifiedTercCodes == null ? List.of() : List.copyOf(verifiedTercCodes);
+    }
+
+    public VerificationResult(String answer, boolean verified) {
+      this(answer, verified, List.of());
+    }
   }
 }

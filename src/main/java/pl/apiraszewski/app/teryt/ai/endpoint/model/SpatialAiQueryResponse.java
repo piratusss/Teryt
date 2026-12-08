@@ -10,6 +10,7 @@ public record SpatialAiQueryResponse(
     List<String> usedTools,
     boolean fastPath,
     long latencyMs,
-    boolean cached
+    boolean cached,
+    List<String> referencedTercCodes
 ) {
 }

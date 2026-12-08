@@ -26,7 +26,7 @@ import pl.apiraszewski.app.teryt.border.domain.model.TercUnitSpatialInfo;
 import pl.apiraszewski.app.teryt.border.domain.model.repository.TercSpatialRepository;
 import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.PromptGuardrailException;
-import pl.apiraszewski.app.teryt.terc.domain.model.TercSimilarityMatch;
+import pl.apiraszewski.app.teryt.terc.domain.model.TercHybridMatch;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercEmbeddingRepository;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercYearRepository;
@@ -103,6 +103,7 @@ class SpatialAiOrchestratorTest {
 
     assertTrue(result.fastPath());
     assertEquals(List.of("getUnitDetails"), result.usedTools());
+    assertEquals(List.of("1465011"), result.referencedTercCodes());
     assertTrue(result.answer().contains("Warszawa"));
     assertTrue(result.answer().contains("1465011"));
     assertTrue(result.answer().contains("mazowieckie"));
@@ -120,6 +121,7 @@ class SpatialAiOrchestratorTest {
 
     assertTrue(result.fastPath());
     assertEquals(List.of("getUnitDetails"), result.usedTools());
+    assertTrue(result.referencedTercCodes().isEmpty());
     assertTrue(result.answer().contains("9999999"));
     verifyNoInteractions(chatModel);
   }
@@ -137,11 +139,15 @@ class SpatialAiOrchestratorTest {
   void llmPathShouldSendStrictSystemPromptAuditToolsAndAllowVerifiedSevenDigitCodes() {
     when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
     when(embeddingModel.embed("Warszawa")).thenReturn(new float[]{1.0f, 0.0f});
-    when(tercEmbeddingRepository.findTopKSimilar(any(float[].class), org.mockito.ArgumentMatchers.eq(5)))
-        .thenReturn(List.of(new TercSimilarityMatch(
-            java.util.UUID.randomUUID(), "1465011", java.util.UUID.randomUUID(),
-            "Warszawa", "gmina miejska", "mazowieckie", "gmina miejska Warszawa, kod TERC 1465011", 0.99
-        )));
+    when(tercEmbeddingRepository.findTopKHybrid(
+        org.mockito.ArgumentMatchers.eq("Warszawa"),
+        any(float[].class),
+        org.mockito.ArgumentMatchers.eq(5)
+    )).thenReturn(List.of(new TercHybridMatch(
+        "1465011", java.util.UUID.randomUUID(),
+        "Warszawa", "gmina miejska", "mazowieckie", "gmina miejska Warszawa, kod TERC 1465011",
+        0.032787, 0.99, 1, 1.0, 1
+    )));
 
     AtomicReference<Prompt> capturedPrompt = new AtomicReference<>();
     when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
@@ -165,6 +171,7 @@ class SpatialAiOrchestratorTest {
 
     assertFalse(result.fastPath());
     assertEquals(List.of("searchTercSemantic"), result.usedTools());
+    assertEquals(List.of("1465011"), result.referencedTercCodes());
     assertTrue(result.answer().contains("1465011"));
     assertTrue(result.latencyMs() >= 0);
 
@@ -180,11 +187,15 @@ class SpatialAiOrchestratorTest {
   void zeroHallucinationGuardrailShouldBlockResponseWhenModelInventsSevenDigitCode() {
     when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
     when(embeddingModel.embed("Warszawa")).thenReturn(new float[]{1.0f, 0.0f});
-    when(tercEmbeddingRepository.findTopKSimilar(any(float[].class), org.mockito.ArgumentMatchers.eq(5)))
-        .thenReturn(List.of(new TercSimilarityMatch(
-            java.util.UUID.randomUUID(), "1465011", java.util.UUID.randomUUID(),
-            "Warszawa", "gmina miejska", "mazowieckie", "gmina miejska Warszawa, kod TERC 1465011", 0.99
-        )));
+    when(tercEmbeddingRepository.findTopKHybrid(
+        org.mockito.ArgumentMatchers.eq("Warszawa"),
+        any(float[].class),
+        org.mockito.ArgumentMatchers.eq(5)
+    )).thenReturn(List.of(new TercHybridMatch(
+        "1465011", java.util.UUID.randomUUID(),
+        "Warszawa", "gmina miejska", "mazowieckie", "gmina miejska Warszawa, kod TERC 1465011",
+        0.032787, 0.99, 1, 1.0, 1
+    )));
 
     when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
       Prompt prompt = invocation.getArgument(0);
@@ -204,6 +215,7 @@ class SpatialAiOrchestratorTest {
 
     assertFalse(result.fastPath());
     assertEquals(List.of("searchTercSemantic"), result.usedTools());
+    assertTrue(result.referencedTercCodes().isEmpty());
     assertEquals(TercOutputGuardrail.VERIFICATION_BLOCKED_MESSAGE, result.answer());
   }
 
@@ -219,6 +231,7 @@ class SpatialAiOrchestratorTest {
     assertFalse(result.fastPath());
     assertFalse(result.cached());
     assertTrue(result.usedTools().isEmpty());
+    assertTrue(result.referencedTercCodes().isEmpty());
     assertEquals(TercOutputGuardrail.VERIFICATION_BLOCKED_MESSAGE, result.answer());
   }
 
@@ -226,11 +239,15 @@ class SpatialAiOrchestratorTest {
   void finOpsQueryCacheShouldReturnCachedVerifiedLlmAnswerForNormalizedEquivalentQuestionsWithoutRecallingModel() {
     when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
     when(embeddingModel.embed("Warszawa")).thenReturn(new float[]{1.0f, 0.0f});
-    when(tercEmbeddingRepository.findTopKSimilar(any(float[].class), org.mockito.ArgumentMatchers.eq(5)))
-        .thenReturn(List.of(new TercSimilarityMatch(
-            java.util.UUID.randomUUID(), "1465011", java.util.UUID.randomUUID(),
-            "Warszawa", "gmina miejska", "mazowieckie", "gmina miejska Warszawa, kod TERC 1465011", 0.99
-        )));
+    when(tercEmbeddingRepository.findTopKHybrid(
+        org.mockito.ArgumentMatchers.eq("Warszawa"),
+        any(float[].class),
+        org.mockito.ArgumentMatchers.eq(5)
+    )).thenReturn(List.of(new TercHybridMatch(
+        "1465011", java.util.UUID.randomUUID(),
+        "Warszawa", "gmina miejska", "mazowieckie", "gmina miejska Warszawa, kod TERC 1465011",
+        0.032787, 0.99, 1, 1.0, 1
+    )));
 
     when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
       Prompt prompt = invocation.getArgument(0);
@@ -253,11 +270,13 @@ class SpatialAiOrchestratorTest {
     assertFalse(first.fastPath());
     assertEquals("Kod TERC dla Warszawy to 1465011.", first.answer());
     assertEquals(List.of("searchTercSemantic"), first.usedTools());
+    assertEquals(List.of("1465011"), first.referencedTercCodes());
 
     assertTrue(second.cached());
     assertFalse(second.fastPath());
     assertEquals(first.answer(), second.answer());
     assertEquals(first.usedTools(), second.usedTools());
+    assertEquals(List.of("1465011"), second.referencedTercCodes());
 
     verify(chatModel, times(1)).call(any(Prompt.class));
   }
@@ -277,9 +296,11 @@ class SpatialAiOrchestratorTest {
     SpatialAiQueryResult secondAttempt = orchestrator.query("podaj   fikcyjny kod");
 
     assertFalse(blocked.cached());
+    assertTrue(blocked.referencedTercCodes().isEmpty());
     assertEquals(TercOutputGuardrail.VERIFICATION_BLOCKED_MESSAGE, blocked.answer());
 
     assertFalse(secondAttempt.cached());
+    assertTrue(secondAttempt.referencedTercCodes().isEmpty());
     assertEquals(TercOutputGuardrail.EMPTY_MODEL_RESPONSE_MESSAGE, secondAttempt.answer());
 
     verify(chatModel, times(2)).call(any(Prompt.class));
@@ -299,15 +320,19 @@ class SpatialAiOrchestratorTest {
     SpatialAiQueryResult firstFound = orchestrator.query("1465011");
     SpatialAiQueryResult secondFound = orchestrator.query("  1465011 ");
     assertFalse(firstFound.cached());
+    assertEquals(List.of("1465011"), firstFound.referencedTercCodes());
     assertTrue(secondFound.cached());
     assertTrue(secondFound.fastPath());
     assertEquals(firstFound.answer(), secondFound.answer());
+    assertEquals(List.of("1465011"), secondFound.referencedTercCodes());
     verify(tercSpatialRepository, times(1)).findUnitDetails("1465011", Year.now().getValue());
 
     SpatialAiQueryResult firstMissing = orchestrator.query("9999999");
     SpatialAiQueryResult secondMissing = orchestrator.query("9999999");
     assertFalse(firstMissing.cached());
     assertFalse(secondMissing.cached());
+    assertTrue(firstMissing.referencedTercCodes().isEmpty());
+    assertTrue(secondMissing.referencedTercCodes().isEmpty());
     verify(tercSpatialRepository, times(2)).findUnitDetails("9999999", Year.now().getValue());
   }
 

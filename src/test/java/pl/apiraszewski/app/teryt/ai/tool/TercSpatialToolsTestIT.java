@@ -78,6 +78,129 @@ class TercSpatialToolsTestIT extends BaseIT {
   }
 
   @Test
+  void searchTercSemanticShouldFindExactAndRarePolishNamesWithoutDiacriticsViaPgTrgmUnaccent() {
+    TercEntity warszawa = tercRepository.findByCodeAndYear(new TercCode("1465011"), Year.of(2021)).orElseThrow();
+    TercEntity krakow = tercRepository.findByCodeAndYear(new TercCode("1261011"), Year.of(2021)).orElseThrow();
+
+    tercEmbeddingRepository.upsertBatch(List.of(
+        new TercEmbeddingUpsert(warszawa.getCode().code(), warszawa.getId(), "Warszawa", unitVector(0)),
+        new TercEmbeddingUpsert(krakow.getCode().code(), krakow.getId(), "Kraków", unitVector(1))
+    ));
+
+    // Orthogonal query vector so semantic similarity is 0.0 -> lexical pg_trgm + unaccent must find exact rare names
+    float[] orthogonalQueryVec = unitVector(10);
+    when(embeddingModel.embed("Zolynia")).thenReturn(orthogonalQueryVec);
+    when(embeddingModel.embed("Msciwojow")).thenReturn(orthogonalQueryVec);
+    when(embeddingModel.embed("Swietochlowice")).thenReturn(orthogonalQueryVec);
+
+    List<TercSemanticCandidate> zolyniaCandidates = tercSpatialTools.searchTercSemantic("Zolynia");
+    assertFalse(zolyniaCandidates.isEmpty());
+    assertEquals("1810072", zolyniaCandidates.get(0).tercCode());
+    assertEquals("Żołynia", zolyniaCandidates.get(0).name());
+    assertEquals("gmina wiejska", zolyniaCandidates.get(0).type());
+    assertEquals("podkarpackie", zolyniaCandidates.get(0).voivodeship());
+    assertEquals(0.016393, zolyniaCandidates.get(0).score(), 1e-6);
+
+    List<TercSemanticCandidate> msciwojowCandidates = tercSpatialTools.searchTercSemantic("Msciwojow");
+    assertFalse(msciwojowCandidates.isEmpty());
+    assertEquals("0205042", msciwojowCandidates.get(0).tercCode());
+    assertEquals("Mściwojów", msciwojowCandidates.get(0).name());
+    assertEquals("dolnośląskie", msciwojowCandidates.get(0).voivodeship());
+
+    List<TercSemanticCandidate> swietochlowiceCandidates = tercSpatialTools.searchTercSemantic("Swietochlowice");
+    assertFalse(swietochlowiceCandidates.isEmpty());
+    assertTrue(
+        swietochlowiceCandidates.stream().anyMatch(c -> "2476011".equals(c.tercCode()) && "Świętochłowice".equals(c.name())),
+        "Expected Świętochłowice (2476011) in top hybrid candidates"
+    );
+  }
+
+  @Test
+  void searchTercSemanticShouldFindDescriptiveAndTypoQueriesViaPgvector() {
+    TercEntity warszawa = tercRepository.findByCodeAndYear(new TercCode("1465011"), Year.of(2021)).orElseThrow();
+    TercEntity krakow = tercRepository.findByCodeAndYear(new TercCode("1261011"), Year.of(2021)).orElseThrow();
+    TercEntity wroclaw = tercRepository.findByCodeAndYear(new TercCode("0264011"), Year.of(2021)).orElseThrow();
+
+    tercEmbeddingRepository.upsertBatch(List.of(
+        new TercEmbeddingUpsert(warszawa.getCode().code(), warszawa.getId(), "gmina miejska Warszawa, mazowieckie", unitVector(0)),
+        new TercEmbeddingUpsert(krakow.getCode().code(), krakow.getId(), "gmina miejska Kraków, małopolskie", unitVector(1)),
+        new TercEmbeddingUpsert(wroclaw.getCode().code(), wroclaw.getId(), "gmina miejska Wrocław, dolnośląskie", unitVector(2))
+    ));
+
+    // Descriptive query with no trigram overlap against "Warszawa" -> pgvector resolves it
+    String descriptiveQuery = "największe miasto nad Wisłą i stolica Polski";
+    when(embeddingModel.embed(descriptiveQuery)).thenReturn(unitVector(0));
+
+    List<TercSemanticCandidate> descriptiveResult = tercSpatialTools.searchTercSemantic(descriptiveQuery);
+    assertFalse(descriptiveResult.isEmpty());
+    assertEquals("1465011", descriptiveResult.get(0).tercCode());
+    assertEquals("Warszawa", descriptiveResult.get(0).name());
+    assertEquals("mazowieckie", descriptiveResult.get(0).voivodeship());
+    assertEquals(0.016393, descriptiveResult.get(0).score(), 1e-6);
+
+    // Heavy typo query with no trigram match against "Kraków" -> pgvector resolves it
+    String typoQuery = "Krkww dwna stolca";
+    when(embeddingModel.embed(typoQuery)).thenReturn(unitVector(1));
+
+    List<TercSemanticCandidate> typoResult = tercSpatialTools.searchTercSemantic(typoQuery);
+    assertFalse(typoResult.isEmpty());
+    assertEquals("1261011", typoResult.get(0).tercCode());
+    assertEquals("Kraków", typoResult.get(0).name());
+    assertEquals("małopolskie", typoResult.get(0).voivodeship());
+    assertEquals(0.016393, typoResult.get(0).score(), 1e-6);
+  }
+
+  @Test
+  void searchTercSemanticShouldCombineSemanticAndLexicalRankingsUsingRrf() {
+    TercEntity warszawa = tercRepository.findByCodeAndYear(new TercCode("1465011"), Year.of(2021)).orElseThrow();
+    TercEntity zolynia = tercRepository.findByCodeAndYear(new TercCode("1810072"), Year.of(2021)).orElseThrow();
+    TercEntity krakow = tercRepository.findByCodeAndYear(new TercCode("1261011"), Year.of(2021)).orElseThrow();
+
+    float[] queryVec = unitVector(0);
+    float[] zolyniaSemanticSecondVec = new float[DIMENSIONS];
+    zolyniaSemanticSecondVec[0] = 0.6f;
+    zolyniaSemanticSecondVec[1] = 0.8f; // cosine similarity = 0.6 -> semantic rank 2
+
+    tercEmbeddingRepository.upsertBatch(List.of(
+        // Warszawa is semantic rank 1 (sim=1.0), but does not match "Zolynia" lexically
+        new TercEmbeddingUpsert(warszawa.getCode().code(), warszawa.getId(), "Warszawa", queryVec),
+        // Żołynia is semantic rank 2 (sim=0.6) AND lexical rank 1 (sim=1.0) -> RRF boosts it to #1
+        new TercEmbeddingUpsert(zolynia.getCode().code(), zolynia.getId(), "Żołynia", zolyniaSemanticSecondVec),
+        // Kraków is semantic rank 3 (sim=0.0), no lexical match
+        new TercEmbeddingUpsert(krakow.getCode().code(), krakow.getId(), "Kraków", unitVector(2))
+    ));
+
+    when(embeddingModel.embed("Zolynia")).thenReturn(queryVec);
+
+    List<TercSemanticCandidate> candidates = tercSpatialTools.searchTercSemantic("Zolynia");
+
+    assertTrue(candidates.size() >= 3);
+    // #1 Żołynia: 1/(60+2) + 1/(60+1) = 0.03252247 -> rounded 0.032522
+    assertEquals("1810072", candidates.get(0).tercCode());
+    assertEquals("Żołynia", candidates.get(0).name());
+    assertEquals("podkarpackie", candidates.get(0).voivodeship());
+    assertEquals(0.032522, candidates.get(0).score(), 1e-6);
+
+    // #2 Warszawa: 1/(60+1) = 0.01639344 -> rounded 0.016393
+    assertEquals("1465011", candidates.get(1).tercCode());
+    assertEquals("Warszawa", candidates.get(1).name());
+    assertEquals(0.016393, candidates.get(1).score(), 1e-6);
+
+    // #3 Kraków: 1/(60+3) = 0.01587302 -> rounded 0.015873
+    assertEquals("1261011", candidates.get(2).tercCode());
+    assertEquals(0.015873, candidates.get(2).score(), 1e-6);
+
+    assertTrue(candidates.get(0).score() > candidates.get(1).score());
+    assertTrue(candidates.get(1).score() > candidates.get(2).score());
+  }
+
+  private static float[] unitVector(int hotIndex) {
+    float[] vec = new float[DIMENSIONS];
+    vec[hotIndex] = 1.0f;
+    return vec;
+  }
+
+  @Test
   void getUnitDetailsShouldReturnPostGisCentroidAcrossAllAdministrativeLevels() {
     TercUnitDetailsDto mazowieckie = tercSpatialTools.getUnitDetails("14");
     assertEquals("14", mazowieckie.tercCode());
