@@ -4,6 +4,15 @@ spring:
   jpa:
     open-in-view: false
   ai:
+    model:
+      chat: ollama
+      embedding: ollama
+      image: none
+      moderation: none
+      decision: none
+      audio:
+        speech: none
+        transcription: none
     vectorstore:
       pgvector:
         initialize-schema: false

@@ -40,6 +40,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class TercEmbeddingIndexer {
 
   public static final int BATCH_SIZE = 200;
+  public static final int EMBEDDING_API_BATCH_SIZE = 100;
   public static final String JOB_TYPE = "TERC_EMBEDDING";
 
   private static final Locale PL_LOCALE = Locale.forLanguageTag("pl-PL");
@@ -229,14 +230,7 @@ public class TercEmbeddingIndexer {
         descriptions.add(buildDescription(entity, voivodeshipNames, districtNames));
       }
 
-      List<float[]> vectors = embeddingModel.embed(descriptions);
-      if (vectors == null || vectors.size() != batch.size()) {
-        int actualSize = vectors == null ? 0 : vectors.size();
-        throw new IllegalStateException(String.format(
-            "EmbeddingModel returned %d vectors for batch of %d TERC records (page %d)",
-            actualSize, batch.size(), pageNumber
-        ));
-      }
+      List<float[]> vectors = embedDescriptions(descriptions, pageNumber);
 
       List<TercEmbeddingUpsert> upserts = new ArrayList<>(batch.size());
       for (int i = 0; i < batch.size(); i++) {
@@ -277,6 +271,24 @@ public class TercEmbeddingIndexer {
         year, indexedRecords, totalRecords, batchesProcessed, durationMs);
 
     return new TercReindexResult(year.getValue(), totalRecords, indexedRecords, batchesProcessed, durationMs);
+  }
+
+  private List<float[]> embedDescriptions(List<String> descriptions, int pageNumber) {
+    List<float[]> allVectors = new ArrayList<>(descriptions.size());
+    for (int fromIndex = 0; fromIndex < descriptions.size(); fromIndex += EMBEDDING_API_BATCH_SIZE) {
+      int toIndex = Math.min(fromIndex + EMBEDDING_API_BATCH_SIZE, descriptions.size());
+      List<String> chunk = descriptions.subList(fromIndex, toIndex);
+      List<float[]> chunkVectors = embeddingModel.embed(chunk);
+      if (chunkVectors == null || chunkVectors.size() != chunk.size()) {
+        int actualSize = chunkVectors == null ? 0 : chunkVectors.size();
+        throw new IllegalStateException(String.format(
+            "EmbeddingModel returned %d vectors for batch of %d TERC records (page %d)",
+            actualSize, chunk.size(), pageNumber
+        ));
+      }
+      allVectors.addAll(chunkVectors);
+    }
+    return allVectors;
   }
 
   private Map<String, String> loadVoivodeshipNames(Year year) {

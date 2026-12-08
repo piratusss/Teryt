@@ -1,21 +1,30 @@
-# Cloud AI profile skeleton — activate via: --spring.profiles.active=cloud (or SPRING_PROFILES_ACTIVE=cloud)
-# Disables local Ollama auto-configured models and prepares external OpenAI-compatible API configuration.
-# To enable OpenAI / OpenAI-compatible cloud provider (OpenAI, OpenRouter, Azure OpenAI, DeepSeek, etc.),
-# add `org.springframework.ai:spring-ai-starter-model-openai` to pom.xml and provide AI_CLOUD_API_KEY (or OPENAI_API_KEY).
+# Cloud AI profile — activate via: --spring.profiles.active=cloud (or local,cloud to use local PostgreSQL + cloud LLM)
+# Switches active Spring AI ChatModel & EmbeddingModel from Ollama to OpenAI-compatible cloud API (default: Google AI Studio).
+# Provide the API key via environment variable AI_CLOUD_API_KEY (never commit keys to the repository).
+# Note: Spring AI 2.1.0 uses the official OpenAI Java SDK, which appends `/chat/completions` and `/embeddings`
+# directly to `base-url` (no extra `/v1` segment is added), so Google AI Studio's `/v1beta/openai` base-url works directly.
 spring:
   ai:
     model:
       chat: ${AI_CLOUD_PROVIDER:openai}
       embedding: ${AI_CLOUD_PROVIDER:openai}
+      image: none
+      moderation: none
+      decision: none
+      audio:
+        speech: none
+        transcription: none
     openai:
-      api-key: ${AI_CLOUD_API_KEY:${OPENAI_API_KEY:}}
-      base-url: ${AI_CLOUD_BASE_URL:https://api.openai.com}
+      base-url: ${AI_CLOUD_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+      api-key: ${AI_CLOUD_API_KEY}
       chat:
-        model: ${AI_CLOUD_CHAT_MODEL:gpt-4o-mini}
-        temperature: 0.0
+        options:
+          model: ${AI_CLOUD_CHAT_MODEL:gemini-4-hydrogen}
+          temperature: 0.0
       embedding:
-        model: ${AI_CLOUD_EMBEDDING_MODEL:text-embedding-3-small}
-        dimensions: ${AI_EMBEDDING_DIMENSIONS:1024}
+        options:
+          model: ${AI_CLOUD_EMBEDDING_MODEL:gemini-embedding-001}
+          dimensions: ${AI_EMBEDDING_DIMENSIONS:1024}
     # Alternative providers (uncomment & set AI_CLOUD_PROVIDER accordingly after adding the matching Spring AI starter):
     # anthropic:
     #   api-key: ${AI_CLOUD_API_KEY:${ANTHROPIC_API_KEY:}}
@@ -25,4 +34,4 @@ spring:
     #   genai:
     #     api-key: ${AI_CLOUD_API_KEY:${GEMINI_API_KEY:}}
     #     chat:
-    #       model: ${AI_CLOUD_CHAT_MODEL:gemini-2.5-flash}
+    #       model: ${AI_CLOUD_CHAT_MODEL:gemini-4-hydrogen}

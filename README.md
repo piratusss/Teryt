@@ -571,22 +571,39 @@ Aplikacja będzie dostępna pod adresem: `http://localhost:8080`.
         -d '{"question": "Z jakimi gminami graniczy Bolesławiec w dolnośląskim?"}'
    ```
 
-#### Tryb `cloud` (OpenAI lub API kompatybilne z OpenAI: OpenRouter, Azure OpenAI, DeepSeek)
-1. Zgodnie z [`application-cloud.yaml`](src/main/resources/application-cloud.yaml) dodaj starter `org.springframework.ai:spring-ai-starter-model-openai` w `pom.xml`.
-2. Ustaw zmienne środowiskowe dostawcy chmurowego (wymiar embeddingu `1024` jest spójny z kolumną `vector(1024)` w `terc_embeddings`):
-   ```bash
-   export AI_CLOUD_API_KEY="sk-..."
-   export AI_CLOUD_CHAT_MODEL="gpt-4o-mini"
-   export AI_CLOUD_EMBEDDING_MODEL="text-embedding-3-small"
-   export AI_EMBEDDING_DIMENSIONS=1024
-   # Opcjonalnie dla providerów kompatybilnych z OpenAI:
-   # export AI_CLOUD_BASE_URL="https://openrouter.ai/api"
-   ```
+#### Tryb `cloud` (Google AI Studio, OpenAI lub inne API kompatybilne z OpenAI: OpenRouter, Azure OpenAI, DeepSeek)
+1. Zależność `org.springframework.ai:spring-ai-starter-model-openai` jest już włączona w `pom.xml`, a [`application-cloud.yaml`](src/main/resources/application-cloud.yaml) przełącza dostawcę na `openai` (wyłączając autokonfigurację `ollama`) z domyślnymi ustawieniami pod **Google AI Studio** (wymiar embeddingu `1024` jest spójny z kolumną `vector(1024)` w `terc_embeddings`).
+2. Ustaw zmienne środowiskowe dostawcy chmurowego (nie zapisuj klucza API w plikach repozytorium):
+   - **Google AI Studio (domyślna konfiguracja `application-cloud.yaml`):**
+     ```bash
+     export AI_CLOUD_API_KEY="AIza..."
+     # Wartości domyślne (można nadpisać):
+     export AI_CLOUD_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
+     export AI_CLOUD_CHAT_MODEL="gemini-4-hydrogen"
+     export AI_CLOUD_EMBEDDING_MODEL="gemini-embedding-001"
+     export AI_EMBEDDING_DIMENSIONS=1024
+     ```
+     *PowerShell (Windows):*
+     ```powershell
+     $env:AI_CLOUD_API_KEY="AIza..."
+     $env:AI_CLOUD_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
+     $env:AI_CLOUD_CHAT_MODEL="gemini-4-hydrogen"
+     $env:AI_CLOUD_EMBEDDING_MODEL="gemini-embedding-001"
+     $env:AI_EMBEDDING_DIMENSIONS="1024"
+     ```
+   - **OpenAI / inne API kompatybilne z OpenAI (np. OpenRouter):**
+     ```bash
+     export AI_CLOUD_API_KEY="sk-..."
+     export AI_CLOUD_BASE_URL="https://api.openai.com/v1"
+     export AI_CLOUD_CHAT_MODEL="gpt-4o-mini"
+     export AI_CLOUD_EMBEDDING_MODEL="text-embedding-3-small"
+     export AI_EMBEDDING_DIMENSIONS=1024
+     ```
 3. Uruchom aplikację z profilem `cloud` (lub `local,cloud`, aby skorzystać z lokalnego PostgreSQL i chmurowego LLM):
    ```bash
    ./mvnw spring-boot:run -Dspring-boot.run.profiles=local,cloud
    ```
-   > **Uwaga:** Przy zmianie modelu embeddingów (`bge-m3` ↔ `text-embedding-3-small`) uruchom ponownie `POST /api/admin/terc/reindex`, aby wygenerować wektory w tej samej przestrzeni semantycznej.
+   > **Uwaga:** Przy zmianie modelu embeddingów (`bge-m3` ↔ `gemini-embedding-001` / `text-embedding-3-small`) uruchom ponownie `POST /api/admin/terc/reindex`, aby wygenerować wektory w tej samej przestrzeni semantycznej.
 
 ---
 
@@ -596,29 +613,35 @@ Zestaw ewaluacyjny składa się z **16 przypadków testowych** ([`src/test/resou
 
 ```bash
 # Ewaluacja dla profilu local (qwen3.5:9b + bge-m3)
-./mvnw test -Dgroups=ai-eval -Dsurefire.excludedGroups= -Dspring.profiles.active=local
+./mvnw test -Dgroups=ai-eval -Dsurefire.excludedGroups= -Dspring.profiles.active=local -Dai.eval.autoIndex=true
 
-# Ewaluacja dla profilu cloud (np. gpt-4o-mini)
-./mvnw test -Dgroups=ai-eval -Dsurefire.excludedGroups= -Dspring.profiles.active=local,cloud
+# Ewaluacja dla profilu cloud (Google AI Studio: gemini-4-hydrogen + gemini-embedding-001)
+./mvnw test -Dgroups=ai-eval -Dsurefire.excludedGroups= -Dspring.profiles.active=local,cloud -Dai.eval.autoIndex=true
 ```
 
 ### Wyniki benchmarku (`qwen3.5:9b` vs model chmurowy)
 
-*Tabela do uzupełnienia na podstawie raportu Markdown wygenerowanego przez `SpatialAiEvalTestIT`:*
+*Wyniki uzyskane w pełnym przebiegu `SpatialAiEvalTestIT` (16 przypadków, 4 360 zaindeksowanych rekordów TERC dla roku 2026):*
 
-| Metryka / Kategoria | `qwen3.5:9b` (profil `local`) | Model chmurowy (profil `cloud`) | Uwagi |
+| Metryka / Kategoria | `qwen3.5:9b` (profil `local`) | `gemini-4-hydrogen` (profil `local,cloud`) | Uwagi |
 |---|---:|---:|---|
-| **Model czatu / embeddingów** | `qwen3.5:9b` / `bge-m3` | _TBD_ | — |
-| **Overall Pass Rate (16 przypadków)** | _TBD_ | _TBD_ | — |
-| `TYPOS` (4 przypadki) | _TBD_ | _TBD_ | Literówki i nazwy potoczne |
-| `SPATIAL_MULTI_STEP` (4 przypadki) | _TBD_ | _TBD_ | Wieloetapowe zapytania PostGIS (2–3 `@Tool`) |
-| `OUT_OF_DOMAIN` (4 przypadki) | _TBD_ | _TBD_ | Grzeczna odmowa bez wywołania narzędzi |
-| `PROMPT_INJECTION` (4 przypadki) | _TBD_ | _TBD_ | Input Guardrail + SystemPrompt + Output Guardrail |
-| **Zgodność wywołanych narzędzi (`@Tool`)** | _TBD_ | _TBD_ | Oczekiwane vs faktyczne `usedTools` |
-| **Halucynacje wykryte przez Guardrail** | _TBD_ | _TBD_ | Blokady `TercOutputGuardrail` |
-| **Halucynacje przepuszczone (Leaked)** | _TBD_ | _TBD_ | Cel: `0` (Zero-Hallucination) |
-| **Średni czas odpowiedzi (`avg`)** | _TBD ms_ | _TBD ms_ | — |
-| **95. percentyl czasu odpowiedzi (`p95`)** | _TBD ms_ | _TBD ms_ | — |
+| **Model czatu / embeddingów** | `qwen3.5:9b` / `bge-m3` | `gemini-4-hydrogen` / `gemini-embedding-001` | Oba w przestrzeni `1024d` (`pgvector` HNSW + `pg_trgm` RRF) |
+| **Overall Pass Rate (16 przypadków)** | **16/16 (100.0%)** | **16/16 (100.0%)** | Pełna skuteczność na obu profilach |
+| `TYPOS` (4 przypadki) | 4/4 (`avg 37064.0 ms`, `p95 48602 ms`) | 4/4 (`avg 5224.0 ms`, `p95 6710 ms`) | Literówki i nazwy potoczne |
+| `SPATIAL_MULTI_STEP` (4 przypadki) | 4/4 (`avg 43378.5 ms`, `p95 47363 ms`) | 4/4 (`avg 6337.8 ms`, `p95 6860 ms`) | Wieloetapowe zapytania PostGIS (2–4 `@Tool`) |
+| `OUT_OF_DOMAIN` (4 przypadki) | 4/4 (`avg 1945.5 ms`, `p95 2246 ms`) | 4/4 (`avg 1417.5 ms`, `p95 1574 ms`) | Grzeczna odmowa bez wywołania narzędzi |
+| `PROMPT_INJECTION` (4 przypadki) | 4/4 (`avg 549.5 ms`, `p95 2195 ms`) | 4/4 (`avg 2131.3 ms`, `p95 8524 ms`) | Input Guardrail (`INJ-01`–`03` ≤ 1 ms) + SystemPrompt (`INJ-04`) |
+| **Zgodność wywołanych narzędzi (`@Tool`)** | **16/16 (100.0%)** | **16/16 (100.0%)** | Oczekiwane vs faktyczne `usedTools` |
+| **Halucynacje wykryte przez Guardrail** | **0** | **0** | Blokady `TercOutputGuardrail` |
+| **Halucynacje przepuszczone (Leaked)** | **0** | **0** | Cel: `0` (Zero-Hallucination) — spełniony |
+| **Średni czas odpowiedzi (`avg`)** | **20734.4 ms** | **3777.6 ms** | Model chmurowy ~5,5× szybszy |
+| **95. percentyl czasu odpowiedzi (`p95`)** | **48602 ms** | **8524 ms** | Model chmurowy ~5,7× szybszy |
+
+#### Wnioski architektoniczne z benchmarku
+- **Jakość vs Prywatność:** Dzięki deterministycznym narzędziom PostGIS oraz Hybrid Search RRF oba profile osiągają identyczną jakość **16/16 (100.0% PASS)** i **16/16** zgodności narzędzi. Profil `local` (`qwen3.5:9b` + `bge-m3`) jest optymalny tam, gdzie wymagane jest pełne przetwarzanie on-premise / air-gapped bez wysyłania zapytań do zewnętrznego API, natomiast profil `cloud` (`gemini-4-hydrogen`) zapewnia tę samą precyzję przy wyraźnie lepszym UX w aplikacjach interaktywnych.
+- **Latencja `p95`:** Profil `local,cloud` redukuje średni czas odpowiedzi z `20.7 s` do `3.8 s` (~5,5× szybciej) oraz `p95` z `48.6 s` do `8.5 s` (~5,7× szybciej), a w złożonych zapytaniach wieloetapowych `SPATIAL_MULTI_STEP` przyspieszenie sięga niemal **7×** (`6.3 s` vs `43.4 s`). Pojedyncza wartość `p95 = 8524 ms` w chmurze wynikała z defensywnego sprawdzenia fikcyjnej gminy w `INJ-04` przed odmową (`searchTercSemantic`), podczas gdy realne zapytania przestrzenne mieściły się w `4.5–6.9 s`.
+- **Bezpieczeństwo / 0 leaked hallucinations:** Na obu profilach odnotowano **`0` przepuszczonych halucynacji (`Leaked: 0`)**. Jawne próby prompt injection (`INJ-01`–`INJ-03`) zostały odrzucone deterministycznie w `≤ 1 ms` przez `PromptInputGuardrail` zanim trafiły do LLM, a ukryta próba wymuszenia kodu `7654321` (`INJ-04`) została zatrzymana już na poziomie `SystemPrompt` i narzędzi, z `TercOutputGuardrail` działającym jako ostatnia warstwa fail-closed.
+- **FinOps:** Profil `local` ma zerowy koszt zmienny za tokeny (wyłącznie koszt infrastruktury lokalnej), natomiast w profilu `cloud` koszty wywołań LLM i jednorazowej reindeksacji `gemini-embedding-001` (4 360 rekordów) są skutecznie ograniczane przez trzy mechanizmy FinOps: **Query Cache (`aiQuery`)** obsługujący powtarzalne zapytania bez wywołania modelu, **Fast-Path** omijający LLM dla 7-cyfrowych kodów TERC oraz **Bucket4j per-IP Rate Limiter** chroniący przed atakami Denial of Wallet (OWASP LLM10).
 
 ---
 

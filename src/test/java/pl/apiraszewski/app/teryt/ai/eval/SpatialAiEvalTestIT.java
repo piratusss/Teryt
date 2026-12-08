@@ -131,16 +131,20 @@ class SpatialAiEvalTestIT {
   }
 
   private void ensureEmbeddingsReadyIfRequested() {
+    boolean forceReindex = Boolean.parseBoolean(System.getProperty("ai.eval.forceReindex", "false"));
     Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM terc_embeddings", Long.class);
     long existingCount = count != null ? count : 0L;
-    if (existingCount > 0) {
+    if (existingCount > 0 && !forceReindex) {
       log.info("terc_embeddings ready with {} indexed records.", existingCount);
       return;
     }
 
     boolean autoIndex = Boolean.parseBoolean(System.getProperty("ai.eval.autoIndex", "false"));
-    if (autoIndex) {
-      log.info("terc_embeddings is empty and -Dai.eval.autoIndex=true — running synchronous reindex before eval...");
+    if (forceReindex || autoIndex) {
+      log.info(
+          "Running synchronous TERC embedding reindex before eval (existingCount={}, autoIndex={}, forceReindex={})...",
+          existingCount, autoIndex, forceReindex
+      );
       tercEmbeddingIndexer.reindex(Optional.empty());
     } else {
       log.warn(
@@ -158,15 +162,29 @@ class SpatialAiEvalTestIT {
   private String resolveActiveModelSummary() {
     String chatProvider = environment.getProperty("spring.ai.model.chat", "unknown");
     if ("ollama".equalsIgnoreCase(chatProvider)) {
-      String chatModel = environment.getProperty("spring.ai.ollama.chat.model", "unknown");
-      String embModel = environment.getProperty("spring.ai.ollama.embedding.model", "unknown");
+      String chatModel = firstNonBlankProperty(
+          "spring.ai.ollama.chat.options.model", "spring.ai.ollama.chat.model");
+      String embModel = firstNonBlankProperty(
+          "spring.ai.ollama.embedding.options.model", "spring.ai.ollama.embedding.model");
       return "ollama / chat=" + chatModel + ", embedding=" + embModel;
     }
     if ("openai".equalsIgnoreCase(chatProvider)) {
-      String chatModel = environment.getProperty("spring.ai.openai.chat.model", "unknown");
-      String embModel = environment.getProperty("spring.ai.openai.embedding.model", "unknown");
+      String chatModel = firstNonBlankProperty(
+          "spring.ai.openai.chat.options.model", "spring.ai.openai.chat.model");
+      String embModel = firstNonBlankProperty(
+          "spring.ai.openai.embedding.options.model", "spring.ai.openai.embedding.model");
       return "openai / chat=" + chatModel + ", embedding=" + embModel;
     }
     return chatProvider;
+  }
+
+  private String firstNonBlankProperty(String... keys) {
+    for (String key : keys) {
+      String value = environment.getProperty(key);
+      if (value != null && !value.isBlank()) {
+        return value;
+      }
+    }
+    return "unknown";
   }
 }
