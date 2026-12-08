@@ -284,6 +284,7 @@ public class TercEmbeddingRepository {
       throw new IllegalArgumentException("Limit must be greater than 0");
     }
     String vectorLiteral = toVectorLiteral(embedding);
+    enableHnswIterativeScan();
     return jdbcTemplate.query(
         FIND_TOP_K_SIMILAR_SQL,
         SIMILARITY_ROW_MAPPER,
@@ -326,6 +327,7 @@ public class TercEmbeddingRepository {
       throw new IllegalArgumentException("Limit must be greater than 0");
     }
     String vectorLiteral = toVectorLiteral(embedding);
+    enableHnswIterativeScan();
     MapSqlParameterSource params = new MapSqlParameterSource()
         .addValue("query", query.trim())
         .addValue("embedding", vectorLiteral)
@@ -334,6 +336,15 @@ public class TercEmbeddingRepository {
         .addValue("limit", limit);
 
     return namedParameterJdbcTemplate.query(FIND_TOP_K_HYBRID_SQL, params, HYBRID_ROW_MAPPER);
+  }
+
+  /**
+   * Enables pgvector HNSW iterative index scanning in strict distance order for the current transaction.
+   * Prevents dead MVCC tuples in the HNSW graph (for example after full reindex upserts prior to VACUUM
+   * or rolled-back transactions) from truncating TOP-K vector results below the requested limit.
+   */
+  private void enableHnswIterativeScan() {
+    jdbcTemplate.execute("SET LOCAL hnsw.iterative_scan = strict_order");
   }
 
   @Transactional(readOnly = true)
