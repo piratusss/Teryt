@@ -12,8 +12,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import pl.apiraszewski.app.teryt.infrastructure.config.AiRateLimitProperties;
 import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
+import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 
 import java.time.Duration;
+import java.util.Objects;
 
 /**
  * Per-IP token-bucket rate-limiting interceptor protecting {@code POST /api/ai/query}
@@ -34,10 +36,16 @@ public class AiRateLimitInterceptor implements HandlerInterceptor {
   private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
   private final AiRateLimitProperties properties;
+  private final SpatialAiMetrics spatialAiMetrics;
   private final Cache<String, Bucket> buckets;
 
   public AiRateLimitInterceptor(AiRateLimitProperties properties) {
+    this(properties, SpatialAiMetrics.noop());
+  }
+
+  public AiRateLimitInterceptor(AiRateLimitProperties properties, SpatialAiMetrics spatialAiMetrics) {
     this.properties = properties;
+    this.spatialAiMetrics = Objects.requireNonNull(spatialAiMetrics, "spatialAiMetrics must not be null");
     this.buckets = Caffeine.newBuilder()
         .maximumSize(Math.max(1L, properties.getMaxBuckets()))
         .expireAfterAccess(properties.getBucketTtl())
@@ -65,6 +73,8 @@ public class AiRateLimitInterceptor implements HandlerInterceptor {
     );
     log.warn("AI RATE LIMIT EXCEEDED: clientIp={}, retryAfterSeconds={}",
         sanitizeForLog(clientIp), retryAfterSeconds);
+    spatialAiMetrics.recordGuardrailBlock(SpatialAiMetrics.LAYER_RATE_LIMIT);
+    spatialAiMetrics.recordRequest(SpatialAiMetrics.OUTCOME_RATE_LIMITED, SpatialAiMetrics.PATH_LLM);
     throw new RateLimitExceededException(
         "Przekroczono limit zapytań do usługi Spatial AI. Spróbuj ponownie za " + retryAfterSeconds + " s.",
         retryAfterSeconds

@@ -12,12 +12,15 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import pl.apiraszewski.app.teryt.ai.domain.model.SpatialAiQueryResult;
 import pl.apiraszewski.app.teryt.ai.domain.service.SpatialAiOrchestrator;
+import pl.apiraszewski.app.teryt.infrastructure.exception.AiServiceUnavailableException;
 import pl.apiraszewski.app.teryt.infrastructure.exception.AppExceptionHandler;
 import pl.apiraszewski.app.teryt.infrastructure.exception.PromptGuardrailException;
 import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
 
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -48,7 +51,8 @@ class SpatialAiControllerTest {
         true,
         12L,
         true,
-        List.of("1465011")
+        List.of("1465011"),
+        false
     ));
 
     mockMvc.perform(post("/api/ai/query")
@@ -60,6 +64,27 @@ class SpatialAiControllerTest {
         .andExpect(jsonPath("$.fastPath").value(true))
         .andExpect(jsonPath("$.latencyMs").value(12))
         .andExpect(jsonPath("$.cached").value(true))
+        .andExpect(jsonPath("$.referencedTercCodes[0]").value("1465011"))
+        .andExpect(jsonPath("$.degraded").value(false));
+  }
+
+  @Test
+  void shouldReturnDegradedTrueWhenAnsweredByFallbackModel() throws Exception {
+    when(orchestrator.query("Jaki jest kod TERC dla Warszawy?")).thenReturn(new SpatialAiQueryResult(
+        "Kod TERC dla Warszawy to 1465011.",
+        List.of("searchTercSemantic"),
+        false,
+        245L,
+        false,
+        List.of("1465011"),
+        true
+    ));
+
+    mockMvc.perform(post("/api/ai/query")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"question\":\"Jaki jest kod TERC dla Warszawy?\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.degraded").value(true))
         .andExpect(jsonPath("$.referencedTercCodes[0]").value("1465011"));
   }
 
@@ -88,6 +113,24 @@ class SpatialAiControllerTest {
         .andExpect(header().string(HttpHeaders.RETRY_AFTER, "6"))
         .andExpect(jsonPath("$.code").value(429))
         .andExpect(jsonPath("$.message").value("Przekroczono limit zapytań."))
+        .andExpect(jsonPath("$.uuid", notNullValue()));
+  }
+
+  @Test
+  void shouldReturnServiceUnavailable503WithoutLeakingSecretsWhenLlmIsUnavailable() throws Exception {
+    when(orchestrator.query("Jakie gminy graniczą z Warszawą?"))
+        .thenThrow(new AiServiceUnavailableException(
+            AiServiceUnavailableException.DEFAULT_SAFE_MESSAGE,
+            new RuntimeException("Upstream failed for Bearer sk-secret-token")
+        ));
+
+    mockMvc.perform(post("/api/ai/query")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"question\":\"Jakie gminy graniczą z Warszawą?\"}"))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.code").value(503))
+        .andExpect(jsonPath("$.message").value(AiServiceUnavailableException.DEFAULT_SAFE_MESSAGE))
+        .andExpect(jsonPath("$.message", not(containsString("sk-secret-token"))))
         .andExpect(jsonPath("$.uuid", notNullValue()));
   }
 }

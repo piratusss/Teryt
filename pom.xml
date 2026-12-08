@@ -10,7 +10,7 @@
   </parent>
   <groupId>pl.apiraszewski.app</groupId>
   <artifactId>teryt</artifactId>
-  <version>1.4.2</version>
+  <version>1.5.0</version>
   <name>teryt</name>
   <description>Teryt</description>
   <packaging>${packaging.type}</packaging>
@@ -29,6 +29,7 @@
     <postgresql.version>42.7.15</postgresql.version>
     <spring-ai.version>2.1.0</spring-ai.version>
     <bucket4j.version>8.23.0</bucket4j.version>
+    <resilience4j.version>2.3.0</resilience4j.version>
     <surefire.excludedGroups>ai-smoke,ai-eval</surefire.excludedGroups>
     <nvd.api.key>${env.NVD_API_KEY}</nvd.api.key>
   </properties>
@@ -77,6 +78,21 @@
       <groupId>com.bucket4j</groupId>
       <artifactId>bucket4j_jdk17-core</artifactId>
       <version>${bucket4j.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.resilience4j</groupId>
+      <artifactId>resilience4j-circuitbreaker</artifactId>
+      <version>${resilience4j.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.resilience4j</groupId>
+      <artifactId>resilience4j-timelimiter</artifactId>
+      <version>${resilience4j.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.resilience4j</groupId>
+      <artifactId>resilience4j-micrometer</artifactId>
+      <version>${resilience4j.version}</version>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>

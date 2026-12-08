@@ -11,6 +11,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.0] - 2026-12-08
+
+### Dodano / Added
+- **📊 Obserwowalność LLMOps / FinOps (Prometheus & Grafana) / LLMOps & FinOps Observability**:
+  - Dodano dedykowany komponent metryk Micrometer `SpatialAiMetrics` publikujący pod `/actuator/prometheus` 5 niskokardynalnych metryk: `teryt_ai_requests_total{outcome, path}`, `teryt_ai_guardrail_blocks_total{layer}`, `teryt_ai_tool_calls_total{tool}`, `teryt_ai_query_duration_seconds{path}` (percentyle `p50`, `p95`, `p99`) oraz `teryt_ai_tokens_total{type}` (`prompt`, `completion`), wraz z fabryką `SpatialAiMetrics.noop()` dla testów jednostkowych.
+  - Zinstrumentowano kluczowe punkty potoku AI (`SpatialAiOrchestrator`, `PromptInputGuardrail`, `TercOutputGuardrail`, `AiRateLimitInterceptor`, `AiRateLimitConfig`) oraz dodano testy jednostkowe `SpatialAiMetricsTest` i rozszerzone testy metryk w `PromptInputGuardrailTest`, `TercOutputGuardrailTest`, `AiRateLimitInterceptorTest` i `SpatialAiOrchestratorTest`.
+  - Dodano gotowy do importu 10-panelowy dashboard Grafany `docs/monitoring/grafana-spatial-ai-dashboard.json` (*Teryt — Spatial AI LLMOps & FinOps*) wizualizujący ruch, *FinOps LLM Bypass Ratio*, blokady guardrailów/rate-limitera, latencję `p50`/`p95`/`p99`, podział wywołań `@Tool` oraz zużycie tokenów.
+  - Added dedicated Micrometer component `SpatialAiMetrics` exposing 5 low-cardinality Prometheus metrics under `/actuator/prometheus`, instrumented across the Spatial AI pipeline, and bundled a ready-to-import 10-panel Grafana dashboard at `docs/monitoring/grafana-spatial-ai-dashboard.json`.
+- **🛡️ Odporność warstwy AI — Resilience4j Circuit Breaker, Timeout i Graceful Degradation / AI Resilience & Graceful Degradation**:
+  - Dodano zależności `io.github.resilience4j:resilience4j-circuitbreaker`, `resilience4j-timelimiter` oraz `resilience4j-micrometer` (`2.3.0`) w `pom.xml`.
+  - Wdrożono konfigurację `AiResilienceConfig` i `AiResilienceProperties` (`ai.resilience.*` w `application.yaml` i `application-cloud.yaml`) dla instancji `spatialAiLlm`: `CircuitBreaker` (`COUNT_BASED`, `sliding-window-size=10`, `minimum-number-of-calls=5`, `failure-rate-threshold=50%`, `wait-duration-in-open-state=30s`, `permitted-number-of-calls-in-half-open-state=3`, `automatic-transition-from-open-to-half-open-enabled=true`), `TimeLimiter` (`45s`, `cancel-running-future=true`) na egzekutorze Virtual Threads Java 25 (`spatialAiLlmExecutor`) oraz eksport metryk `TaggedCircuitBreakerMetrics` i `TaggedTimeLimiterMetrics` do Prometheusa.
+  - Zachowano pełną dostępność **FinOps Query Cache (`aiQuery`)** oraz **FinOps Fast-Path (`^\d{7}$`)** przy otwartym bezpieczniku (`OPEN`) — zapytania z cache oraz bezpośrednie kody TERC nadal zwracają HTTP `200 OK` bez udziału LLM.
+  - Dodano opcjonalny hybrydowy fallback do lokalnej instancji Ollama (`fallbackChatModel`, `defaultCandidate=false`, włączany flagą `ai.resilience.ollama-fallback-enabled=true`), rozszerzono `SpatialAiQueryResult` i `SpatialAiQueryResponse` o pole `boolean degraded` (odpowiedzi zdegradowane przechodzą pełną weryfikację `TercOutputGuardrail` i nie są zapisywane w cache `aiQuery`).
+  - Dodano kontrolowany wyjątek `AiServiceUnavailableException` mapowany centralnie w `AppExceptionHandler` na HTTP `503 Service Unavailable` z bezpiecznym komunikatem dla użytkownika (uzupełniono adnotacje `@ApiResponses` w `SpatialAiController` o status `503`) oraz pełny zestaw testów `AiResilienceConfigTest`, `SpatialAiOrchestratorTest`, `SpatialAiControllerTest` i `SpatialAiControllerTestIT`.
+  - Added Resilience4j `2.3.0` (`CircuitBreaker`, `TimeLimiter` on Java 25 Virtual Threads, Micrometer binding), `AiServiceUnavailableException` mapped to HTTP `503 Service Unavailable`, optional hybrid Ollama `fallbackChatModel` (`degraded: true`, excluded from `aiQuery` cache), and guaranteed continuity of FinOps Query Cache and Fast-Path when the circuit breaker is `OPEN`.
+- **📐 Dokumentacja architektoniczna / Architecture Documentation (ADR-007 – ADR-008)**:
+  - Dodano `docs/adr/007-llmops-observability-prometheus-grafana.md` oraz `docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md`.
+  - Zaktualizowano `README.md` (nowa sekcja *Obserwowalność AI (Prometheus & Grafana)*, placeholder GIF `docs/assets/ai-map-demo.gif` w sekcji demo mapy, linki ADR-007/008, historia zmian PL/EN) oraz `AGENTS.md` (naprawiono opis profilu `cloud` z już dodanym starterem OpenAI pod Google AI Studio, dopisano `SpatialAiMetrics`, Resilience4j i linki ADR-007/008).
+
+### Zmieniono / Changed
+- Podbicie wersji projektu w `pom.xml`, konfiguracji (`OpenApiConfig`, `application.yaml` — `spring.ai.mcp.server.version`), testach (`SpatialMcpServerTestIT`) oraz dokumentacji (`README.md`, `AGENTS.md`) z `1.4.2` do `1.5.0`. / Bumped project version from `1.4.2` to `1.5.0` across `pom.xml`, `OpenApiConfig`, `application.yaml`, `SpatialMcpServerTestIT`, `README.md`, and `AGENTS.md`.
+
+---
+
 ## [1.4.2] - 2026-12-08
 
 ### Dodano / Added

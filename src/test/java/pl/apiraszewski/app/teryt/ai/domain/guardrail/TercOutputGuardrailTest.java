@@ -1,11 +1,17 @@
 package pl.apiraszewski.app.teryt.ai.domain.guardrail;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
+import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 
 import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TercOutputGuardrailTest {
@@ -112,15 +118,36 @@ class TercOutputGuardrailTest {
     TercOutputGuardrail.VerificationResult blocked = guardrail.verifyWithOutcome(
         "Zmyślony kod 1499999.", Set.of("1465011"), List.of("getUnitDetails")
     );
-    org.junit.jupiter.api.Assertions.assertFalse(blocked.verified());
+    assertFalse(blocked.verified());
     assertEquals(TercOutputGuardrail.VERIFICATION_BLOCKED_MESSAGE, blocked.answer());
     assertTrue(blocked.verifiedTercCodes().isEmpty());
 
     TercOutputGuardrail.VerificationResult empty = guardrail.verifyWithOutcome(
         "   ", Set.of("1465011"), List.of("getUnitDetails")
     );
-    org.junit.jupiter.api.Assertions.assertFalse(empty.verified());
+    assertFalse(empty.verified());
     assertEquals(TercOutputGuardrail.EMPTY_MODEL_RESPONSE_MESSAGE, empty.answer());
     assertTrue(empty.verifiedTercCodes().isEmpty());
+  }
+
+  @Test
+  void shouldIncrementOutputGuardrailBlockMetricOnlyOnUnverifiedSevenDigitCodes() {
+    SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    TercOutputGuardrail meteredGuardrail = new TercOutputGuardrail(new SpatialAiMetrics(registry));
+
+    meteredGuardrail.verifyWithOutcome("Warszawa (1465011)", Set.of("1465011"), List.of("getUnitDetails"));
+    meteredGuardrail.verifyWithOutcome("   ", Set.of("1465011"), List.of("getUnitDetails"));
+    assertNull(registry.find(SpatialAiMetrics.METRIC_GUARDRAIL_BLOCKS).counter());
+
+    TercOutputGuardrail.VerificationResult blocked = meteredGuardrail.verifyWithOutcome(
+        "Zmyślony kod 1499999.", Set.of("1465011"), List.of("getUnitDetails")
+    );
+    assertTrue(blocked.isBlocked());
+
+    Counter counter = registry.find(SpatialAiMetrics.METRIC_GUARDRAIL_BLOCKS)
+        .tag(SpatialAiMetrics.TAG_LAYER, SpatialAiMetrics.LAYER_OUTPUT)
+        .counter();
+    assertNotNull(counter);
+    assertEquals(1.0, counter.count());
   }
 }

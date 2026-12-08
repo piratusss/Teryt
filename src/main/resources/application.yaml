@@ -26,7 +26,7 @@ spring:
       server:
         enabled: ${MCP_SERVER_ENABLED:true}
         name: teryt-spatial-mcp
-        version: 1.4.2
+        version: 1.5.0
         type: SYNC
         protocol: STREAMABLE
         streamable-http:
@@ -89,6 +89,20 @@ ai:
     burst: ${AI_RATE_LIMIT_BURST:15}
     bucket-ttl: ${AI_RATE_LIMIT_BUCKET_TTL:15m}
     max-buckets: ${AI_RATE_LIMIT_MAX_BUCKETS:10000}
+  resilience:
+    fallback-enabled: ${AI_RESILIENCE_FALLBACK_ENABLED:true}
+    ollama-fallback-enabled: ${AI_RESILIENCE_OLLAMA_FALLBACK_ENABLED:false}
+    fallback-ollama-model: ${AI_RESILIENCE_FALLBACK_OLLAMA_MODEL:qwen3.5:9b}
+    circuit-breaker:
+      sliding-window-size: ${AI_CB_SLIDING_WINDOW_SIZE:10}
+      minimum-number-of-calls: ${AI_CB_MINIMUM_NUMBER_OF_CALLS:5}
+      failure-rate-threshold: ${AI_CB_FAILURE_RATE_THRESHOLD:50}
+      wait-duration-in-open-state: ${AI_CB_WAIT_DURATION_OPEN:30s}
+      permitted-number-of-calls-in-half-open-state: ${AI_CB_PERMITTED_HALF_OPEN:3}
+      automatic-transition-from-open-to-half-open-enabled: true
+    timeout:
+      duration: ${AI_LLM_TIMEOUT:45s}
+      cancel-running-future: true
 
 mcp:
   security:

@@ -213,6 +213,16 @@ public class AppExceptionHandler {
                 .body(new ErrorResponse(statusCode.value(), message, uuid));
     }
 
+    @ExceptionHandler({AiServiceUnavailableException.class})
+    public ResponseEntity<ErrorResponse> handleException(AiServiceUnavailableException exception, HttpServletRequest request) {
+        UUID uuid = UUID.randomUUID();
+        logError(exception, request, uuid);
+        final HttpStatus statusCode = HttpStatus.SERVICE_UNAVAILABLE;
+        String message = this.getMessage(exception.getMessage(), AiServiceUnavailableException.DEFAULT_SAFE_MESSAGE);
+        return getStatus(statusCode)
+                .body(new ErrorResponse(statusCode.value(), message, uuid));
+    }
+
     @ExceptionHandler({Exception.class})
     public ResponseEntity<ErrorResponse> handleException(Exception exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();

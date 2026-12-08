@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 import pl.apiraszewski.app.teryt.infrastructure.ratelimit.AiRateLimitInterceptor;
 
 /**
@@ -17,8 +18,11 @@ public class AiRateLimitConfig {
   public static final String AI_QUERY_PATH = "/api/ai/query";
 
   @Bean
-  public AiRateLimitInterceptor aiRateLimitInterceptor(AiRateLimitProperties properties) {
-    return new AiRateLimitInterceptor(properties);
+  public AiRateLimitInterceptor aiRateLimitInterceptor(
+      AiRateLimitProperties properties,
+      SpatialAiMetrics spatialAiMetrics
+  ) {
+    return new AiRateLimitInterceptor(properties, spatialAiMetrics);
   }
 
   @Bean

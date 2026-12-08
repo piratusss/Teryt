@@ -1,10 +1,13 @@
 package pl.apiraszewski.app.teryt.ai.domain.guardrail;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -30,6 +33,17 @@ public class TercOutputGuardrail {
 
   private static final Pattern SEVEN_DIGIT_CODE_PATTERN =
       Pattern.compile("(?<!\\d)(\\d{7})(?!\\d)");
+
+  private final SpatialAiMetrics spatialAiMetrics;
+
+  public TercOutputGuardrail() {
+    this(SpatialAiMetrics.noop());
+  }
+
+  @Autowired
+  public TercOutputGuardrail(SpatialAiMetrics spatialAiMetrics) {
+    this.spatialAiMetrics = Objects.requireNonNull(spatialAiMetrics, "spatialAiMetrics must not be null");
+  }
 
   /**
    * Extracts verified TERC codes strictly from JSON {@code tercCode} and {@code sourceTercCode}
@@ -107,6 +121,7 @@ public class TercOutputGuardrail {
           usedTools,
           allowed
       );
+      spatialAiMetrics.recordGuardrailBlock(SpatialAiMetrics.LAYER_OUTPUT);
       return new VerificationResult(VERIFICATION_BLOCKED_MESSAGE, false, List.of());
     }
 
@@ -125,6 +140,10 @@ public class TercOutputGuardrail {
 
     public VerificationResult(String answer, boolean verified) {
       this(answer, verified, List.of());
+    }
+
+    public boolean isBlocked() {
+      return !verified && VERIFICATION_BLOCKED_MESSAGE.equals(answer);
     }
   }
 }

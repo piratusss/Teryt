@@ -11,6 +11,18 @@ public record SpatialAiQueryResponse(
     boolean fastPath,
     long latencyMs,
     boolean cached,
-    List<String> referencedTercCodes
+    List<String> referencedTercCodes,
+    boolean degraded
 ) {
+
+  public SpatialAiQueryResponse(
+      String answer,
+      List<String> usedTools,
+      boolean fastPath,
+      long latencyMs,
+      boolean cached,
+      List<String> referencedTercCodes
+  ) {
+    this(answer, usedTools, fastPath, latencyMs, cached, referencedTercCodes, false);
+  }
 }

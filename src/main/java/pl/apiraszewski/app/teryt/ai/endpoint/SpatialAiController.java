@@ -40,7 +40,8 @@ public class SpatialAiController {
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Query processed with answer and execution metadata"),
       @ApiResponse(responseCode = "400", description = "Input rejected by safety guardrails (blank, > 500 chars, or prompt injection)"),
-      @ApiResponse(responseCode = "429", description = "Per-IP rate limit exceeded; retry after the duration in the Retry-After header")
+      @ApiResponse(responseCode = "429", description = "Per-IP rate limit exceeded; retry after the duration in the Retry-After header"),
+      @ApiResponse(responseCode = "503", description = "LLM provider temporarily unavailable or circuit breaker open without healthy fallback")
   })
   public ResponseEntity<SpatialAiQueryResponse> query(@RequestBody(required = false) SpatialAiQueryRequest request) {
     String question = request != null ? request.question() : null;
@@ -51,7 +52,8 @@ public class SpatialAiController {
         result.fastPath(),
         result.latencyMs(),
         result.cached(),
-        result.referencedTercCodes()
+        result.referencedTercCodes(),
+        result.degraded()
     ));
   }
 }

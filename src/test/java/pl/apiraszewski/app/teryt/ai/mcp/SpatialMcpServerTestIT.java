@@ -106,7 +106,7 @@ class SpatialMcpServerTestIT extends BaseIT {
     assertNotNull(mcpSyncServer);
     assertNotNull(streamableTransportProvider);
     assertEquals("teryt-spatial-mcp", mcpServerProperties.getName());
-    assertEquals("1.4.2", mcpServerProperties.getVersion());
+    assertEquals("1.5.0", mcpServerProperties.getVersion());
     assertEquals(McpServerProperties.ServerProtocol.STREAMABLE, mcpServerProperties.getProtocol());
     assertEquals("/mcp", streamableHttpProperties.getMcpEndpoint());
 
@@ -171,7 +171,7 @@ class SpatialMcpServerTestIT extends BaseIT {
     assertNotNull(sessionId);
     assertFalse(sessionId.isBlank());
     assertTrue(initBody.contains("teryt-spatial-mcp"), "Expected server name in initialize response: " + initBody);
-    assertTrue(initBody.contains("1.4.2"), "Expected server version in initialize response: " + initBody);
+    assertTrue(initBody.contains("1.5.0"), "Expected server version in initialize response: " + initBody);
 
     mockMvc.perform(post("/mcp")
             .with(user("admin").roles("ADMIN"))

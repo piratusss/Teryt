@@ -11,7 +11,8 @@ public record SpatialAiQueryResult(
     boolean fastPath,
     long latencyMs,
     boolean cached,
-    List<String> referencedTercCodes
+    List<String> referencedTercCodes,
+    boolean degraded
 ) {
 
   public SpatialAiQueryResult {
@@ -20,10 +21,21 @@ public record SpatialAiQueryResult(
   }
 
   public SpatialAiQueryResult(String answer, List<String> usedTools, boolean fastPath, long latencyMs) {
-    this(answer, usedTools, fastPath, latencyMs, false, List.of());
+    this(answer, usedTools, fastPath, latencyMs, false, List.of(), false);
   }
 
   public SpatialAiQueryResult(String answer, List<String> usedTools, boolean fastPath, long latencyMs, boolean cached) {
-    this(answer, usedTools, fastPath, latencyMs, cached, List.of());
+    this(answer, usedTools, fastPath, latencyMs, cached, List.of(), false);
+  }
+
+  public SpatialAiQueryResult(
+      String answer,
+      List<String> usedTools,
+      boolean fastPath,
+      long latencyMs,
+      boolean cached,
+      List<String> referencedTercCodes
+  ) {
+    this(answer, usedTools, fastPath, latencyMs, cached, referencedTercCodes, false);
   }
 }

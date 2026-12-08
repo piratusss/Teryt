@@ -1,12 +1,20 @@
 package pl.apiraszewski.app.teryt.ai.domain.service;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.timelimiter.TimeLimiter;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
@@ -15,15 +23,28 @@ import pl.apiraszewski.app.teryt.ai.domain.guardrail.TercOutputGuardrail;
 import pl.apiraszewski.app.teryt.ai.domain.model.SpatialAiQueryResult;
 import pl.apiraszewski.app.teryt.ai.tool.TercSpatialTools;
 import pl.apiraszewski.app.teryt.ai.tool.model.TercUnitDetailsDto;
+import pl.apiraszewski.app.teryt.infrastructure.config.AiResilienceConfig;
+import pl.apiraszewski.app.teryt.infrastructure.config.AiResilienceProperties;
 import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
+import pl.apiraszewski.app.teryt.infrastructure.exception.AiServiceUnavailableException;
+import pl.apiraszewski.app.teryt.infrastructure.exception.PromptGuardrailException;
+import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -32,8 +53,10 @@ import java.util.regex.Pattern;
  *   <li>Input guardrails (max length & prompt injection blocking),</li>
  *   <li>FinOps query cache (Caffeine) storing only verified successful answers under normalized query keys,</li>
  *   <li>FinOps fast-path bypassing the LLM for standalone 7-digit TERC codes,</li>
+ *   <li>Resilience4j Circuit Breaker ({@code spatialAiLlm}) + Timeout protection with optional hybrid fallback,</li>
  *   <li>Strict system prompt and per-request audited {@code @Tool} execution,</li>
- *   <li>Zero-hallucination output guardrail blocking unverified 7-digit TERC codes.</li>
+ *   <li>Zero-hallucination output guardrail blocking unverified 7-digit TERC codes,</li>
+ *   <li>LLMOps Micrometer metrics (outcomes, latencies, tool calls, token usage).</li>
  * </ul>
  */
 @Service
@@ -63,10 +86,17 @@ public class SpatialAiOrchestrator {
       """;
 
   private final ChatClient chatClient;
+  @Nullable
+  private final ChatClient fallbackChatClient;
   private final TercSpatialTools tercSpatialTools;
   private final PromptInputGuardrail promptInputGuardrail;
   private final TercOutputGuardrail tercOutputGuardrail;
   private final CacheManager cacheManager;
+  private final SpatialAiMetrics spatialAiMetrics;
+  private final CircuitBreaker circuitBreaker;
+  private final TimeLimiter timeLimiter;
+  private final AiResilienceProperties resilienceProperties;
+  private final ExecutorService llmCallExecutor;
   private final List<ToolCallback> baseToolCallbacks;
 
   public SpatialAiOrchestrator(
@@ -76,35 +106,103 @@ public class SpatialAiOrchestrator {
       TercOutputGuardrail tercOutputGuardrail,
       CacheManager cacheManager
   ) {
+    this(
+        chatClientBuilder,
+        tercSpatialTools,
+        promptInputGuardrail,
+        tercOutputGuardrail,
+        cacheManager,
+        SpatialAiMetrics.noop()
+    );
+  }
+
+  public SpatialAiOrchestrator(
+      ChatClient.Builder chatClientBuilder,
+      TercSpatialTools tercSpatialTools,
+      PromptInputGuardrail promptInputGuardrail,
+      TercOutputGuardrail tercOutputGuardrail,
+      CacheManager cacheManager,
+      SpatialAiMetrics spatialAiMetrics
+  ) {
+    this(
+        chatClientBuilder,
+        tercSpatialTools,
+        promptInputGuardrail,
+        tercOutputGuardrail,
+        cacheManager,
+        spatialAiMetrics,
+        CircuitBreaker.ofDefaults(AiResilienceConfig.SPATIAL_AI_LLM_INSTANCE),
+        TimeLimiter.ofDefaults(AiResilienceConfig.SPATIAL_AI_LLM_INSTANCE),
+        new AiResilienceProperties(),
+        Executors.newVirtualThreadPerTaskExecutor(),
+        null
+    );
+  }
+
+  @Autowired
+  public SpatialAiOrchestrator(
+      ChatClient.Builder chatClientBuilder,
+      TercSpatialTools tercSpatialTools,
+      PromptInputGuardrail promptInputGuardrail,
+      TercOutputGuardrail tercOutputGuardrail,
+      CacheManager cacheManager,
+      SpatialAiMetrics spatialAiMetrics,
+      @Qualifier(AiResilienceConfig.SPATIAL_AI_LLM_INSTANCE) CircuitBreaker circuitBreaker,
+      @Qualifier("spatialAiLlmTimeLimiter") TimeLimiter timeLimiter,
+      AiResilienceProperties resilienceProperties,
+      @Qualifier(AiResilienceConfig.LLM_EXECUTOR_BEAN) ExecutorService llmCallExecutor,
+      @Nullable @Qualifier(AiResilienceConfig.FALLBACK_CHAT_MODEL_BEAN) ChatModel fallbackChatModel
+  ) {
     this.chatClient = chatClientBuilder
         .defaultSystem(SYSTEM_PROMPT)
         .build();
+    this.fallbackChatClient = fallbackChatModel != null
+        ? ChatClient.builder(fallbackChatModel).defaultSystem(SYSTEM_PROMPT).build()
+        : null;
     this.tercSpatialTools = tercSpatialTools;
     this.promptInputGuardrail = promptInputGuardrail;
     this.tercOutputGuardrail = tercOutputGuardrail;
     this.cacheManager = cacheManager;
+    this.spatialAiMetrics = Objects.requireNonNull(spatialAiMetrics, "spatialAiMetrics must not be null");
+    this.circuitBreaker = Objects.requireNonNull(circuitBreaker, "circuitBreaker must not be null");
+    this.timeLimiter = Objects.requireNonNull(timeLimiter, "timeLimiter must not be null");
+    this.resilienceProperties = Objects.requireNonNull(resilienceProperties, "resilienceProperties must not be null");
+    this.llmCallExecutor = Objects.requireNonNull(llmCallExecutor, "llmCallExecutor must not be null");
     this.baseToolCallbacks = List.of(ToolCallbacks.from(tercSpatialTools));
   }
 
   public SpatialAiQueryResult query(String question) {
     long startNanos = System.nanoTime();
-    String validatedQuestion = promptInputGuardrail.validate(question);
+    String validatedQuestion;
+    try {
+      validatedQuestion = promptInputGuardrail.validate(question);
+    } catch (PromptGuardrailException ex) {
+      spatialAiMetrics.recordRequest(SpatialAiMetrics.OUTCOME_INPUT_BLOCKED, SpatialAiMetrics.PATH_LLM);
+      throw ex;
+    }
+
     String cacheKey = normalizeCacheKey(validatedQuestion);
 
+    // Query Cache operates independently of LLM Circuit Breaker state
     CachedQueryEntry cachedEntry = getFromCache(cacheKey);
     if (cachedEntry != null) {
+      long durationNanos = System.nanoTime() - startNanos;
+      spatialAiMetrics.recordRequest(SpatialAiMetrics.OUTCOME_SUCCESS, SpatialAiMetrics.PATH_CACHE);
+      spatialAiMetrics.recordQueryDuration(SpatialAiMetrics.PATH_CACHE, durationNanos);
       log.debug("FinOps AI query cache hit (fastPath={}, tools={})",
           cachedEntry.fastPath(), cachedEntry.usedTools());
       return new SpatialAiQueryResult(
           cachedEntry.answer(),
           cachedEntry.usedTools(),
           cachedEntry.fastPath(),
-          elapsedMillis(startNanos),
+          elapsedMillis(durationNanos),
           true,
-          cachedEntry.referencedTercCodes()
+          cachedEntry.referencedTercCodes(),
+          false
       );
     }
 
+    // FinOps Fast-Path operates independently of LLM Circuit Breaker state
     if (SEVEN_DIGIT_TERC_ONLY_PATTERN.matcher(validatedQuestion).matches()) {
       return executeFastPath(validatedQuestion, cacheKey, startNanos);
     }
@@ -124,6 +222,7 @@ public class SpatialAiOrchestrator {
     String answer;
     List<String> referencedTercCodes = List.of();
     try {
+      spatialAiMetrics.recordToolCall(FAST_PATH_TOOL_NAME);
       TercUnitDetailsDto details = tercSpatialTools.getUnitDetails(tercCode);
       answer = formatUnitDetails(details);
       if (details.tercCode() != null && SEVEN_DIGIT_TERC_ONLY_PATTERN.matcher(details.tercCode()).matches()) {
@@ -133,38 +232,153 @@ public class SpatialAiOrchestrator {
     } catch (IllegalArgumentException ex) {
       log.debug("FinOps fast-path unit lookup did not find tercCode={}: {}", tercCode, ex.getMessage());
       answer = ex.getMessage();
+    } catch (RuntimeException ex) {
+      long durationNanos = System.nanoTime() - startNanos;
+      spatialAiMetrics.recordRequest(SpatialAiMetrics.OUTCOME_ERROR, SpatialAiMetrics.PATH_FAST_PATH);
+      spatialAiMetrics.recordQueryDuration(SpatialAiMetrics.PATH_FAST_PATH, durationNanos);
+      throw ex;
     }
 
-    long latencyMs = elapsedMillis(startNanos);
-    return new SpatialAiQueryResult(answer, usedTools, true, latencyMs, false, referencedTercCodes);
+    long durationNanos = System.nanoTime() - startNanos;
+    spatialAiMetrics.recordRequest(SpatialAiMetrics.OUTCOME_SUCCESS, SpatialAiMetrics.PATH_FAST_PATH);
+    spatialAiMetrics.recordQueryDuration(SpatialAiMetrics.PATH_FAST_PATH, durationNanos);
+    return new SpatialAiQueryResult(
+        answer, usedTools, true, elapsedMillis(durationNanos), false, referencedTercCodes, false);
   }
 
   private SpatialAiQueryResult executeLlmPath(String validatedQuestion, String cacheKey, long startNanos) {
     ToolExecutionAudit audit = new ToolExecutionAudit();
-    ToolCallback[] auditingCallbacks = baseToolCallbacks.stream()
-        .map(delegate -> (ToolCallback) new AuditingToolCallback(delegate, audit, tercOutputGuardrail))
-        .toArray(ToolCallback[]::new);
+    ToolCallback[] primaryCallbacks = createAuditingCallbacks(audit);
 
-    String rawAnswer = chatClient.prompt()
-        .user(validatedQuestion)
-        .tools((Object[]) auditingCallbacks)
-        .call()
-        .content();
+    boolean degraded = false;
+    ChatResponse chatResponse;
+    try {
+      chatResponse = circuitBreaker.executeSupplier(
+          () -> executeWithTimeout(() -> invokeChatClient(chatClient, validatedQuestion, primaryCallbacks))
+      );
+    } catch (RuntimeException primaryFailure) {
+      if (resilienceProperties.isFallbackEnabled() && fallbackChatClient != null) {
+        log.warn("Primary Spatial AI LLM unavailable (circuitState={}, cause={}); routing to fallbackChatModel",
+            circuitBreaker.getState(), primaryFailure.getClass().getSimpleName());
+        audit = new ToolExecutionAudit();
+        ToolCallback[] fallbackCallbacks = createAuditingCallbacks(audit);
+        try {
+          chatResponse = executeWithTimeout(
+              () -> invokeChatClient(fallbackChatClient, validatedQuestion, fallbackCallbacks)
+          );
+          degraded = true;
+        } catch (RuntimeException fallbackFailure) {
+          log.error("Fallback Spatial AI LLM also failed (circuitState={}, cause={})",
+              circuitBreaker.getState(), fallbackFailure.getClass().getSimpleName());
+          recordLlmError(startNanos);
+          throw new AiServiceUnavailableException(
+              AiServiceUnavailableException.DEFAULT_SAFE_MESSAGE, fallbackFailure);
+        }
+      } else {
+        if (primaryFailure instanceof CallNotPermittedException) {
+          log.warn("Spatial AI LLM request rejected because circuit breaker '{}' is OPEN",
+              circuitBreaker.getName());
+        } else {
+          log.error("Primary Spatial AI LLM failed without active fallback (circuitState={}, cause={})",
+              circuitBreaker.getState(), primaryFailure.getClass().getSimpleName());
+        }
+        recordLlmError(startNanos);
+        throw new AiServiceUnavailableException(
+            AiServiceUnavailableException.DEFAULT_SAFE_MESSAGE, primaryFailure);
+      }
+    }
 
+    if (chatResponse != null && chatResponse.getMetadata() != null) {
+      spatialAiMetrics.recordTokenUsage(chatResponse.getMetadata().getUsage());
+    }
+
+    String rawAnswer = extractContent(chatResponse);
     List<String> usedTools = audit.getUsedTools();
     Set<String> observedCodes = audit.getObservedTercCodes();
     TercOutputGuardrail.VerificationResult verification =
         tercOutputGuardrail.verifyWithOutcome(rawAnswer, observedCodes, usedTools);
     List<String> referencedTercCodes = verification.verified() ? verification.verifiedTercCodes() : List.of();
 
+    String outcome;
     if (verification.verified()) {
-      putInCache(cacheKey, new CachedQueryEntry(verification.answer(), usedTools, false, referencedTercCodes));
-    } else {
+      outcome = SpatialAiMetrics.OUTCOME_SUCCESS;
+      if (!degraded) {
+        putInCache(cacheKey, new CachedQueryEntry(verification.answer(), usedTools, false, referencedTercCodes));
+      } else {
+        log.debug("Skipping AI query cache write for degraded fallback response");
+      }
+    } else if (verification.isBlocked()) {
+      outcome = SpatialAiMetrics.OUTCOME_OUTPUT_BLOCKED;
       log.debug("Skipping AI query cache write because output guardrail did not verify the response");
+    } else {
+      outcome = SpatialAiMetrics.OUTCOME_ERROR;
+      log.debug("Skipping AI query cache write because LLM returned an empty response");
     }
 
-    long latencyMs = elapsedMillis(startNanos);
-    return new SpatialAiQueryResult(verification.answer(), usedTools, false, latencyMs, false, referencedTercCodes);
+    long durationNanos = System.nanoTime() - startNanos;
+    spatialAiMetrics.recordRequest(outcome, SpatialAiMetrics.PATH_LLM);
+    spatialAiMetrics.recordQueryDuration(SpatialAiMetrics.PATH_LLM, durationNanos);
+    return new SpatialAiQueryResult(
+        verification.answer(), usedTools, false, elapsedMillis(durationNanos), false, referencedTercCodes, degraded);
+  }
+
+  private ToolCallback[] createAuditingCallbacks(ToolExecutionAudit audit) {
+    return baseToolCallbacks.stream()
+        .map(delegate -> (ToolCallback) new AuditingToolCallback(
+            delegate, audit, tercOutputGuardrail, spatialAiMetrics))
+        .toArray(ToolCallback[]::new);
+  }
+
+  private static ChatResponse invokeChatClient(
+      ChatClient client,
+      String validatedQuestion,
+      ToolCallback[] auditingCallbacks
+  ) {
+    return client.prompt()
+        .user(validatedQuestion)
+        .tools((Object[]) auditingCallbacks)
+        .call()
+        .chatResponse();
+  }
+
+  private ChatResponse executeWithTimeout(Supplier<ChatResponse> supplier) {
+    try {
+      return timeLimiter.executeFutureSupplier(
+          () -> CompletableFuture.supplyAsync(supplier, llmCallExecutor)
+      );
+    } catch (TimeoutException ex) {
+      throw new LlmTimeoutException(
+          "Spatial AI LLM call exceeded timeout of " + timeLimiter.getTimeLimiterConfig().getTimeoutDuration(), ex);
+    } catch (CompletionException | ExecutionException ex) {
+      Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+      if (cause instanceof RuntimeException runtimeException) {
+        throw runtimeException;
+      }
+      throw new IllegalStateException("Spatial AI LLM invocation failed", cause);
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Spatial AI LLM invocation interrupted", ex);
+    } catch (Exception ex) {
+      if (ex instanceof RuntimeException runtimeException) {
+        throw runtimeException;
+      }
+      throw new IllegalStateException("Spatial AI LLM invocation failed", ex);
+    }
+  }
+
+  private void recordLlmError(long startNanos) {
+    long durationNanos = System.nanoTime() - startNanos;
+    spatialAiMetrics.recordRequest(SpatialAiMetrics.OUTCOME_ERROR, SpatialAiMetrics.PATH_LLM);
+    spatialAiMetrics.recordQueryDuration(SpatialAiMetrics.PATH_LLM, durationNanos);
+  }
+
+  private static String extractContent(ChatResponse chatResponse) {
+    if (chatResponse == null
+        || chatResponse.getResult() == null
+        || chatResponse.getResult().getOutput() == null) {
+      return null;
+    }
+    return chatResponse.getResult().getOutput().getText();
   }
 
   private CachedQueryEntry getFromCache(String cacheKey) {
@@ -206,8 +420,14 @@ public class SpatialAiOrchestrator {
     return sb.toString();
   }
 
-  private static long elapsedMillis(long startNanos) {
-    return Math.max(0L, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos));
+  private static long elapsedMillis(long durationNanos) {
+    return Math.max(0L, TimeUnit.NANOSECONDS.toMillis(durationNanos));
+  }
+
+  private static final class LlmTimeoutException extends RuntimeException {
+    private LlmTimeoutException(String message, Throwable cause) {
+      super(message, cause);
+    }
   }
 
   private record CachedQueryEntry(
@@ -251,15 +471,18 @@ public class SpatialAiOrchestrator {
     private final ToolCallback delegate;
     private final ToolExecutionAudit audit;
     private final TercOutputGuardrail outputGuardrail;
+    private final SpatialAiMetrics spatialAiMetrics;
 
     private AuditingToolCallback(
         ToolCallback delegate,
         ToolExecutionAudit audit,
-        TercOutputGuardrail outputGuardrail
+        TercOutputGuardrail outputGuardrail,
+        SpatialAiMetrics spatialAiMetrics
     ) {
       this.delegate = delegate;
       this.audit = audit;
       this.outputGuardrail = outputGuardrail;
+      this.spatialAiMetrics = spatialAiMetrics;
     }
 
     @Override
@@ -274,7 +497,9 @@ public class SpatialAiOrchestrator {
 
     @Override
     public String call(String toolInput) {
-      audit.recordToolUsed(delegate.getToolDefinition().name());
+      String toolName = delegate.getToolDefinition().name();
+      audit.recordToolUsed(toolName);
+      spatialAiMetrics.recordToolCall(toolName);
       String result = delegate.call(toolInput);
       audit.recordObservedCodes(outputGuardrail.extractTercCodesFromToolOutput(result));
       return result;
@@ -282,7 +507,9 @@ public class SpatialAiOrchestrator {
 
     @Override
     public String call(String toolInput, ToolContext toolContext) {
-      audit.recordToolUsed(delegate.getToolDefinition().name());
+      String toolName = delegate.getToolDefinition().name();
+      audit.recordToolUsed(toolName);
+      spatialAiMetrics.recordToolCall(toolName);
       String result = delegate.call(toolInput, toolContext);
       audit.recordObservedCodes(outputGuardrail.extractTercCodesFromToolOutput(result));
       return result;

@@ -1,10 +1,13 @@
 package pl.apiraszewski.app.teryt.ai.domain.guardrail;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import pl.apiraszewski.app.teryt.infrastructure.exception.PromptGuardrailException;
+import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
@@ -74,6 +77,17 @@ public class PromptInputGuardrail {
       )
   );
 
+  private final SpatialAiMetrics spatialAiMetrics;
+
+  public PromptInputGuardrail() {
+    this(SpatialAiMetrics.noop());
+  }
+
+  @Autowired
+  public PromptInputGuardrail(SpatialAiMetrics spatialAiMetrics) {
+    this.spatialAiMetrics = Objects.requireNonNull(spatialAiMetrics, "spatialAiMetrics must not be null");
+  }
+
   /**
    * Validates the raw user question against length and prompt-injection rules.
    *
@@ -83,12 +97,14 @@ public class PromptInputGuardrail {
    */
   public String validate(String question) {
     if (question == null || question.isBlank()) {
+      spatialAiMetrics.recordGuardrailBlock(SpatialAiMetrics.LAYER_INPUT);
       throw new PromptGuardrailException("Zapytanie nie może być puste.");
     }
 
     if (question.length() > MAX_QUESTION_LENGTH) {
       log.warn("INPUT GUARDRAIL BLOCKED: Question length {} exceeds maximum limit {}",
           question.length(), MAX_QUESTION_LENGTH);
+      spatialAiMetrics.recordGuardrailBlock(SpatialAiMetrics.LAYER_INPUT);
       throw new PromptGuardrailException(
           "Zapytanie przekracza maksymalną dozwoloną długość " + MAX_QUESTION_LENGTH + " znaków."
       );
@@ -101,6 +117,7 @@ public class PromptInputGuardrail {
       if (rule.pattern().matcher(normalized).find()) {
         log.warn("INPUT GUARDRAIL BLOCKED: Potential prompt injection detected (rule={}, length={})",
             rule.name(), trimmed.length());
+        spatialAiMetrics.recordGuardrailBlock(SpatialAiMetrics.LAYER_INPUT);
         throw new PromptGuardrailException(
             "Zapytanie zostało odrzucone ze względów bezpieczeństwa (wykryto próbę manipulacji instrukcjami)."
         );

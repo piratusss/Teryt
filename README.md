@@ -1,6 +1,6 @@
 # Teryt — Serwis Danych Terytorialnych i Adresowych / Territorial and Address Data Service
 
-[![Version](https://img.shields.io/badge/version-1.4.2-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](CHANGELOG.md)
 [![Java 25](https://img.shields.io/badge/Java-25-orange.svg)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Spring AI](https://img.shields.io/badge/Spring%20AI-2.1.0-purple.svg)](https://spring.io/projects/spring-ai)
@@ -14,6 +14,7 @@
   * [Architektura AI (C4 Container & ADR)](#architektura-ai-c4-container--adr)
   * [Podłączenie klienta MCP (Claude Desktop / Cursor / Roo Code)](#podłączenie-klienta-mcp-claude-desktop--cursor--roo-code)
   * [Interaktywne Demo (Spatial AI + Mapa Leaflet)](#interaktywne-demo-spatial-ai--mapa-leaflet)
+  * [Obserwowalność AI (Prometheus & Grafana)](#obserwowalność-ai-prometheus--grafana)
   * [Wersje i historia zmian](#wersje-i-historia-zmian)
     * [Wersja 1.0.0 (Wydanie bazowe)](#wersja-100-wydanie-bazowe)
     * [Wersja 1.1.0 (Optymalizacje, Temporal TERC & Security)](#wersja-110-optymalizacje-temporal-terc--security)
@@ -22,6 +23,7 @@
     * [Wersja 1.4.0 (Spatial AI, pgvector, Deterministyczne @Tool, Guardrails & Eval)](#wersja-140-spatial-ai-pgvector-deterministyczne-tool-guardrails--eval)
     * [Wersja 1.4.1 (Rate Limiting OWASP LLM10 & FinOps Query Cache)](#wersja-141-rate-limiting-owasp-llm10--finops-query-cache)
     * [Wersja 1.4.2 (MCP Server, Hybrid Search RRF & Mapa AI)](#wersja-142-mcp-server-hybrid-search-rrf--mapa-ai)
+    * [Wersja 1.5.0 (Obserwowalność LLMOps Prometheus/Grafana & Resilience4j Circuit Breaker)](#wersja-150-obserwowalność-llmops-prometheusgrafana--resilience4j-circuit-breaker)
   * [Wymagania systemowe](#wymagania-systemowe)
   * [Uruchomienie projektu](#uruchomienie-projektu)
     * [Tryb AI: local vs cloud](#tryb-ai-local-vs-cloud)
@@ -39,6 +41,7 @@
     * [Version 1.4.0 (Spatial AI, pgvector, Deterministic @Tool, Guardrails & Eval)](#version-140-spatial-ai-pgvector-deterministic-tool-guardrails--eval)
     * [Version 1.4.1 (OWASP LLM10 Rate Limiting & FinOps Query Cache)](#version-141-owasp-llm10-rate-limiting--finops-query-cache)
     * [Version 1.4.2 (MCP Server, Hybrid Search RRF & Interactive AI Map)](#version-142-mcp-server-hybrid-search-rrf--interactive-ai-map)
+    * [Version 1.5.0 (LLMOps Prometheus/Grafana Observability & Resilience4j Circuit Breaker)](#version-150-llmops-prometheusgrafana-observability--resilience4j-circuit-breaker)
   * [Prerequisites](#prerequisites)
   * [Getting Started](#getting-started)
   * [API Endpoints & Usage](#api-endpoints--usage)
@@ -113,10 +116,11 @@ Projekt podzielony jest na spójne moduły domenowe:
 - **Interaktywne demo UI**: statyczna strona [`ai-map.html`](src/main/resources/static/ai-map.html) (Leaflet 1.9.4 + OpenStreetMap + uproszczone granice GeoJSON z PostGIS)
 - **Migracje bazy danych**: Flyway
 - **Bezpieczeństwo**: Spring Security (stateless HTTP Basic / reguły RBAC + opcjonalny `McpApiKeyAuthenticationFilter` z rolą `ROLE_MCP_CLIENT`) + Bucket4j 8.23.0 (per-IP rate limiting OWASP LLM10 dla `POST /api/ai/query`)
+- **Odporność (Resilience)**: Resilience4j 2.3.0 (`CircuitBreaker` + `TimeLimiter` na Virtual Threads Java 25, kontrolowany HTTP `503` oraz opcjonalny fallback hybrydowy do lokalnej Ollamy przy zachowaniu dostępności Cache i Fast-Path)
 - **Pamięć podręczna (Cache)**: Spring Cache + Caffeine (w tym dedykowany FinOps Query Cache `aiQuery`: TTL 15 min, max 1000 wpisów)
 - **Mapowanie obiektów**: MapStruct 1.6.3 + Lombok
 - **Dokumentacja API**: SpringDoc OpenAPI (Swagger UI v3)
-- **Metryki i monitoring**: Spring Boot Actuator + Micrometer Prometheus
+- **Metryki i monitoring**: Spring Boot Actuator + Micrometer Prometheus (`SpatialAiMetrics`, metryki Resilience4j) + gotowy dashboard Grafana ([`docs/monitoring/grafana-spatial-ai-dashboard.json`](docs/monitoring/grafana-spatial-ai-dashboard.json))
 - **Konteneryzacja**: Multi-stage Dockerfile, Docker Compose
 - **Testy**: JUnit 5, Mockito, Testcontainers (PostgreSQL), ArchUnit (testy architektury warstwowej), JaCoCo, AI Eval (`@Tag("ai-eval")`)
 
@@ -209,6 +213,8 @@ Szczegółowe uzasadnienie kluczowych decyzji projektowych w katalogu [`docs/adr
 - [ADR-004: Ochrona OWASP LLM10 — Rate Limiting per IP (`Bucket4j`) i FinOps Query Cache (`Caffeine`)](docs/adr/004-owasp-llm10-rate-limiting-and-caching.md)
 - [ADR-005: Udostępnienie narzędzi przestrzennych PostGIS przez serwer MCP (Model Context Protocol)](docs/adr/005-mcp-server-for-spatial-tools.md)
 - [ADR-006: Hybrid Search z Reciprocal Rank Fusion (RRF) łączący `pgvector` i `pg_trgm` w PostgreSQL](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md)
+- [ADR-007: Obserwowalność LLMOps i FinOps oparta o dedykowane metryki Prometheus oraz dashboard Grafana](docs/adr/007-llmops-observability-prometheus-grafana.md)
+- [ADR-008: Odporność warstwy AI — Resilience4j Circuit Breaker, Timeout i Graceful Degradation](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md)
 
 ---
 
@@ -278,10 +284,35 @@ Po uruchomieniu aplikacji dostępny jest gotowy, publiczny interfejs webowy (bez
 
 👉 **`http://localhost:8080/ai-map.html`**
 
+![Spatial AI Map Demo](docs/assets/ai-map-demo.gif)
+
 ### Jak działa demo?
-1. **Panel czatu (lewa strona)** wysyła zapytania w języku naturalnym lub samodzielne 7-cyfrowe kody TERC na endpoint `POST /api/ai/query` oraz prezentuje metryki wykonania (`fastPath`, `cached`, `latencyMs`, `usedTools`) i dedykowane komunikaty dla `400` (Input Guardrail), `429` (Rate Limit z odliczaniem `Retry-After`) oraz blokad Output Guardrail.
+1. **Panel czatu (lewa strona)** wysyła zapytania w języku naturalnym lub samodzielne 7-cyfrowe kody TERC na endpoint `POST /api/ai/query` oraz prezentuje metryki wykonania (`fastPath`, `cached`, `latencyMs`, `usedTools`) i dedykowane komunikaty dla `400` (Input Guardrail), `429` (Rate Limit z odliczaniem `Retry-After`), `503` (niedostępność dostawcy LLM / otwarty Circuit Breaker) oraz blokad Output Guardrail.
 2. **Zweryfikowane kody `referencedTercCodes`**: backend (`TercOutputGuardrail.verifyWithOutcome` / fast-path w `SpatialAiOrchestrator`) dołącza do odpowiedzi JSON tablicę `referencedTercCodes` zawierającą wyłącznie zweryfikowane 7-cyfrowe kody TERC występujące w odpowiedzi. W treści odpowiedzi kody te stają się klikalnymi chipami przybliżającymi mapę do wybranej jednostki.
 3. **Automatyczne renderowanie granic na mapie Leaflet (prawa strona)**: dla każdego kodu z `referencedTercCodes` przeglądarka pobiera równolegle uproszczone granice GeoJSON z **`GET /v1/border/{tercCode}?simplify=0.005`** (`ST_SimplifyPreserveTopology`), nanosi kolorowe poligony z markerami centroidów i popupami (nazwa, kod TERC, powiat, województwo, centroid) oraz automatycznie dopasowuje widok (`fitBounds`).
+
+---
+
+## Obserwowalność AI (Prometheus & Grafana)
+
+Warstwa Spatial AI publikuje dedykowane metryki **LLMOps / FinOps** przez komponent [`SpatialAiMetrics`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/metrics/SpatialAiMetrics.java) oraz metryki odporności **Resilience4j** (`TaggedCircuitBreakerMetrics`, `TaggedTimeLimiterMetrics`) pod endpointem **`/actuator/prometheus`** (chronionym rolą `ROLE_ADMIN`).
+
+### Kluczowe metryki Prometheus
+| Metryka | Typ | Etykiety (niska kardynalność) | Zastosowanie |
+|---|---|---|---|
+| `teryt_ai_requests_total` | Counter | `outcome` (`success`, `input_blocked`, `output_blocked`, `rate_limited`, `error`), `path` (`llm`, `fast_path`, `cache`) | Ruch, skuteczność oraz wskaźnik **FinOps LLM Bypass Ratio** (`cache` + `fast_path` vs `llm`) |
+| `teryt_ai_guardrail_blocks_total` | Counter | `layer` (`input`, `output`, `rate_limit`) | Alertowanie na próby prompt injection, blokady halucynacji (Zero-Hallucination) i przekroczenia limitu OWASP LLM10 |
+| `teryt_ai_tool_calls_total` | Counter | `tool` (`searchTercSemantic`, `getUnitDetails`, `findUnitsInRadius`, `findAdjacentUnits`) | Profil użycia deterministycznych narzędzi `@Tool` (LLM + Fast-Path) |
+| `teryt_ai_query_duration_seconds` | Timer | `path` (`llm`, `fast_path`, `cache`), kwantyle `0.5`, `0.95`, `0.99` | Latencja **`p50` / `p95` / `p99`** w rozbiciu na ścieżkę wykonania |
+| `teryt_ai_tokens_total` | Counter | `type` (`prompt`, `completion`) | Zużycie tokenów raportowane przez dostawcę LLM (FinOps) |
+| `resilience4j_circuitbreaker_*` / `resilience4j_timelimiter_*` | Gauge / Counter | `name="spatialAiLlm"`, `state` / `kind` | Stan bezpiecznika (`CLOSED`/`OPEN`/`HALF_OPEN`), wskaźnik awarii i timeouty wywołań LLM |
+
+### Gotowy dashboard Grafana
+W repozytorium znajduje się gotowy do zaimportowania szablon dashboardu (*Teryt — Spatial AI LLMOps & FinOps*, 10 paneli z parametrami `$datasource` i `$instance`):
+
+📊 **[`docs/monitoring/grafana-spatial-ai-dashboard.json`](docs/monitoring/grafana-spatial-ai-dashboard.json)**
+
+Szczegółowe uzasadnienie architektury telemetrii i odporności znajduje się w [ADR-007](docs/adr/007-llmops-observability-prometheus-grafana.md) oraz [ADR-008](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md).
 
 ---
 
@@ -515,6 +546,28 @@ Po uruchomieniu aplikacji dostępny jest gotowy, publiczny interfejs webowy (bez
 
 #### 📐 Dokumentacja architektoniczna (ADR-004 – ADR-006)
 - Utworzono dokumenty [`ADR-004`](docs/adr/004-owasp-llm10-rate-limiting-and-caching.md), [`ADR-005`](docs/adr/005-mcp-server-for-spatial-tools.md) oraz [`ADR-006`](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md) i zaktualizowano diagram C4 (Container), konfigurację klientów MCP oraz instrukcję demo.
+
+---
+
+### Wersja 1.5.0 (Obserwowalność LLMOps Prometheus/Grafana & Resilience4j Circuit Breaker)
+*Wydanie wprowadzające produkcyjną obserwowalność LLMOps/FinOps (Micrometer Prometheus + gotowy dashboard Grafany) oraz odporność warstwy LLM opartą o Resilience4j (`CircuitBreaker` + `TimeLimiter` + Graceful Degradation).*
+
+#### 📊 Obserwowalność LLMOps / FinOps (Prometheus & Grafana)
+- Nowy komponent [`SpatialAiMetrics`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/metrics/SpatialAiMetrics.java) publikujący pod `/actuator/prometheus` 5 dedykowanych metryk o niskiej kardynalności:
+  - `teryt_ai_requests_total{outcome, path}` (`success`, `input_blocked`, `output_blocked`, `rate_limited`, `error` × `llm`, `fast_path`, `cache`),
+  - `teryt_ai_guardrail_blocks_total{layer}` (`input`, `output`, `rate_limit`),
+  - `teryt_ai_tool_calls_total{tool}` (audyt wywołań `@Tool` w ścieżce LLM i Fast-Path),
+  - `teryt_ai_query_duration_seconds{path}` z percentylami `p50` / `p95` / `p99`,
+  - `teryt_ai_tokens_total{type}` (`prompt`, `completion`).
+- Zintegrowano instrumentację w `SpatialAiOrchestrator`, `PromptInputGuardrail`, `TercOutputGuardrail` oraz `AiRateLimitInterceptor`, a także dodano gotowy dashboard Grafany [`docs/monitoring/grafana-spatial-ai-dashboard.json`](docs/monitoring/grafana-spatial-ai-dashboard.json) (10 paneli LLMOps/FinOps).
+
+#### 🛡️ Odporność AI — Resilience4j Circuit Breaker, Timeout i Graceful Degradation
+- Dodano moduły **Resilience4j `2.3.0`** (`resilience4j-circuitbreaker`, `resilience4j-timelimiter`, `resilience4j-micrometer`) oraz konfigurację [`AiResilienceConfig`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/AiResilienceConfig.java) i [`AiResilienceProperties`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/AiResilienceProperties.java) dla instancji `spatialAiLlm` (okno `10`, min. `5` wywołań, próg awarii `50%`, `OPEN` `30s`, `3` wywołania w `HALF_OPEN`, timeout `45s` na Virtual Threads Java 25 `spatialAiLlmExecutor`, eksport metryk Resilience4j do Prometheusa).
+- **Ciągłość działania FinOps przy otwartym bezpieczniku:** `Query Cache` (`aiQuery`) oraz `Fast-Path` (7-cyfrowy kod TERC) działają całkowicie niezależnie od stanu `CircuitBreaker` i nadal zwracają HTTP `200 OK`, gdy dostawca LLM jest niedostępny.
+- **Kontrolowany HTTP `503` i opcjonalny fallback hybrydowy:** wprowadzono wyjątek [`AiServiceUnavailableException`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/exception/AiServiceUnavailableException.java) (mapowany w `AppExceptionHandler` na HTTP `503 Service Unavailable` z bezpiecznym komunikatem użytkownika) oraz opcjonalny `fallbackChatModel` Ollama (`ai.resilience.ollama-fallback-enabled=true`, `defaultCandidate=false`), oznaczający odpowiedzi flagą `degraded: true` w `SpatialAiQueryResponse` (z pełną weryfikacją `TercOutputGuardrail` i bez zapisu do cache `aiQuery`).
+
+#### 📐 Dokumentacja architektoniczna (ADR-007 – ADR-008)
+- Dodano dokumenty [`ADR-007`](docs/adr/007-llmops-observability-prometheus-grafana.md) (obserwowalność Prometheus & Grafana) oraz [`ADR-008`](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md) (Resilience4j Circuit Breaker i Graceful Degradation), zaktualizowano `README.md`, `AGENTS.md`, `OpenApiConfig` i wersję serwera MCP (`1.5.0`).
 
 ---
 
@@ -797,13 +850,14 @@ Key problems solved:
 - **Interactive Demo UI**: static [`ai-map.html`](src/main/resources/static/ai-map.html) (Leaflet 1.9.4 + OpenStreetMap + simplified GeoJSON borders)
 - **Database Migrations**: Flyway
 - **Security**: Spring Security (Stateless, HTTP Basic, Role-based access control + optional `McpApiKeyAuthenticationFilter` granting `ROLE_MCP_CLIENT`) + Bucket4j 8.23.0 (OWASP LLM10 per-IP rate limiting for `POST /api/ai/query`)
+- **Resilience**: Resilience4j 2.3.0 (`CircuitBreaker` + `TimeLimiter` on Java 25 Virtual Threads, controlled HTTP `503`, optional hybrid local Ollama fallback while keeping Query Cache & Fast-Path available)
 - **Caching**: Spring Cache with Caffeine Cache Manager (including dedicated FinOps `aiQuery` cache: 15-min TTL, max 1000 entries)
 - **Object Mapping**: MapStruct 1.6.3 & Lombok
 - **API Documentation**: SpringDoc OpenAPI (Swagger UI v3)
-- **Observability**: Spring Boot Actuator & Micrometer Prometheus
+- **Observability**: Spring Boot Actuator, Micrometer Prometheus (`SpatialAiMetrics`, Resilience4j metrics), and a ready-to-import Grafana dashboard ([`docs/monitoring/grafana-spatial-ai-dashboard.json`](docs/monitoring/grafana-spatial-ai-dashboard.json))
 - **Containerization**: Multi-stage Dockerfile, Docker Compose
 - **Testing**: JUnit 5, Mockito, Testcontainers (PostgreSQL), ArchUnit (architecture boundary rules), JaCoCo, AI Eval (`@Tag("ai-eval")`)
-- **Architecture Decision Records**: [`docs/adr/`](docs/adr/) (`001`, `002`, `003`, `004`, `005`, `006`)
+- **Architecture Decision Records**: [`docs/adr/`](docs/adr/) (`001`, `002`, `003`, `004`, `005`, `006`, `007`, `008`)
 
 ---
 
@@ -985,6 +1039,21 @@ Key problems solved:
   - Added public static frontend [`src/main/resources/static/ai-map.html`](src/main/resources/static/ai-map.html) (`http://localhost:8080/ai-map.html`) powered by Leaflet 1.9.4 + OpenStreetMap, automatically rendering simplified GeoJSON polygons from `GET /v1/border/{tercCode}?simplify=0.005` for every verified code in `referencedTercCodes`.
 - **Architecture Documentation (`ADR-004`–`ADR-006`)**:
   - Added [`ADR-004`](docs/adr/004-owasp-llm10-rate-limiting-and-caching.md), [`ADR-005`](docs/adr/005-mcp-server-for-spatial-tools.md), and [`ADR-006`](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md), updated the C4 Container diagram, and added MCP client JSON snippets & interactive map demo documentation.
+
+---
+
+### Version 1.5.0 (LLMOps Prometheus/Grafana Observability & Resilience4j Circuit Breaker)
+*Production-readiness release introducing dedicated LLMOps/FinOps Prometheus telemetry, a ready-to-import Grafana dashboard, and Resilience4j Circuit Breaker / TimeLimiter protection with graceful degradation.*
+
+- **LLMOps / FinOps Observability (Prometheus & Grafana)**:
+  - Added [`SpatialAiMetrics`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/metrics/SpatialAiMetrics.java) exposing 5 low-cardinality Micrometer/Prometheus metrics under `/actuator/prometheus`: `teryt_ai_requests_total{outcome, path}`, `teryt_ai_guardrail_blocks_total{layer}`, `teryt_ai_tool_calls_total{tool}`, `teryt_ai_query_duration_seconds{path}` (with `p50`/`p95`/`p99` percentiles), and `teryt_ai_tokens_total{type}` (`prompt`/`completion`).
+  - Instrumented `SpatialAiOrchestrator`, `PromptInputGuardrail`, `TercOutputGuardrail`, and `AiRateLimitInterceptor`, and bundled a 10-panel Grafana dashboard at [`docs/monitoring/grafana-spatial-ai-dashboard.json`](docs/monitoring/grafana-spatial-ai-dashboard.json).
+- **Resilience4j Circuit Breaker, Timeout & Graceful Degradation**:
+  - Added **Resilience4j `2.3.0`** (`resilience4j-circuitbreaker`, `resilience4j-timelimiter`, `resilience4j-micrometer`) configured via [`AiResilienceConfig`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/AiResilienceConfig.java) and [`AiResilienceProperties`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/AiResilienceProperties.java) for `spatialAiLlm` (`sliding-window-size=10`, `minimum-number-of-calls=5`, `failure-rate-threshold=50%`, `wait-duration-in-open-state=30s`, `3` half-open calls, `45s` timeout on Java 25 Virtual Threads `spatialAiLlmExecutor`, Micrometer metrics binding).
+  - **FinOps continuity while circuit breaker is `OPEN`**: Query Cache (`aiQuery`) and 7-digit TERC Fast-Path bypass the LLM circuit breaker and continue serving HTTP `200 OK` responses during upstream AI provider outages.
+  - **Controlled HTTP `503` & optional hybrid Ollama fallback**: added [`AiServiceUnavailableException`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/exception/AiServiceUnavailableException.java) mapped centrally in `AppExceptionHandler` to HTTP `503 Service Unavailable` with a safe user-facing message, plus optional `fallbackChatModel` (`ai.resilience.ollama-fallback-enabled=true`, `defaultCandidate=false`) returning `degraded: true` in `SpatialAiQueryResponse` (still verified by `TercOutputGuardrail` and intentionally excluded from `aiQuery` cache).
+- **Architecture Documentation (`ADR-007`–`ADR-008`)**:
+  - Added [`ADR-007`](docs/adr/007-llmops-observability-prometheus-grafana.md) and [`ADR-008`](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md), updated `README.md`, `AGENTS.md`, `OpenApiConfig`, and MCP server version (`1.5.0`).
 
 ---
 

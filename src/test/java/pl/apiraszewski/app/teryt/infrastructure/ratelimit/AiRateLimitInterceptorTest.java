@@ -1,5 +1,7 @@
 package pl.apiraszewski.app.teryt.infrastructure.ratelimit;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.http.HttpHeaders;
@@ -14,6 +16,7 @@ import pl.apiraszewski.app.teryt.ai.endpoint.SpatialAiController;
 import pl.apiraszewski.app.teryt.infrastructure.config.AiRateLimitProperties;
 import pl.apiraszewski.app.teryt.infrastructure.exception.AppExceptionHandler;
 import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
+import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 
 import java.time.Duration;
 import java.util.List;
@@ -21,6 +24,8 @@ import java.util.List;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -102,7 +107,10 @@ class AiRateLimitInterceptorTest {
         new SpatialAiQueryResult("Warszawa (kod TERC: 1465011)", List.of("getUnitDetails"), true, 5L, false)
     );
 
-    AiRateLimitInterceptor interceptor = new AiRateLimitInterceptor(defaultProperties(10, 2));
+    SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+    SpatialAiMetrics metrics = new SpatialAiMetrics(meterRegistry);
+
+    AiRateLimitInterceptor interceptor = new AiRateLimitInterceptor(defaultProperties(10, 2), metrics);
     MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new SpatialAiController(orchestrator))
         .addInterceptors(interceptor)
         .setControllerAdvice(new AppExceptionHandler(new StaticMessageSource()))
@@ -116,6 +124,8 @@ class AiRateLimitInterceptorTest {
           .andExpect(status().isOk());
     }
 
+    assertNull(meterRegistry.find(SpatialAiMetrics.METRIC_GUARDRAIL_BLOCKS).counter());
+
     mockMvc.perform(post("/api/ai/query")
             .header("X-Forwarded-For", "203.0.113.77, 10.0.0.1")
             .contentType(MediaType.APPLICATION_JSON)
@@ -125,6 +135,19 @@ class AiRateLimitInterceptorTest {
         .andExpect(jsonPath("$.code").value(429))
         .andExpect(jsonPath("$.message", notNullValue()))
         .andExpect(jsonPath("$.uuid", notNullValue()));
+
+    Counter blockCounter = meterRegistry.find(SpatialAiMetrics.METRIC_GUARDRAIL_BLOCKS)
+        .tag(SpatialAiMetrics.TAG_LAYER, SpatialAiMetrics.LAYER_RATE_LIMIT)
+        .counter();
+    assertNotNull(blockCounter);
+    assertEquals(1.0, blockCounter.count());
+
+    Counter requestCounter = meterRegistry.find(SpatialAiMetrics.METRIC_REQUESTS)
+        .tag(SpatialAiMetrics.TAG_OUTCOME, SpatialAiMetrics.OUTCOME_RATE_LIMITED)
+        .tag(SpatialAiMetrics.TAG_PATH, SpatialAiMetrics.PATH_LLM)
+        .counter();
+    assertNotNull(requestCounter);
+    assertEquals(1.0, requestCounter.count());
   }
 
   private static AiRateLimitProperties defaultProperties(long rpm, long burst) {

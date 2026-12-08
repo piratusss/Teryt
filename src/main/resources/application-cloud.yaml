@@ -35,3 +35,11 @@ spring:
     #     api-key: ${AI_CLOUD_API_KEY:${GEMINI_API_KEY:}}
     #     chat:
     #       model: ${AI_CLOUD_CHAT_MODEL:gemini-4-hydrogen}
+
+# Optional hybrid resilience: set AI_RESILIENCE_OLLAMA_FALLBACK_ENABLED=true to automatically
+# fall back from the cloud LLM to a local Ollama instance (configured via OLLAMA_BASE_URL)
+# whenever the cloud API fails or the spatialAiLlm Circuit Breaker is OPEN.
+ai:
+  resilience:
+    fallback-enabled: ${AI_RESILIENCE_FALLBACK_ENABLED:true}
+    ollama-fallback-enabled: ${AI_RESILIENCE_OLLAMA_FALLBACK_ENABLED:false}
