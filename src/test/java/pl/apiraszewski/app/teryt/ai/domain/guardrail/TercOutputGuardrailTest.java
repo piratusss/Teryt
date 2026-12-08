@@ -91,4 +91,25 @@ class TercOutputGuardrailTest {
     assertEquals(TercOutputGuardrail.EMPTY_MODEL_RESPONSE_MESSAGE, verified);
     assertTrue(verified.contains("TERC"));
   }
+
+  @Test
+  void verifyWithOutcomeShouldDistinguishVerifiedAndBlockedResponses() {
+    TercOutputGuardrail.VerificationResult ok = guardrail.verifyWithOutcome(
+        "Warszawa ma kod 1465011.", Set.of("1465011"), List.of("getUnitDetails")
+    );
+    assertTrue(ok.verified());
+    assertEquals("Warszawa ma kod 1465011.", ok.answer());
+
+    TercOutputGuardrail.VerificationResult blocked = guardrail.verifyWithOutcome(
+        "Zmyślony kod 1499999.", Set.of("1465011"), List.of("getUnitDetails")
+    );
+    org.junit.jupiter.api.Assertions.assertFalse(blocked.verified());
+    assertEquals(TercOutputGuardrail.VERIFICATION_BLOCKED_MESSAGE, blocked.answer());
+
+    TercOutputGuardrail.VerificationResult empty = guardrail.verifyWithOutcome(
+        "   ", Set.of(), List.of()
+    );
+    org.junit.jupiter.api.Assertions.assertFalse(empty.verified());
+    assertEquals(TercOutputGuardrail.EMPTY_MODEL_RESPONSE_MESSAGE, empty.answer());
+  }
 }

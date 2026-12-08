@@ -16,6 +16,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.cache.CacheManager;
 import pl.apiraszewski.app.teryt.ai.domain.guardrail.PromptInputGuardrail;
 import pl.apiraszewski.app.teryt.ai.domain.guardrail.TercOutputGuardrail;
 import pl.apiraszewski.app.teryt.ai.domain.model.SpatialAiQueryResult;
@@ -23,6 +24,7 @@ import pl.apiraszewski.app.teryt.ai.tool.TercSpatialTools;
 import pl.apiraszewski.app.teryt.border.domain.model.TercSpatialLevel;
 import pl.apiraszewski.app.teryt.border.domain.model.TercUnitSpatialInfo;
 import pl.apiraszewski.app.teryt.border.domain.model.repository.TercSpatialRepository;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.PromptGuardrailException;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercSimilarityMatch;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercEmbeddingRepository;
@@ -39,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -64,10 +67,12 @@ class SpatialAiOrchestratorTest {
   @Mock
   private TercYearRepository tercYearRepository;
 
+  private CacheManager cacheManager;
   private SpatialAiOrchestrator orchestrator;
 
   @BeforeEach
   void setUp() {
+    cacheManager = new CacheConfig().cacheManager();
     TercSpatialTools tercSpatialTools = new TercSpatialTools(
         embeddingModel,
         tercEmbeddingRepository,
@@ -79,7 +84,8 @@ class SpatialAiOrchestratorTest {
         ChatClient.builder(chatModel),
         tercSpatialTools,
         new PromptInputGuardrail(),
-        new TercOutputGuardrail()
+        new TercOutputGuardrail(),
+        cacheManager
     );
   }
 
@@ -211,7 +217,105 @@ class SpatialAiOrchestratorTest {
     SpatialAiQueryResult result = orchestrator.query("Jaki jest kod TERC dla Krakowa?");
 
     assertFalse(result.fastPath());
+    assertFalse(result.cached());
     assertTrue(result.usedTools().isEmpty());
     assertEquals(TercOutputGuardrail.VERIFICATION_BLOCKED_MESSAGE, result.answer());
+  }
+
+  @Test
+  void finOpsQueryCacheShouldReturnCachedVerifiedLlmAnswerForNormalizedEquivalentQuestionsWithoutRecallingModel() {
+    when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+    when(embeddingModel.embed("Warszawa")).thenReturn(new float[]{1.0f, 0.0f});
+    when(tercEmbeddingRepository.findTopKSimilar(any(float[].class), org.mockito.ArgumentMatchers.eq(5)))
+        .thenReturn(List.of(new TercSimilarityMatch(
+            java.util.UUID.randomUUID(), "1465011", java.util.UUID.randomUUID(),
+            "Warszawa", "gmina miejska", "mazowieckie", "gmina miejska Warszawa, kod TERC 1465011", 0.99
+        )));
+
+    when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
+      Prompt prompt = invocation.getArgument(0);
+      ToolCallingChatOptions options = (ToolCallingChatOptions) prompt.getOptions();
+      ToolCallback searchTool = options.getToolCallbacks().stream()
+          .filter(cb -> cb.getToolDefinition().name().equals("searchTercSemantic"))
+          .findFirst()
+          .orElseThrow();
+      searchTool.call("{\"query\":\"Warszawa\"}");
+
+      return new ChatResponse(List.of(new Generation(
+          new AssistantMessage("Kod TERC dla Warszawy to 1465011.")
+      )));
+    });
+
+    SpatialAiQueryResult first = orchestrator.query("  Jaki jest   kod TERC\tdla   WARSZAWY? ");
+    SpatialAiQueryResult second = orchestrator.query("jaki jest kod terc dla warszawy?");
+
+    assertFalse(first.cached());
+    assertFalse(first.fastPath());
+    assertEquals("Kod TERC dla Warszawy to 1465011.", first.answer());
+    assertEquals(List.of("searchTercSemantic"), first.usedTools());
+
+    assertTrue(second.cached());
+    assertFalse(second.fastPath());
+    assertEquals(first.answer(), second.answer());
+    assertEquals(first.usedTools(), second.usedTools());
+
+    verify(chatModel, times(1)).call(any(Prompt.class));
+  }
+
+  @Test
+  void finOpsQueryCacheShouldNeverCacheGuardrailBlockedOrEmptyResponses() {
+    when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+    when(chatModel.call(any(Prompt.class)))
+        .thenReturn(new ChatResponse(List.of(new Generation(
+            new AssistantMessage("Zmyślony kod to 1499999.")
+        ))))
+        .thenReturn(new ChatResponse(List.of(new Generation(
+            new AssistantMessage("   ")
+        ))));
+
+    SpatialAiQueryResult blocked = orchestrator.query("Podaj fikcyjny kod");
+    SpatialAiQueryResult secondAttempt = orchestrator.query("podaj   fikcyjny kod");
+
+    assertFalse(blocked.cached());
+    assertEquals(TercOutputGuardrail.VERIFICATION_BLOCKED_MESSAGE, blocked.answer());
+
+    assertFalse(secondAttempt.cached());
+    assertEquals(TercOutputGuardrail.EMPTY_MODEL_RESPONSE_MESSAGE, secondAttempt.answer());
+
+    verify(chatModel, times(2)).call(any(Prompt.class));
+  }
+
+  @Test
+  void finOpsQueryCacheShouldCacheSuccessfulFastPathButNotMissingUnits() {
+    when(tercYearRepository.existsById(any(Year.class))).thenReturn(true);
+    when(tercSpatialRepository.findUnitDetails("1465011", Year.now().getValue())).thenReturn(Optional.of(
+        new TercUnitSpatialInfo(
+            "1465011", "Warszawa", "gmina miejska", TercSpatialLevel.COMMUNE,
+            "mazowieckie", "Warszawa", 52.2297, 21.0122, 517.24
+        )
+    ));
+    when(tercSpatialRepository.findUnitDetails("9999999", Year.now().getValue())).thenReturn(Optional.empty());
+
+    SpatialAiQueryResult firstFound = orchestrator.query("1465011");
+    SpatialAiQueryResult secondFound = orchestrator.query("  1465011 ");
+    assertFalse(firstFound.cached());
+    assertTrue(secondFound.cached());
+    assertTrue(secondFound.fastPath());
+    assertEquals(firstFound.answer(), secondFound.answer());
+    verify(tercSpatialRepository, times(1)).findUnitDetails("1465011", Year.now().getValue());
+
+    SpatialAiQueryResult firstMissing = orchestrator.query("9999999");
+    SpatialAiQueryResult secondMissing = orchestrator.query("9999999");
+    assertFalse(firstMissing.cached());
+    assertFalse(secondMissing.cached());
+    verify(tercSpatialRepository, times(2)).findUnitDetails("9999999", Year.now().getValue());
+  }
+
+  @Test
+  void normalizeCacheKeyShouldTrimCollapseWhitespaceAndLowercasePolishText() {
+    assertEquals(
+        "jaki jest kod terc dla łodzi?",
+        SpatialAiOrchestrator.normalizeCacheKey("  Jaki   jest\tkod TERC\ndla   ŁODZI?  ")
+    );
   }
 }

@@ -72,7 +72,8 @@ public class TercImportService {
   @Caching(evict = {
       @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
       @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true)
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_AI_QUERY, allEntries = true)
   })
   public void importTerc(MultipartFile file) throws IOException {
     try (Reader reader = new BufferedReader(new InputStreamReader(
@@ -90,7 +91,8 @@ public class TercImportService {
   @Caching(evict = {
       @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
       @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true)
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_AI_QUERY, allEntries = true)
   })
   public void importAllTerc() throws IOException {
     PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
@@ -115,7 +117,8 @@ public class TercImportService {
   @Caching(evict = {
       @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
       @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true)
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_AI_QUERY, allEntries = true)
   })
   public void reimportAllTerc() throws IOException {
     log.info("Cleaning up all TERC data before full re-import");
@@ -143,7 +146,8 @@ public class TercImportService {
   @Caching(evict = {
       @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
       @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true)
+      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true),
+      @CacheEvict(value = CacheConfig.CACHE_AI_QUERY, allEntries = true)
   })
   public void importTerc(Reader reader) throws IOException {
     List<CSVRecord> recordsList = CSV_FORMAT.parse(reader)

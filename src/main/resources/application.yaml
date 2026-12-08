@@ -52,3 +52,11 @@ ollama:
   connect-timeout: ${OLLAMA_CONNECT_TIMEOUT:5s}
   read-timeout: ${OLLAMA_READ_TIMEOUT:60s}
 
+ai:
+  rate-limit:
+    enabled: ${AI_RATE_LIMIT_ENABLED:true}
+    requests-per-minute: ${AI_RATE_LIMIT_RPM:10}
+    burst: ${AI_RATE_LIMIT_BURST:15}
+    bucket-ttl: ${AI_RATE_LIMIT_BUCKET_TTL:15m}
+    max-buckets: ${AI_RATE_LIMIT_MAX_BUCKETS:10000}
+

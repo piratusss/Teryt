@@ -69,14 +69,26 @@ public class TercOutputGuardrail {
    * Blocks the response and logs a security incident if any hallucinated code is detected.
    */
   public String verify(String modelAnswer, Set<String> observedTercCodes, List<String> usedTools) {
+    return verifyWithOutcome(modelAnswer, observedTercCodes, usedTools).answer();
+  }
+
+  /**
+   * Verifies the LLM response and returns both the safe text and whether verification succeeded
+   * (used by FinOps caching to guarantee blocked or empty responses are never cached).
+   */
+  public VerificationResult verifyWithOutcome(
+      String modelAnswer,
+      Set<String> observedTercCodes,
+      List<String> usedTools
+  ) {
     if (modelAnswer == null || modelAnswer.isBlank()) {
       log.warn("OUTPUT GUARDRAIL: LLM returned an empty response. usedTools={}", usedTools);
-      return EMPTY_MODEL_RESPONSE_MESSAGE;
+      return new VerificationResult(EMPTY_MODEL_RESPONSE_MESSAGE, false);
     }
 
     Set<String> citedCodes = extractSevenDigitCodes(modelAnswer);
     if (citedCodes.isEmpty()) {
-      return modelAnswer.trim();
+      return new VerificationResult(modelAnswer.trim(), true);
     }
 
     Set<String> allowed = observedTercCodes == null ? Set.of() : observedTercCodes;
@@ -94,9 +106,15 @@ public class TercOutputGuardrail {
           usedTools,
           allowed
       );
-      return VERIFICATION_BLOCKED_MESSAGE;
+      return new VerificationResult(VERIFICATION_BLOCKED_MESSAGE, false);
     }
 
-    return modelAnswer.trim();
+    return new VerificationResult(modelAnswer.trim(), true);
+  }
+
+  /**
+   * Result of output guardrail verification indicating whether the answer passed all checks.
+   */
+  public record VerificationResult(String answer, boolean verified) {
   }
 }

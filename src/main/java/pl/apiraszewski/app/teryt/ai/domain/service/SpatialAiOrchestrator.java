@@ -7,12 +7,15 @@ import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import pl.apiraszewski.app.teryt.ai.domain.guardrail.PromptInputGuardrail;
 import pl.apiraszewski.app.teryt.ai.domain.guardrail.TercOutputGuardrail;
 import pl.apiraszewski.app.teryt.ai.domain.model.SpatialAiQueryResult;
 import pl.apiraszewski.app.teryt.ai.tool.TercSpatialTools;
 import pl.apiraszewski.app.teryt.ai.tool.model.TercUnitDetailsDto;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,6 +30,7 @@ import java.util.regex.Pattern;
  * Orchestrates safe AI queries over the Polish TERC register with:
  * <ul>
  *   <li>Input guardrails (max length & prompt injection blocking),</li>
+ *   <li>FinOps query cache (Caffeine) storing only verified successful answers under normalized query keys,</li>
  *   <li>FinOps fast-path bypassing the LLM for standalone 7-digit TERC codes,</li>
  *   <li>Strict system prompt and per-request audited {@code @Tool} execution,</li>
  *   <li>Zero-hallucination output guardrail blocking unverified 7-digit TERC codes.</li>
@@ -39,6 +43,7 @@ public class SpatialAiOrchestrator {
   public static final String FAST_PATH_TOOL_NAME = "getUnitDetails";
 
   private static final Pattern SEVEN_DIGIT_TERC_ONLY_PATTERN = Pattern.compile("^\\d{7}$");
+  private static final Pattern MULTIPLE_WHITESPACE_PATTERN = Pattern.compile("\\s+");
 
   public static final String SYSTEM_PROMPT = """
       Jesteś precyzyjnym asystentem urzędowego rejestru podziału terytorialnego Polski TERC (województwa, powiaty, gminy, miasta, dzielnice) oraz analiz przestrzennych PostGIS.
@@ -61,13 +66,15 @@ public class SpatialAiOrchestrator {
   private final TercSpatialTools tercSpatialTools;
   private final PromptInputGuardrail promptInputGuardrail;
   private final TercOutputGuardrail tercOutputGuardrail;
+  private final CacheManager cacheManager;
   private final List<ToolCallback> baseToolCallbacks;
 
   public SpatialAiOrchestrator(
       ChatClient.Builder chatClientBuilder,
       TercSpatialTools tercSpatialTools,
       PromptInputGuardrail promptInputGuardrail,
-      TercOutputGuardrail tercOutputGuardrail
+      TercOutputGuardrail tercOutputGuardrail,
+      CacheManager cacheManager
   ) {
     this.chatClient = chatClientBuilder
         .defaultSystem(SYSTEM_PROMPT)
@@ -75,36 +82,59 @@ public class SpatialAiOrchestrator {
     this.tercSpatialTools = tercSpatialTools;
     this.promptInputGuardrail = promptInputGuardrail;
     this.tercOutputGuardrail = tercOutputGuardrail;
+    this.cacheManager = cacheManager;
     this.baseToolCallbacks = List.of(ToolCallbacks.from(tercSpatialTools));
   }
 
   public SpatialAiQueryResult query(String question) {
     long startNanos = System.nanoTime();
     String validatedQuestion = promptInputGuardrail.validate(question);
+    String cacheKey = normalizeCacheKey(validatedQuestion);
 
-    if (SEVEN_DIGIT_TERC_ONLY_PATTERN.matcher(validatedQuestion).matches()) {
-      return executeFastPath(validatedQuestion, startNanos);
+    CachedQueryEntry cachedEntry = getFromCache(cacheKey);
+    if (cachedEntry != null) {
+      log.debug("FinOps AI query cache hit (fastPath={}, tools={})",
+          cachedEntry.fastPath(), cachedEntry.usedTools());
+      return new SpatialAiQueryResult(
+          cachedEntry.answer(),
+          cachedEntry.usedTools(),
+          cachedEntry.fastPath(),
+          elapsedMillis(startNanos),
+          true
+      );
     }
 
-    return executeLlmPath(validatedQuestion, startNanos);
+    if (SEVEN_DIGIT_TERC_ONLY_PATTERN.matcher(validatedQuestion).matches()) {
+      return executeFastPath(validatedQuestion, cacheKey, startNanos);
+    }
+
+    return executeLlmPath(validatedQuestion, cacheKey, startNanos);
   }
 
-  private SpatialAiQueryResult executeFastPath(String tercCode, long startNanos) {
+  static String normalizeCacheKey(String question) {
+    return MULTIPLE_WHITESPACE_PATTERN.matcher(question.trim())
+        .replaceAll(" ")
+        .toLowerCase(Locale.ROOT);
+  }
+
+  private SpatialAiQueryResult executeFastPath(String tercCode, String cacheKey, long startNanos) {
     log.debug("FinOps fast-path triggered for standalone 7-digit TERC code={}", tercCode);
+    List<String> usedTools = List.of(FAST_PATH_TOOL_NAME);
     String answer;
     try {
       TercUnitDetailsDto details = tercSpatialTools.getUnitDetails(tercCode);
       answer = formatUnitDetails(details);
+      putInCache(cacheKey, new CachedQueryEntry(answer, usedTools, true));
     } catch (IllegalArgumentException ex) {
       log.debug("FinOps fast-path unit lookup did not find tercCode={}: {}", tercCode, ex.getMessage());
       answer = ex.getMessage();
     }
 
     long latencyMs = elapsedMillis(startNanos);
-    return new SpatialAiQueryResult(answer, List.of(FAST_PATH_TOOL_NAME), true, latencyMs);
+    return new SpatialAiQueryResult(answer, usedTools, true, latencyMs, false);
   }
 
-  private SpatialAiQueryResult executeLlmPath(String validatedQuestion, long startNanos) {
+  private SpatialAiQueryResult executeLlmPath(String validatedQuestion, String cacheKey, long startNanos) {
     ToolExecutionAudit audit = new ToolExecutionAudit();
     ToolCallback[] auditingCallbacks = baseToolCallbacks.stream()
         .map(delegate -> (ToolCallback) new AuditingToolCallback(delegate, audit, tercOutputGuardrail))
@@ -118,10 +148,33 @@ public class SpatialAiOrchestrator {
 
     List<String> usedTools = audit.getUsedTools();
     Set<String> observedCodes = audit.getObservedTercCodes();
-    String verifiedAnswer = tercOutputGuardrail.verify(rawAnswer, observedCodes, usedTools);
+    TercOutputGuardrail.VerificationResult verification =
+        tercOutputGuardrail.verifyWithOutcome(rawAnswer, observedCodes, usedTools);
+
+    if (verification.verified()) {
+      putInCache(cacheKey, new CachedQueryEntry(verification.answer(), usedTools, false));
+    } else {
+      log.debug("Skipping AI query cache write because output guardrail did not verify the response");
+    }
 
     long latencyMs = elapsedMillis(startNanos);
-    return new SpatialAiQueryResult(verifiedAnswer, usedTools, false, latencyMs);
+    return new SpatialAiQueryResult(verification.answer(), usedTools, false, latencyMs, false);
+  }
+
+  private CachedQueryEntry getFromCache(String cacheKey) {
+    Cache cache = getQueryCache();
+    return cache != null ? cache.get(cacheKey, CachedQueryEntry.class) : null;
+  }
+
+  private void putInCache(String cacheKey, CachedQueryEntry entry) {
+    Cache cache = getQueryCache();
+    if (cache != null) {
+      cache.put(cacheKey, entry);
+    }
+  }
+
+  private Cache getQueryCache() {
+    return cacheManager != null ? cacheManager.getCache(CacheConfig.CACHE_AI_QUERY) : null;
   }
 
   private static String formatUnitDetails(TercUnitDetailsDto details) {
@@ -149,6 +202,9 @@ public class SpatialAiOrchestrator {
 
   private static long elapsedMillis(long startNanos) {
     return Math.max(0L, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos));
+  }
+
+  private record CachedQueryEntry(String answer, List<String> usedTools, boolean fastPath) {
   }
 
   private static final class ToolExecutionAudit {

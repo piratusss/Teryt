@@ -22,6 +22,10 @@ public class CacheConfig {
   public static final String CACHE_ULIC_STREETS = "ulicStreets";
   public static final String CACHE_TERC_TREE = "tercTree";
   public static final String CACHE_AUTOCOMPLETE = "autocomplete";
+  public static final String CACHE_AI_QUERY = "aiQuery";
+
+  public static final long AI_QUERY_CACHE_MAX_SIZE = 1_000L;
+  public static final Duration AI_QUERY_CACHE_TTL = Duration.ofMinutes(15);
 
   @Bean
   public CacheManager cacheManager() {
@@ -40,6 +44,14 @@ public class CacheConfig {
         .maximumSize(10_000)
         .expireAfterWrite(Duration.ofMinutes(10))
         .recordStats());
+    cacheManager.registerCustomCache(
+        CACHE_AI_QUERY,
+        Caffeine.newBuilder()
+            .maximumSize(AI_QUERY_CACHE_MAX_SIZE)
+            .expireAfterWrite(AI_QUERY_CACHE_TTL)
+            .recordStats()
+            .build()
+    );
     return cacheManager;
   }
 }

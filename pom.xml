@@ -10,7 +10,7 @@
   </parent>
   <groupId>pl.apiraszewski.app</groupId>
   <artifactId>teryt</artifactId>
-  <version>1.4.0</version>
+  <version>1.4.1</version>
   <name>teryt</name>
   <description>Teryt</description>
   <packaging>${packaging.type}</packaging>
@@ -28,6 +28,7 @@
     <tomcat.version>11.0.29</tomcat.version>
     <postgresql.version>42.7.15</postgresql.version>
     <spring-ai.version>2.1.0</spring-ai.version>
+    <bucket4j.version>8.23.0</bucket4j.version>
     <surefire.excludedGroups>ai-smoke,ai-eval</surefire.excludedGroups>
     <nvd.api.key>${env.NVD_API_KEY}</nvd.api.key>
   </properties>
@@ -71,6 +72,11 @@
     <dependency>
       <groupId>com.github.ben-manes.caffeine</groupId>
       <artifactId>caffeine</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.bucket4j</groupId>
+      <artifactId>bucket4j_jdk17-core</artifactId>
+      <version>${bucket4j.version}</version>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>

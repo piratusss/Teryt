@@ -1,0 +1,185 @@
+# AGENTS.md — Teryt Project Guide
+
+Project context and engineering conventions for AI coding agents working in this repository.
+
+## 1. Project Overview
+
+**Teryt** (`pl.apiraszewski.app:teryt`, v1.4.1) is a Polish territorial, administrative, and address data REST service built on **Java 25**, **Spring Boot 4.2.0**, **Spring AI 2.1.0**, and **PostgreSQL 16** (with **PostGIS 3.7**, **pgvector**, **pg_trgm**, and **unaccent**).
+
+It exposes:
+- Official Polish registers: **TERC** (territorial units), **SIMC** (localities), **ULIC** (streets), **Border** (administrative polygons), **PostCode**, **Country**, **Geocoding** (Nominatim), **Search / Autocomplete**, and **Address Verification / Parsing**.
+- **Spatial AI** (`POST /api/ai/query`): natural-language queries backed by pgvector semantic search, deterministic PostGIS `@Tool` calls, per-IP Bucket4j rate limiting (OWASP LLM10), FinOps Caffeine query cache, and a fail-closed zero-hallucination guardrail pipeline.
+
+Key reference docs:
+- Architecture Decision Records: [docs/adr/001-tool-calling-vs-text-to-sql.md](docs/adr/001-tool-calling-vs-text-to-sql.md), [docs/adr/002-pgvector-alongside-postgis.md](docs/adr/002-pgvector-alongside-postgis.md), [docs/adr/003-zero-hallucination-guardrails.md](docs/adr/003-zero-hallucination-guardrails.md)
+- Full API & setup documentation: [README.md](README.md)
+
+---
+
+## 2. Build, Run & Test Commands
+
+Use `./mvnw` on Linux/macOS or `.\mvnw.cmd` on Windows PowerShell.
+
+```bash
+# Full build + unit + integration tests (requires Docker for Testcontainers)
+./mvnw clean verify -B
+
+# Fast unit tests only (excludes *TestIT integration tests)
+./mvnw test -Dtest='!*TestIT'
+
+# Single test class or method
+./mvnw test -Dtest=TercServiceTest
+./mvnw test -Dtest=SpatialAiControllerTestIT#fastPathShouldResolveSevenDigitTercCodeDirectlyFromPostGisWithoutCallingLlm
+
+# Architecture rules check (fast, no Docker)
+./mvnw test -Dtest=ArchitectureTest
+
+# Live Ollama smoke test (requires local Ollama with qwen3.5:9b + bge-m3)
+./mvnw test -Dgroups=ai-smoke -Dsurefire.excludedGroups=
+
+# Automated AI Eval suite (16 cases in src/test/resources/eval/teryt-eval-dataset.json)
+./mvnw test -Dgroups=ai-eval -Dsurefire.excludedGroups= -Dspring.profiles.active=local
+# Optional eval flags: -Dai.eval.autoIndex=true -Dai.eval.minPassRate=0.75
+
+# Start PostgreSQL (PostGIS + pgvector) locally on port 65432
+docker compose up -d db-postgresql
+
+# Run application locally (connects to localhost:65432/teryt, Ollama localhost:11434)
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+Important Maven/CI notes:
+- **Surefire runs both `*Test.java` and `*TestIT.java`** (`maven-failsafe-plugin` is intentionally disabled in `pom.xml`).
+- JUnit tags `ai-smoke` and `ai-eval` are excluded by default via `<surefire.excludedGroups>ai-smoke,ai-eval</surefire.excludedGroups>`.
+- Default profile is `build-jar`; `build-war` skips tests (`maven.test.skip=true`).
+- JaCoCo XML report is generated during `package` at `target/site/jacoco/jacoco.xml`.
+
+---
+
+## 3. Repository & Module Map
+
+Base package: `pl.apiraszewski.app.teryt`
+
+Each feature module follows a vertical slice layout: `endpoint/` (controllers, DTOs, endpoint mappers) → `domain/` (`service/`, `model/`, `model/entity/`, `model/repository/`, `mapper/`).
+
+| Package | Responsibility | Primary Routes |
+|---|---|---|
+| `terc` | TERC units (voivodeships, districts, communes), hierarchy tree, temporal delta CSV import, pgvector embeddings & reindex | `/v1/terc/**`, `/v2/terc/**`, `/v1/terc/csv/**`, `/api/admin/terc/reindex/**` |
+| `simc` | Cities & localities (temporal SCD2), sync/async CSV import | `/v1/simc/**`, `/v1/simc/csv/**` |
+| `ulic` | Streets (temporal SCD2), sync/async CSV import | `/v1/ulic/**`, `/v1/ulic/csv/**` |
+| `border` | Administrative polygons, PostGIS spatial queries (`locate`, `nearby`, `TercSpatialRepository`), GeoJSON import | `/v1/border/**`, `/v1/border/import` |
+| `ai` | Natural-language spatial assistant, `SpatialAiOrchestrator`, `TercSpatialTools` (`@Tool`), input/output guardrails | `POST /api/ai/query` |
+| `search` | Cross-register search & trigram/unaccent autocomplete | `/v1/search/details`, `/v1/search/autocomplete` |
+| `verification` | Building/address verification & free-text address parsing | `POST /v1/verify-address`, `POST /v1/verify-address/parse` |
+| `postcode` | Polish postal codes lookup | `/v1/postcode/**` |
+| `country` | Countries dictionary & search | `/v1/countries/**` |
+| `geocoding` | Nominatim HTTP client (Gson) & distance calculations | `/v1/geocoding/**` |
+| `common` | Shared `TerytCodeUtil`, `MunicipalityType`, async `ImportJobTracker` | — |
+| `infrastructure` | Security, Caffeine cache, Bucket4j per-IP AI rate limiting (`AiRateLimitInterceptor`), Async executors, Ollama `RestClient`, Jackson, JPA converters, `@Teryt` validator, `AppExceptionHandler` | — |
+
+### Enforced ArchUnit Rules (`ArchitectureTest`)
+Never violate these rules — CI will fail:
+1. `..domain..` MUST NOT depend on `..endpoint..`.
+2. `@RestController` classes in `..endpoint..` MUST have names ending with `Controller`.
+3. Classes ending with `Service` MUST reside in `..service..`.
+4. Classes ending with `Repository` MUST reside in `..repository..`.
+5. `..endpoint..` MUST NOT depend directly on `..repository..` (always go through a service).
+
+---
+
+## 4. Core Domain & Database Invariants
+
+1. **Temporal Data Model (SCD Type 2) on `terc`, `simc`, `ulic`:**
+   - Primary key is `id UUID`. Business codes (e.g., `terc.code`) are **not unique across years**.
+   - Validity intervals use `year_from` and nullable `year_to` (`year_to IS NULL` or `year_from <= :year AND (year_to IS NULL OR year_to >= :year)`).
+   - Always filter by resolved year (`TercYearRepository` / `SimcYearRepository` / `UlicYearRepository`) — never assume one row per code.
+2. **`TercCode` Value Object (`CHAR(7)` right-padded):**
+   - `TercCode` validates 2–7 digits and right-pads to 7 characters with spaces (`String.format("%-7s", trimCode)`), e.g., `'14     '`, `'1465   '`, `'1465011'`.
+   - Persisted automatically via `@Converter(autoApply = true)` in `TercCodeConverter`; `toString()` returns trimmed code.
+   - Cities with powiat rights (e.g., Warsaw `1465`) store border polygons under the 7-digit commune code (`1465011`). Keep spatial lookup logic inside `TercSpatialRepository`.
+3. **PostGIS `border` Table:**
+   - Column `geom GEOMETRY(Geometry, 4326)` with GiST index `idx_border_geom_gist`.
+   - Trigger `trg_border_update_geom` automatically populates `geom` from the GeoJSON text column `geometry` on `INSERT`/`UPDATE`.
+   - Use `geography` casts (`ST_DWithin`, `ST_Area`) for metric calculations in km/km².
+4. **`pgvector` Embeddings (`terc_embeddings`):**
+   - `embedding vector(1024)` (`bge-m3`) with HNSW cosine index (`vector_cosine_ops`), `uq_terc_embeddings_terc_code` (`CHAR(7)`), and FK `terc_id -> terc(id) ON DELETE CASCADE`.
+   - Spring AI pgvector schema auto-init is disabled (`spring.ai.vectorstore.pgvector.initialize-schema: false`); schema is managed strictly by Flyway.
+   - Reindexing is idempotent (`INSERT ... ON CONFLICT (terc_code) DO UPDATE`), runs in batches of 200 on `embeddingTaskExecutor`, and blocks concurrent runs with `ReindexInProgressException` (`409 Conflict`).
+5. **Search Indexes (`pg_trgm` + `unaccent`):**
+   - Uses custom `IMMUTABLE` SQL wrapper `immutable_unaccent(text)` with GIN trigram indexes on `terc`, `simc`, `ulic`.
+6. **Flyway Migration Split:**
+   - Schema migrations: `src/main/resources/db/migration/` (version format `VYYYYMMDDHHMM__Description.sql`).
+   - Prod/local seed data: `src/main/resources/db/data/`.
+   - Integration test seed data (`testIT` profile): `src/test/resources/db/testdata/`.
+   - When adding a schema migration, keep `db/testdata` compatible so `BaseIT` boots cleanly.
+
+---
+
+## 5. Spatial AI Architecture & Guardrails
+
+Read ADRs `001`–`003` before modifying anything under `pl.apiraszewski.app.teryt.ai`:
+
+- **Deterministic `@Tool` only — NO Text-to-SQL:** All LLM database access goes exclusively through `TercSpatialTools`:
+  - `searchTercSemantic(query)` (`TOP 5`, query `<= 500` chars)
+  - `getUnitDetails(tercCode)`
+  - `findUnitsInRadius(tercCode, radiusKm)` (`radiusKm ∈ (0, 100.0]`, `LIMIT 50`)
+  - `findAdjacentUnits(tercCode)` (`LIMIT 50`)
+- **No raw geometries in tool DTOs:** Never return WKB/GeoJSON from `@Tool` methods; keep DTOs lightweight for 8k-context local models (`qwen3.5:9b`, `num-ctx: 8192`, `temperature: 0.0`, `think: false`).
+- **Safety & FinOps Pipeline (`AiRateLimitInterceptor` + `SpatialAiOrchestrator`):**
+  1. `AiRateLimitInterceptor` (Bucket4j + bounded TTL Caffeine cache, registered via `AiRateLimitConfig` exclusively for `POST /api/ai/query`): per-IP token bucket (`X-Forwarded-For` first entry → `RemoteAddr`), configured via `ai.rate-limit.*` (`requests-per-minute=10`, `burst=15`, `bucket-ttl=15m`, `max-buckets=10000`). Exceeding the limit throws `RateLimitExceededException` → HTTP `429 Too Many Requests` with `Retry-After` header and `ErrorResponse`.
+  2. `PromptInputGuardrail`: blocks blank inputs, `> 500` chars, and PL/EN prompt-injection patterns (`PromptGuardrailException` → HTTP `400`).
+  3. **FinOps Query Cache (`CacheConfig.CACHE_AI_QUERY` = `"aiQuery"`, max 1000 entries, 15-min write TTL)**: normalizes validated query (`trim`, collapse `\s+`, `toLowerCase(Locale.ROOT)`) and caches **only** verified successful responses (never guardrail-blocked hallucinations, empty LLM outputs, or missing fast-path units). Cache hits bypass LLM/tools and return `cached = true` in `SpatialAiQueryResult` / `SpatialAiQueryResponse`.
+  4. **FinOps Fast-Path**: standalone 7-digit TERC code (`^\d{7}$`) bypasses the LLM completely and calls `getUnitDetails` directly (`fastPath = true`).
+  5. **Per-Request `AuditingToolCallback`**: wraps every tool invocation per request (no shared mutable state) to track `usedTools` and extract trusted TERC codes from `"tercCode"` / `"sourceTercCode"` JSON fields.
+  6. `TercOutputGuardrail` (fail-closed): extracts every standalone 7-digit number `(?<!\d)(\d{7})(?!\d)` from the LLM response via `verifyWithOutcome(...)`; if any code was not returned by a tool in that request, blocks the output with `VERIFICATION_BLOCKED_MESSAGE`, marks `verified = false` (skipping cache write), and logs an `ERROR` security incident.
+- **Profiles:** `local` uses Ollama (`qwen3.5:9b` + `bge-m3`); `cloud` (`application-cloud.yaml`) provides the OpenAI-compatible skeleton (requires adding the corresponding Spring AI model starter to `pom.xml`).
+
+---
+
+## 6. Cross-Cutting Engineering Conventions
+
+- **Spring Boot 4.2.0 / Java 25 specifics:**
+  - Use `@MockitoBean` (`org.springframework.test.context.bean.override.mockito.MockitoBean`), **not** deprecated `@MockBean`.
+  - MockMvc auto-configuration package is `org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc` (via `spring-boot-starter-webmvc-test`).
+  - `spring.jpa.open-in-view: false` is enabled — do not rely on lazy JPA loading in controllers/mappers.
+  - Prefer Java `record`s for value objects and immutable DTOs (e.g., `TercCode`, `SpatialAiQueryResult`, tool DTOs).
+- **Security (`WebSecurityConfig`):**
+  - Stateless HTTP Basic Auth, CSRF disabled.
+  - `ROLE_ADMIN` required for `/v1/*/csv/**`, `/v1/*/import/**`, `/v2/*/csv/**`, `/v2/*/import/**`, `/api/admin/**`, and `/actuator/**` (except `/actuator/health/**`, `/actuator/info`). Local default credentials: `admin` / `admin`.
+  - Public: `GET /v1/**`, `GET /v2/**`, `POST /v1/verify-address/**`, `POST /v2/verify-address/**`, `POST /api/ai/query` (rate-limited per IP), `/swagger-ui/**`, `/v3/api-docs/**`.
+- **Caching (`CacheConfig`):**
+  - Default Caffeine caches (`10_000` max entries, 10-minute write TTL): `voivodeships`, `tercDetails`, `voivodeshipsBorder`, `countries`, `simcCities`, `ulicStreets`, `tercTree`, `autocomplete`.
+  - Custom Caffeine cache `aiQuery` (`1_000` max entries, 15-minute write TTL): verified FinOps AI query responses (evicted on TERC imports in `TercImportService`).
+  - When adding/changing write or import flows, check if affected caches must be evicted.
+- **Error Handling (`AppExceptionHandler`):**
+  - Returns `ErrorResponse(code, message, uuid)` and redacts sensitive headers (`authorization`, `cookie`, `x-api-key`, etc.) + sanitizes CR/LF/TAB in logs.
+  - Handles `RateLimitExceededException` as HTTP `429 Too Many Requests` with `Retry-After` header.
+  - Add new domain exceptions centrally in `AppExceptionHandler` rather than catching them inside controllers.
+- **MapStruct & Lombok:**
+  - Mappers use `@Mapper(unmappedTargetPolicy = ReportingPolicy.ERROR)` and static `Mappers.getMapper(...)` instances.
+  - Annotation processor order matters (Lombok + MapStruct); keep `pom.xml` `annotationProcessorPaths` intact.
+- **Async Execution (`AsyncConfig`):**
+  - Use `@Async("importTaskExecutor")` for background CSV imports (tracked via `ImportJobTracker`) and `@Async("embeddingTaskExecutor")` for pgvector reindexing.
+
+---
+
+## 7. Testing Guidelines
+
+- **Unit tests (`*Test.java`):**
+  - Pure JUnit 5 + Mockito (`@ExtendWith(MockitoExtension.class)`).
+  - Test controllers with `MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new AppExceptionHandler(new StaticMessageSource())).build()` — avoid spinning up a full Spring context for controller unit tests.
+- **Integration tests (`*TestIT.java`):**
+  - Extend `BaseIT` (`@ActiveProfiles("testIT")`, `@Transactional`, `@AutoConfigureMockMvc`).
+  - `BaseIT` builds and reuses a Testcontainers PostgreSQL image from `db/Dockerfile` (PostGIS 16-3.7 + pgvector) and mocks `NominatimServiceInterface`.
+  - For AI integration tests (`SpatialAiControllerTestIT`, `TercSpatialToolsTestIT`, `TercEmbeddingIndexerTestIT`), mock `ChatModel` and/or `EmbeddingModel` via `@MockitoBean` so default CI runs without Ollama.
+- **Live AI tests (`@Tag("ai-smoke")`, `@Tag("ai-eval")`):**
+  - Must remain tagged so they stay excluded from default `./mvnw clean verify`.
+  - Any eval change must preserve **0 leaked hallucinations** (`SpatialAiEvalTestIT`).
+
+---
+
+## 8. Quick Checklist Before Finishing a Task
+
+1. Run targeted unit tests and `ArchitectureTest` (`./mvnw test -Dtest=ArchitectureTest,<YourTests>`).
+2. If you touched repositories, Flyway migrations, PostGIS SQL, security, or endpoints, run relevant `*TestIT` classes (or `./mvnw clean verify -B` when Docker is available).
+3. Verify no raw geometries leak into AI tool responses, no unverified 7-digit TERC codes bypass `TercOutputGuardrail`, and no new `domain -> endpoint` or `endpoint -> repository` dependencies were introduced.

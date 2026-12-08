@@ -6,6 +6,7 @@ import jakarta.validation.ConstraintViolationException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -198,6 +199,17 @@ public class AppExceptionHandler {
         final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
         String message = this.getMessage(exception.getMessage(), "Request rejected by AI input guardrail");
         return getStatus(statusCode)
+                .body(new ErrorResponse(statusCode.value(), message, uuid));
+    }
+
+    @ExceptionHandler({RateLimitExceededException.class})
+    public ResponseEntity<ErrorResponse> handleException(RateLimitExceededException exception, HttpServletRequest request) {
+        UUID uuid = UUID.randomUUID();
+        logError(exception, request, uuid);
+        final HttpStatus statusCode = HttpStatus.TOO_MANY_REQUESTS;
+        String message = this.getMessage(exception.getMessage(), "Too many requests");
+        return getStatus(statusCode)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(exception.getRetryAfterSeconds()))
                 .body(new ErrorResponse(statusCode.value(), message, uuid));
     }
 

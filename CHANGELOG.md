@@ -11,6 +11,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.1] - 2026-12-08
+
+### Dodano / Added
+- **🛡️ Rate-Limiting per IP dla Spatial AI (OWASP LLM10: Unbounded Consumption / Denial of Wallet)**:
+  - Dodano zależność `com.bucket4j:bucket4j_jdk17-core` (`8.23.0`).
+  - Wdrożono interceptor `AiRateLimitInterceptor` zarejestrowany przez `AiRateLimitConfig` wyłącznie dla `POST /api/ai/query` (ignorujący metody inne niż `POST`).
+  - Poprawne wyznaczanie IP klienta z pierwszego wpisu nagłówka `X-Forwarded-For` z bezpiecznym fallbackiem na `RemoteAddr`.
+  - Przechowywanie bucketów Bucket4j w ograniczonym cache Caffeine (`maximumSize` + `expireAfterAccess`), eliminujące wycieki pamięci przy losowych / sfałszowanych adresach IP.
+  - Konfigurowalne parametry w `application.yaml` (`AiRateLimitProperties`): `ai.rate-limit.enabled=true`, `ai.rate-limit.requests-per-minute=10`, `ai.rate-limit.burst=15`, `ai.rate-limit.bucket-ttl=15m`, `ai.rate-limit.max-buckets=10000`.
+  - Dedykowany wyjątek `RateLimitExceededException` obsługiwany centralnie w `AppExceptionHandler` jako HTTP `429 Too Many Requests` z nagłówkiem `Retry-After` i standardowym `ErrorResponse` (oraz nagłówek `X-Rate-Limit-Remaining` dla zapytań zaakceptowanych).
+- **⚡ FinOps Query Cache w `SpatialAiOrchestrator`**:
+  - Zarejestrowano dedykowany cache Caffeine `aiQuery` w `CacheConfig` (`maximumSize = 1000`, `expireAfterWrite = 15 min`, `recordStats()`).
+  - Normalizacja zapytań jako kluczy cache (`trim`, redukcja wielokrotnych białych znaków do pojedynczej spacji, `toLowerCase(Locale.ROOT)`).
+  - Cachowanie wyłącznie pomyślnych, zweryfikowanych odpowiedzi — odpowiedzi odrzucone przez `PromptInputGuardrail`, zablokowane przez `TercOutputGuardrail` (halucynacje), puste odpowiedzi LLM oraz nieznalezione kody fast-path nigdy nie trafiają do cache (`TercOutputGuardrail.verifyWithOutcome`).
+  - Dodano pole `boolean cached` w `SpatialAiQueryResult` i DTO `SpatialAiQueryResponse`, pozwalające klientom i testom rozpoznać trafienie w cache.
+  - Automatyczna ewakuacja cache `aiQuery` przy imporcie danych TERC w `TercImportService`.
+- **✅ Testy jednostkowe i integracyjne**:
+  - Nowy zestaw testów jednostkowych `AiRateLimitInterceptorTest` oraz rozszerzone `SpatialAiOrchestratorTest`, `SpatialAiControllerTest`, `TercOutputGuardrailTest`.
+  - Rozszerzone testy integracyjne `SpatialAiControllerTestIT` weryfikujące HTTP `429 Too Many Requests` + `Retry-After` + izolację per IP, trafienie w cache (`cached = true` bez ponownego wywołania `ChatModel`) oraz brak cachowania odpowiedzi zablokowanych przez guardrails.
+
+### Zmieniono / Changed
+- Podbicie wersji projektu w `pom.xml` oraz dokumentacji (`OpenApiConfig`, `README.md`, `AGENTS.md`) z `1.4.0` do `1.4.1`.
+- Zaktualizowano adnotacje OpenAPI w `SpatialAiController` o status `429`.
+
+---
+
 ## [1.4.0] - 2026-12-08
 
 ### Dodano / Added

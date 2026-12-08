@@ -1,6 +1,6 @@
 # Teryt — Serwis Danych Terytorialnych i Adresowych / Territorial and Address Data Service
 
-[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.1-blue.svg)](CHANGELOG.md)
 [![Java 25](https://img.shields.io/badge/Java-25-orange.svg)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Spring AI](https://img.shields.io/badge/Spring%20AI-2.1.0-purple.svg)](https://spring.io/projects/spring-ai)
@@ -18,6 +18,7 @@
     * [Wersja 1.2.0 (Temporal SIMC/ULIC, PostGIS & Import Asynchroniczny)](#wersja-120-temporal-simculic-postgis--import-asynchroniczny)
     * [Wersja 1.3.0 (Wydajność, Autouzupełnianie, Drzewo TERYT, PostGIS & Parser Adresu)](#wersja-130-wydajność-autouzupełnianie-drzewo-teryt-postgis--parser-adresu)
     * [Wersja 1.4.0 (Spatial AI, pgvector, Deterministyczne @Tool, Guardrails & Eval)](#wersja-140-spatial-ai-pgvector-deterministyczne-tool-guardrails--eval)
+    * [Wersja 1.4.1 (Rate Limiting OWASP LLM10 & FinOps Query Cache)](#wersja-141-rate-limiting-owasp-llm10--finops-query-cache)
   * [Wymagania systemowe](#wymagania-systemowe)
   * [Uruchomienie projektu](#uruchomienie-projektu)
     * [Tryb AI: local vs cloud](#tryb-ai-local-vs-cloud)
@@ -33,6 +34,7 @@
     * [Version 1.2.0 (Temporal SIMC/ULIC, PostGIS & Async Import)](#version-120-temporal-simculic-postgis--async-import)
     * [Version 1.3.0 (Performance, Autocomplete, TERYT Tree, PostGIS & Address Parser)](#version-130-performance-autocomplete-teryt-tree-postgis--address-parser)
     * [Version 1.4.0 (Spatial AI, pgvector, Deterministic @Tool, Guardrails & Eval)](#version-140-spatial-ai-pgvector-deterministic-tool-guardrails--eval)
+    * [Version 1.4.1 (OWASP LLM10 Rate Limiting & FinOps Query Cache)](#version-141-owasp-llm10-rate-limiting--finops-query-cache)
   * [Prerequisites](#prerequisites)
   * [Getting Started](#getting-started)
   * [API Endpoints & Usage](#api-endpoints--usage)
@@ -105,8 +107,8 @@ Projekt podzielony jest na spójne moduły domenowe:
 - **Warstwa danych**: Spring Data JPA, Hibernate, PostgreSQL 16 (Debian) z rozszerzeniami PostGIS i pgvector
 - **Warstwa AI / RAG**: Spring AI 2.1.0 (`ChatClient`, `@Tool`, `EmbeddingModel`), Ollama (`qwen3.5:9b`, `bge-m3`) oraz profil chmurowy (`cloud`)
 - **Migracje bazy danych**: Flyway
-- **Bezpieczeństwo**: Spring Security (stateless HTTP Basic / reguły RBAC)
-- **Pamięć podręczna (Cache)**: Spring Cache + Caffeine (zastąpiło in-memory Guava Cache)
+- **Bezpieczeństwo**: Spring Security (stateless HTTP Basic / reguły RBAC) + Bucket4j 8.23.0 (per-IP rate limiting OWASP LLM10 dla `POST /api/ai/query`)
+- **Pamięć podręczna (Cache)**: Spring Cache + Caffeine (w tym dedykowany FinOps Query Cache `aiQuery`: TTL 15 min, max 1000 wpisów)
 - **Mapowanie obiektów**: MapStruct 1.6.3 + Lombok
 - **Dokumentacja API**: SpringDoc OpenAPI (Swagger UI v3)
 - **Metryki i monitoring**: Spring Boot Actuator + Micrometer Prometheus
@@ -117,7 +119,7 @@ Projekt podzielony jest na spójne moduły domenowe:
 
 ## Architektura AI (C4 Container & ADR)
 
-Warstwa AI rozdziela **warstwę językową (LLM)** od **deterministycznego źródła prawdy (PostgreSQL + PostGIS + pgvector)**, zapewniając przewidywalność kosztów (FinOps Fast-Path), bezpieczeństwo wejścia oraz gwarancję braku halucynacji 7-cyfrowych kodów TERC.
+Warstwa AI rozdziela **warstwę językową (LLM)** od **deterministycznego źródła prawdy (PostgreSQL + PostGIS + pgvector)**, zapewniając ochronę przed atakami Denial of Wallet (Bucket4j per-IP rate limiting — OWASP LLM10), przewidywalność kosztów (FinOps Query Cache + FinOps Fast-Path), bezpieczeństwo wejścia oraz gwarancję braku halucynacji 7-cyfrowych kodów TERC.
 
 ### Diagram C4 (Container)
 
@@ -127,9 +129,11 @@ flowchart TB
     Admin["Administrator\n(HTTP Basic, rola ADMIN)"]
 
     subgraph App["System Teryt — Spring Boot 4.2 / Java 25 (Container)"]
+        RateLimiter["AiRateLimitInterceptor\nBucket4j per IP + Caffeine TTL\n(domyślnie 10 rpm / burst 15)"]
         ApiController["SpatialAiController\nPOST /api/ai/query"]
         AdminController["TercAdminController\nPOST /api/admin/terc/reindex"]
         InputGuardrail["PromptInputGuardrail\nLimit 500 znaków + anty-injection PL/EN"]
+        QueryCache{"FinOps Query Cache\nCaffeine aiQuery (15m / 1000)\nTrafienie po znormalizowanym kluczu?"}
         FastPath{"FinOps Fast-Path\nSam 7-cyfrowy kod TERC?"}
         Orchestrator["SpatialAiOrchestrator\nStrict SystemPrompt + AuditingToolCallback"]
         OutputGuardrail["TercOutputGuardrail\nWeryfikacja Zero-Hallucination kodów TERC"]
@@ -147,11 +151,16 @@ flowchart TB
         PgVector[("pgvector (HNSW cosine)\nterc_embeddings vector(1024)")]
     end
 
-    Client -->|"POST /api/ai/query"| ApiController
+    Client -->|"POST /api/ai/query"| RateLimiter
+    RateLimiter -->|"429 Too Many Requests + Retry-After"| Client
+    RateLimiter -->|"W limicie (X-Rate-Limit-Remaining)"| ApiController
     Admin -->|"POST /api/admin/terc/reindex"| AdminController
     ApiController --> InputGuardrail
     InputGuardrail -->|"400 Bad Request przy naruszeniu"| Client
-    InputGuardrail -->|"Zwalidowane zapytanie"| FastPath
+    InputGuardrail -->|"Zwalidowane zapytanie"| QueryCache
+
+    QueryCache -->|"HIT: cached = true (pominięcie LLM/DB)"| ApiController
+    QueryCache -->|"MISS"| FastPath
 
     FastPath -->|"TAK: fastPath = true (pominięcie LLM)"| SpatialTools
     FastPath -->|"NIE: zapytanie w języku naturalnym"| Orchestrator
@@ -160,7 +169,7 @@ flowchart TB
     Orchestrator <-->|"Tool-calling / ChatClient"| CloudLLM
     Orchestrator -->|"Audytowane wywołania @Tool"| SpatialTools
     Orchestrator -->|"Tekst modelu + zebrane kody z narzędzi"| OutputGuardrail
-    OutputGuardrail -->|"Zweryfikowana odpowiedź lub blokada"| ApiController
+    OutputGuardrail -->|"Zweryfikowana odpowiedź (zapis do aiQuery) lub blokada (bez cache)"| ApiController
 
     SpatialTools -->|"SQL + PostGIS (LIMIT 50, max 100 km)"| PostGIS
     SpatialTools -->|"TOP 5 cosine similarity"| PgVector
@@ -373,6 +382,29 @@ Szczegółowe uzasadnienie kluczowych decyzji projektowych w katalogu [`docs/adr
 
 ---
 
+### Wersja 1.4.1 (Rate Limiting OWASP LLM10 & FinOps Query Cache)
+*Wydanie wzmacniające bezpieczeństwo i ekonomię publicznego endpointu `POST /api/ai/query` przed atakiem Denial of Wallet (OWASP LLM10: Unbounded Consumption) oraz redukujące koszty powtarzalnych zapytań AI.*
+
+#### 🛡️ Rate-Limiting per IP (`Bucket4j` + `Caffeine`)
+- **Ochrona wyłącznie dla `POST /api/ai/query`**: interceptor [`AiRateLimitInterceptor`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/ratelimit/AiRateLimitInterceptor.java) zarejestrowany w [`AiRateLimitConfig`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/AiRateLimitConfig.java) na bazie `com.bucket4j:bucket4j_jdk17-core` (`8.23.0`).
+- **Rozpoznawanie IP klienta**: poprawne odczytywanie pierwszego wpisu z nagłówka `X-Forwarded-For` z bezpiecznym fallbackiem na `RemoteAddr`.
+- **Ochrona pamięci**: buckety przechowywane w ograniczonym cache Caffeine (`maximumSize` + `expireAfterAccess`), co zapobiega wyciekom pamięci przy losowych adresach IP.
+- **Konfiguracja w `application.yaml` (`ai.rate-limit.*`)**:
+  - `ai.rate-limit.enabled=true`
+  - `ai.rate-limit.requests-per-minute=10`
+  - `ai.rate-limit.burst=15`
+  - `ai.rate-limit.bucket-ttl=15m`
+  - `ai.rate-limit.max-buckets=10000`
+- **Centralna obsługa HTTP `429`**: przekroczenie limitu rzuca `RateLimitExceededException`, który `AppExceptionHandler` tłumaczy na `429 Too Many Requests` z nagłówkiem `Retry-After` i standardowym `ErrorResponse` (akceptowane żądania otrzymują nagłówek `X-Rate-Limit-Remaining`).
+
+#### ⚡ FinOps Query Cache (`aiQuery`)
+- **Dedykowany cache Caffeine w `CacheConfig`**: `aiQuery` z limitem `1000` wpisów i TTL `15 min` (`expireAfterWrite`), automatycznie ewakuowany przy imporcie danych TERC (`TercImportService`).
+- **Normalizacja klucza**: zapytania są normalizowane (`trim`, redukcja wielokrotnych białych znaków, `toLowerCase(Locale.ROOT)`), dzięki czemu warianty wielkości liter i spacji trafiają w ten sam wpis cache.
+- **Cachowanie wyłącznie zweryfikowanych odpowiedzi**: odpowiedzi odrzucone przez `PromptInputGuardrail`, zablokowane przez `TercOutputGuardrail` (halucynacje), puste odpowiedzi LLM oraz nieznalezione jednostki fast-path nigdy nie są zapisywane w cache.
+- **Metadane trafienia w cache**: dodano pole `boolean cached` w `SpatialAiQueryResult` i `SpatialAiQueryResponse`, pozwalające klientom i testom rozróżniać odpowiedzi z cache (`cached: true`) bez wywoływania `ChatModel`.
+
+---
+
 ## Wymagania systemowe
 
 - **Java**: JDK 25 (LTS) (rekomendowany Eclipse Temurin 25 lub Amazon Corretto 25)
@@ -555,6 +587,7 @@ curl -X POST "http://localhost:8080/api/ai/query" \
      -H "Content-Type: application/json" \
      -d '{"question": "1465011"}'
 ```
+> Endpoint `POST /api/ai/query` zwraca metadane `usedTools`, `fastPath`, `latencyMs` oraz `cached` (trafienie w FinOps Query Cache `aiQuery`), a dodatkowo jest chroniony limitem per IP (domyślnie `10 req/min`, `burst=15` — przekroczenie zwraca HTTP `429 Too Many Requests` z nagłówkiem `Retry-After`).
 
 ---
 ---
@@ -570,7 +603,7 @@ Key problems solved:
 - **High-performance hierarchical search** (Voivodeship → District → Commune → Locality → Street).
 - **Address & building number verification** against official reference datasets.
 - **GIS boundary management** (spatial geometries) for maps and analytical processing.
-- **Guarded Spatial AI over TERC** with `pgvector` semantic retrieval, deterministic PostGIS `@Tool` execution, FinOps Fast-Path, and Zero-Hallucination verification.
+- **Guarded Spatial AI over TERC** with `pgvector` semantic retrieval, deterministic PostGIS `@Tool` execution, Bucket4j per-IP rate limiting (OWASP LLM10), FinOps Query Cache + Fast-Path, and Zero-Hallucination verification.
 
 ---
 
@@ -614,7 +647,7 @@ Key problems solved:
    - Nominatim geocoding client for converting addresses to geographic coordinates.
 
 10. **Spatial AI (RAG & Guarded Tool Orchestration)**
-    - `POST /api/ai/query` orchestrated by `SpatialAiOrchestrator` with `PromptInputGuardrail`, FinOps Fast-Path, deterministic `TercSpatialTools` (`@Tool`), and `TercOutputGuardrail` (Zero-Hallucination).
+    - `POST /api/ai/query` protected by `AiRateLimitInterceptor` (Bucket4j per-IP rate limiting) and orchestrated by `SpatialAiOrchestrator` with `PromptInputGuardrail`, FinOps Query Cache (`aiQuery`), FinOps Fast-Path, deterministic `TercSpatialTools` (`@Tool`), and `TercOutputGuardrail` (Zero-Hallucination).
 
 ---
 
@@ -625,8 +658,8 @@ Key problems solved:
 - **AI / RAG Layer**: Spring AI 2.1.0 (`ChatClient`, `@Tool`, `EmbeddingModel`), Ollama (`qwen3.5:9b`, `bge-m3`) & OpenAI-compatible `cloud` profile
 - **Database**: PostgreSQL 16 (Debian) with PostGIS and pgvector extensions, Spring Data JPA, Hibernate
 - **Database Migrations**: Flyway
-- **Security**: Spring Security (Stateless, HTTP Basic, Role-based access control)
-- **Caching**: Spring Cache with Caffeine Cache Manager (replacing legacy Guava cache)
+- **Security**: Spring Security (Stateless, HTTP Basic, Role-based access control) + Bucket4j 8.23.0 (OWASP LLM10 per-IP rate limiting for `POST /api/ai/query`)
+- **Caching**: Spring Cache with Caffeine Cache Manager (including dedicated FinOps `aiQuery` cache: 15-min TTL, max 1000 entries)
 - **Object Mapping**: MapStruct 1.6.3 & Lombok
 - **API Documentation**: SpringDoc OpenAPI (Swagger UI v3)
 - **Observability**: Spring Boot Actuator & Micrometer Prometheus
@@ -784,6 +817,21 @@ Key problems solved:
 
 ---
 
+### Version 1.4.1 (OWASP LLM10 Rate Limiting & FinOps Query Cache)
+*Security and FinOps hardening release protecting the public `POST /api/ai/query` endpoint against Denial-of-Wallet attacks (OWASP LLM10: Unbounded Consumption) and eliminating redundant LLM invocations for repeated queries.*
+
+- **Per-IP Rate Limiting (`Bucket4j 8.23.0` + `Caffeine`)**:
+  - Dedicated `AiRateLimitInterceptor` registered exclusively for `POST /api/ai/query` (`AiRateLimitConfig`) resolving client IPs from `X-Forwarded-For` with fallback to `RemoteAddr`.
+  - Token buckets stored in a bounded TTL Caffeine cache (`maximumSize` + `expireAfterAccess`) to prevent memory leaks under random IP floods.
+  - Configurable via `application.yaml` (`ai.rate-limit.enabled=true`, `requests-per-minute=10`, `burst=15`, `bucket-ttl=15m`, `max-buckets=10000`).
+  - Central handling of `RateLimitExceededException` in `AppExceptionHandler` returning HTTP `429 Too Many Requests`, `Retry-After` header, and standard `ErrorResponse` (with `X-Rate-Limit-Remaining` header on allowed calls).
+- **FinOps Query Cache (`aiQuery`)**:
+  - Custom Caffeine cache `aiQuery` registered in `CacheConfig` (`maximumSize = 1000`, `expireAfterWrite = 15 min`, evicted automatically on TERC imports in `TercImportService`).
+  - Normalizes queries (`trim`, whitespace collapse, `toLowerCase(Locale.ROOT)`) as cache keys and caches **only** verified successful answers (never guardrail-blocked hallucinations, empty LLM outputs, or missing fast-path units).
+  - Exposes `boolean cached` in `SpatialAiQueryResult` and `SpatialAiQueryResponse` so clients and tests can observe cache hits without re-invoking `ChatModel`.
+
+---
+
 ## Prerequisites
 
 - **Java**: JDK 25 (LTS) (Eclipse Temurin 25 or Amazon Corretto 25 recommended)
@@ -887,3 +935,4 @@ curl -X POST "http://localhost:8080/api/ai/query" \
      -H "Content-Type: application/json" \
      -d '{"question": "1465011"}'
 ```
+> `POST /api/ai/query` returns `usedTools`, `fastPath`, `latencyMs`, and `cached` (FinOps Query Cache `aiQuery` hit indicator), and enforces per-IP rate limiting (default `10 req/min`, `burst=15` — exceeding the limit returns HTTP `429 Too Many Requests` with a `Retry-After` header).

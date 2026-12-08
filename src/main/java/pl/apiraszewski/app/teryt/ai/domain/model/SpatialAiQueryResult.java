@@ -9,6 +9,11 @@ public record SpatialAiQueryResult(
     String answer,
     List<String> usedTools,
     boolean fastPath,
-    long latencyMs
+    long latencyMs,
+    boolean cached
 ) {
+
+  public SpatialAiQueryResult(String answer, List<String> usedTools, boolean fastPath, long latencyMs) {
+    this(answer, usedTools, fastPath, latencyMs, false);
+  }
 }

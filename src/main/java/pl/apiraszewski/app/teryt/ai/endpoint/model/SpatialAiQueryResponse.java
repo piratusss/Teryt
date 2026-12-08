@@ -9,6 +9,7 @@ public record SpatialAiQueryResponse(
     String answer,
     List<String> usedTools,
     boolean fastPath,
-    long latencyMs
+    long latencyMs,
+    boolean cached
 ) {
 }
