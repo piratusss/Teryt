@@ -158,7 +158,10 @@ Read ADRs `001`–`008` before modifying anything under `pl.apiraszewski.app.ter
   - `ROLE_ADMIN` required for `/v1/*/csv/**`, `/v1/*/import/**`, `/v2/*/csv/**`, `/v2/*/import/**`, `/api/admin/**`, and `/actuator/**` (except `/actuator/health/**`, `/actuator/info`). Local default credentials: `admin` / `admin`.
   - `ROLE_ADMIN` or `ROLE_MCP_CLIENT` required for `/mcp` and `/mcp/**` (an MCP API key cannot access `/api/admin/**`, CSV imports, or `/actuator/**`).
   - Public: `/`, `/index.html`, `/ai-map.html`, `GET /v1/**`, `GET /v2/**`, `POST /v1/verify-address/**`, `POST /v2/verify-address/**`, `POST /api/ai/query` (rate-limited per IP), `/swagger-ui/**`, `/v3/api-docs/**`, `/swagger-ui.html`.
-  - CORS exposes `Mcp-Session-Id` and `Retry-After` headers.
+  - CORS exposes `Mcp-Session-Id`, `Retry-After` and `X-Has-Next` headers.
+- **Public search queries:**
+  - Escape user input in every `LIKE` with `:#{escape(#param)}` (JPQL also needs `ESCAPE :#{escapeCharacter()}`).
+  - Return a `Slice` with a deterministic `ORDER BY`, built with `SearchPaging.of(page, limit)` (default 500, max 1000), and set the `X-Has-Next` header.
 - **Caching (`CacheConfig`):**
   - Default Caffeine caches (`10_000` max entries, 10-minute write TTL): `voivodeships`, `tercDetails`, `voivodeshipsBorder`, `countries`, `simcCities`, `ulicStreets`, `tercTree`, `autocomplete`.
   - Custom Caffeine cache `aiQuery` (`1_000` max entries, 15-minute write TTL): verified FinOps AI query responses (evicted on TERC imports in `TercImportService`).

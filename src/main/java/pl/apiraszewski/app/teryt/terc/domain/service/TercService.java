@@ -1,5 +1,7 @@
 package pl.apiraszewski.app.teryt.terc.domain.service;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -183,10 +185,11 @@ public class TercService {
    *
    * @param search          The search name to filter the results by.
    * @param optionalYear    The optional year to further filter the results by.
-   * @return A list of TercDetails objects that match the search criteria.
+   * @param pageable        The page to return.
+   * @return A page of TercDetails objects that match the search criteria, ordered by name.
    * @throws IllegalArgumentException if the search name is empty.
    */
-  public List<TercDetails> search(final Optional<String> search, final Optional<Year> optionalYear) {
+  public Slice<TercDetails> search(final Optional<String> search, final Optional<Year> optionalYear, final Pageable pageable) {
     if (search == null || search.isEmpty()) {
       throw new IllegalArgumentException("Search phrase must not be empty");
     }
@@ -194,8 +197,7 @@ public class TercService {
     if (trimmed.length() < 2 || trimmed.length() > 100) {
       throw new IllegalArgumentException("Search phrase length must be between 2 and 100 characters");
     }
-    final List<TercEntity> districts = repository.searchByName(trimmed, determineYear(optionalYear).getValue());
-    return districts.stream().map(TercEntity::toTercDetails).collect(Collectors.toList());
+    return repository.searchByName(trimmed, determineYear(optionalYear).getValue(), pageable).map(TercEntity::toTercDetails);
   }
 
   public List<TercEntity> autocompleteByName(final String phrase, final Optional<Year> optionalYear, final int limit) {

@@ -1,5 +1,8 @@
 package pl.apiraszewski.app.teryt.search.domain.service;
 
+import org.springframework.data.domain.SliceImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -41,19 +44,24 @@ public class SearchService {
   private final SimcService simcService;
   private final UlicService ulicService;
 
-  public List<SearchItem> searchWithPath(
+  /**
+   * Searches TERC and SIMC and resolves hierarchical paths. The page applies to each register separately, so the result
+   * holds at most twice the page size; it has a next page when either register has one.
+   */
+  public Slice<SearchItem> searchWithPath(
       Optional<String> phrase,
       Optional<Integer> year,
       Boolean communesLimit,
-      Boolean basic
+      Boolean basic,
+      Pageable pageable
   ) {
     Optional<Year> yearOptional = year.map(Year::of);
-    List<TercDetails> tercList = tercService.search(phrase, yearOptional);
-    Set<SimcDetails> simcSet = simcService.search(phrase, yearOptional, basic);
+    Slice<TercDetails> tercPage = tercService.search(phrase, yearOptional, pageable);
+    Slice<SimcDetails> simcPage = simcService.search(phrase, yearOptional, basic, pageable);
 
     boolean filterCommunes = communesLimit != null && communesLimit;
     List<TercDetails> filteredTerc = new ArrayList<>();
-    for (TercDetails details : tercList) {
+    for (TercDetails details : tercPage) {
       if (filterCommunes && (details.level().getCode().isEmpty() || details.level().getCode().get() == 3)) {
         continue;
       }
@@ -68,7 +76,7 @@ public class SearchService {
       code.district().ifPresent(allCodes::add);
       allCodes.add(code);
     }
-    for (SimcDetails details : simcSet) {
+    for (SimcDetails details : simcPage) {
       TercCode code = new TercCode(details.code());
       allCodes.add(code.voivodeship());
       code.district().ifPresent(allCodes::add);
@@ -78,7 +86,7 @@ public class SearchService {
     // 1 single batch query to resolve all names
     Map<String, String> namesMap = tercService.getNamesByTercCodes(allCodes, yearOptional);
 
-    List<SearchItem> results = new ArrayList<>(filteredTerc.size() + simcSet.size());
+    List<SearchItem> results = new ArrayList<>(filteredTerc.size() + simcPage.getNumberOfElements());
 
     // Map TERC items
     for (TercDetails details : filteredTerc) {
@@ -96,7 +104,7 @@ public class SearchService {
     }
 
     // Map SIMC items
-    for (SimcDetails details : simcSet) {
+    for (SimcDetails details : simcPage) {
       TercCode code = new TercCode(details.code());
       results.add(SearchItem.builder()
           .codeTerc(code.toString())
@@ -111,7 +119,7 @@ public class SearchService {
           .build());
     }
 
-    return results;
+    return new SliceImpl<>(results, pageable, tercPage.hasNext() || simcPage.hasNext());
   }
 
   /**

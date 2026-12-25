@@ -1,5 +1,8 @@
 package pl.apiraszewski.app.teryt.postcode.endpoint;
 
+import java.util.LinkedHashSet;
+import pl.apiraszewski.app.teryt.common.util.SearchPaging;
+import org.springframework.data.domain.Slice;
 import static pl.apiraszewski.app.teryt.postcode.endpoint.mapper.PostCodeMapper.POST_CODE_MAPPER;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -64,11 +67,14 @@ public class PostCodeController {
                                                                               allowEmptyValue = false,
                                                                               example = "05-300",
                                                                               description = "Variable postCode from the post code database ") @PathVariable String postCode,
-      @Parameter(description = "Year") @RequestParam(required = false) Optional<Integer> year) {
+      @Parameter(description = "Year") @RequestParam(required = false) Optional<Integer> year,
+      @Parameter(description = "Page number, starting from 0") @RequestParam(required = false, defaultValue = "0") int page,
+      @Parameter(description = "Maximum number of items, 1-1000") @RequestParam(required = false, defaultValue = SearchPaging.DEFAULT_LIMIT) int limit) {
 
-    Set<PostCodeDetails> byPostCode = this.postCodeService.searchByPostCode(postCode, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-    PostCodeListResponse postCodeListResponse = POST_CODE_MAPPER.mapPostCodeDetailsToSPostCodeListResponse(byPostCode);
-    return ResponseEntity.ok(postCodeListResponse);
+    Slice<PostCodeDetails> byPostCode = this.postCodeService.searchByPostCode(postCode, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())),
+        SearchPaging.of(page, limit));
+    PostCodeListResponse postCodeListResponse = POST_CODE_MAPPER.mapPostCodeDetailsToSPostCodeListResponse(new LinkedHashSet<>(byPostCode.getContent()));
+    return ResponseEntity.ok().header(SearchPaging.HAS_NEXT_HEADER, String.valueOf(byPostCode.hasNext())).body(postCodeListResponse);
   }
 
   @GetMapping("/{postCode}/details")

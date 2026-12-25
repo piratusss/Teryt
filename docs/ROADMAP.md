@@ -9,7 +9,7 @@ Stan na 2026-12-25, wersja 1.5.0, commit `45d36a7`. Dokument powstał po przegl�
 | Etap | Zakres | Zrobione | Status |
 |---|---|---|---|
 | 0 | Przegląd i konfiguracja pracy z Claude Code | 3/3 | ✅ Zakończony |
-| 1 | Integralność danych i ochrona publicznego API | 2/4 | 🔄 W toku |
+| 1 | Integralność danych i ochrona publicznego API | 3/4 | 🔄 W toku |
 | 2 | Błędy funkcjonalne | 1/8 | 🔄 W toku |
 | 3 | Testy, wydajność i porządki | 0/11 | 🔄 W toku |
 
@@ -84,7 +84,7 @@ Limiter ufa pierwszemu wpisowi `X-Forwarded-For`, który może ustawić klient. 
 
 **Gotowe, gdy:** zmienianie nagłówka przez niezaufanego klienta nie zwiększa limitu.
 
-### P1-4. Publiczne wyszukiwanie nie ma limitu wyników ⬜
+### P1-4. Publiczne wyszukiwanie nie ma limitu wyników ✅
 
 **Dowód:** test · **Rozmiar:** M · `simc/domain/model/repository/SimcRepository.java:42`, `terc/domain/model/repository/TercRepository.java:64`
 
@@ -93,6 +93,8 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 **Poprawka:** zabezpieczyć znaki specjalne `LIKE` (także w autouzupełnianiu i `matchByCode`), dodać limit z rozsądną wartością domyślną i stronicowanie.
 
 **Gotowe, gdy:** `%%` nie dopasowuje wszystkiego, a odpowiedź ma górny limit.
+
+**Zrobione:** znaki specjalne `LIKE` są zabezpieczone we wszystkich zapytaniach, także dla kodów pocztowych, listy gmin i granic. Wyszukiwarki TERC, SIMC, kodów pocztowych i `/v1/search/details` przyjmują `page` i `limit` (domyślnie 500, najwyżej 1000), a nagłówek `X-Has-Next` mówi, czy jest następna strona. W `/v1/search/details` limit dotyczy osobno TERC i SIMC. Testy: `SearchLimitsTestIT`, `SearchPagingTest`.
 
 ## Etap 2: błędy funkcjonalne
 

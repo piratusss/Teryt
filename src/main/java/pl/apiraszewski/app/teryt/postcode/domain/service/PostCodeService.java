@@ -1,5 +1,8 @@
 package pl.apiraszewski.app.teryt.postcode.domain.service;
 
+import org.springframework.data.domain.SliceImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -50,15 +53,14 @@ public class PostCodeService {
      *
      * @param postCode The post code to search for.
      * @param year     (Optional) The year to filter the results. If not provided, the current year is used.
-     * @return A set of PostCodeDetails that match the given post code and year (if provided).
+     * @param pageable The page to return.
+     * @return A page of PostCodeDetails that match the given post code and year (if provided).
      */
-    public Set<PostCodeDetails> searchByPostCode(final String postCode, final Optional<Year> year) {
+    public Slice<PostCodeDetails> searchByPostCode(final String postCode, final Optional<Year> year, final Pageable pageable) {
         if (postCode == null || StringUtils.isEmpty(postCode)) {
-            return Collections.emptySet();
+            return new SliceImpl<>(List.of(), pageable, false);
         }
-        List<PostCodeProjection> byIdPostCodeAndIdYear = repository.searchByIdPostCodeAndIdYear(postCode, getYear(year));
-        Set<PostCodeDetails> collect = byIdPostCodeAndIdYear.stream().map(postCodeEntityMapper::toPostCodeDetails).collect(Collectors.toSet());
-        return collect;
+        return repository.searchByIdPostCodeAndIdYear(postCode, getYear(year), pageable).map(postCodeEntityMapper::toPostCodeDetails);
     }
 
     private Year getYear(final Optional<Year> optionalYear) {

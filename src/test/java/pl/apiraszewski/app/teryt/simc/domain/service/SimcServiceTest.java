@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.simc.domain.service;
 
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -65,12 +66,12 @@ public class SimcServiceTest {
     @Test
     public void testSearchRejectsInvalidPhraseLength() {
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> service.search(Optional.empty(), Optional.empty(), false));
+                () -> service.search(Optional.empty(), Optional.empty(), false, PageRequest.of(0, 10)));
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> service.search(Optional.of("a"), Optional.empty(), false));
+                () -> service.search(Optional.of("a"), Optional.empty(), false, PageRequest.of(0, 10)));
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> service.search(Optional.of(" "), Optional.empty(), false));
+                () -> service.search(Optional.of(" "), Optional.empty(), false, PageRequest.of(0, 10)));
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> service.search(Optional.of("a".repeat(101)), Optional.empty(), false));
+                () -> service.search(Optional.of("a".repeat(101)), Optional.empty(), false, PageRequest.of(0, 10)));
     }
 }

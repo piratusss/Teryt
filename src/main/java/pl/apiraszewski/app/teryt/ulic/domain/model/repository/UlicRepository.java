@@ -41,10 +41,10 @@ public interface UlicRepository extends JpaRepository<UlicEntity, UUID> {
     @Query("SELECT u FROM ulic u WHERE u.sym = :sym AND u.symUl = :symUl AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
     Optional<UlicEntity> findBySymAndSymUlAndYear(@Param("sym") String sym, @Param("symUl") String symUl, @Param("year") Year year);
 
-    @Query(value = "SELECT * FROM ulic WHERE lower(ulic.name_1) LIKE lower('%' || :name || '%') AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
+    @Query(value = "SELECT * FROM ulic WHERE lower(ulic.name_1) LIKE lower('%' || :#{escape(#name)} || '%') AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
     Set<UlicEntity> searchByName(@Param("name") String name, @Param("year") int year);
 
-    @Query(value = "SELECT * FROM ulic WHERE (lower(ulic.name_1) LIKE lower('%' || :phrase || '%') OR immutable_unaccent(lower(ulic.name_1)) LIKE immutable_unaccent(lower('%' || :phrase || '%'))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY (lower(ulic.name_1) = lower(:phrase)) DESC, (lower(ulic.name_1) LIKE lower(:phrase || '%')) DESC, ulic.name_1 ASC LIMIT :limit", nativeQuery = true)
+    @Query(value = "SELECT * FROM ulic WHERE (lower(ulic.name_1) LIKE lower('%' || :#{escape(#phrase)} || '%') OR immutable_unaccent(lower(ulic.name_1)) LIKE immutable_unaccent(lower('%' || :#{escape(#phrase)} || '%'))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY (lower(ulic.name_1) = lower(:phrase)) DESC, (lower(ulic.name_1) LIKE lower(:#{escape(#phrase)} || '%')) DESC, ulic.name_1 ASC LIMIT :limit", nativeQuery = true)
     List<UlicEntity> autocompleteByName(@Param("phrase") String phrase, @Param("year") int year, @Param("limit") int limit);
 
     @Query(value = "SELECT * FROM ulic WHERE sym = :sym AND (lower(name_1) = lower(:name) OR immutable_unaccent(lower(name_1)) = immutable_unaccent(lower(:name))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) LIMIT 1", nativeQuery = true)

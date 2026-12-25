@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.terc.domain.service;
 
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -100,7 +101,7 @@ class TercServiceTestIT extends BaseIT {
 
   @Test
   public void testSearch() {
-    List<TercDetails> search = tercService.search(Optional.of("warszawa"), Optional.empty());
+    List<TercDetails> search = tercService.search(Optional.of("warszawa"), Optional.empty(), PageRequest.of(0, 10)).getContent();
     Assertions.assertNotNull(search);
     Assertions.assertEquals(2, search.size());
   }

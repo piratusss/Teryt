@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.terc.domain.model.repository;
 
+import org.springframework.data.domain.Slice;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -57,13 +58,13 @@ public interface TercRepository extends JpaRepository<TercEntity, UUID> {
     @Query("SELECT t FROM terc t WHERE t.yearTo = :yearTo")
     List<TercEntity> findByYearTo(@Param("yearTo") Year yearTo);
 
-    @Query(value = "SELECT * FROM terc WHERE code LIKE :code || '%' AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
+    @Query(value = "SELECT * FROM terc WHERE code LIKE :#{escape(#code)} || '%' AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
     Set<TercEntity> matchByCode(@Param("code") String code, @Param("year") int year);
 
-    @Query(value = "SELECT * FROM terc WHERE lower(terc.name) LIKE lower('%' || :name || '%') AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY name", nativeQuery = true)
-    List<TercEntity> searchByName(@Param("name") String name, @Param("year") int year);
+    @Query(value = "SELECT * FROM terc WHERE lower(terc.name) LIKE lower('%' || :#{escape(#name)} || '%') AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY name, code, id", nativeQuery = true)
+    Slice<TercEntity> searchByName(@Param("name") String name, @Param("year") int year, Pageable pageable);
 
-    @Query(value = "SELECT * FROM terc WHERE (lower(terc.name) LIKE lower('%' || :phrase || '%') OR immutable_unaccent(lower(terc.name)) LIKE immutable_unaccent(lower('%' || :phrase || '%'))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY (lower(terc.name) = lower(:phrase)) DESC, (lower(terc.name) LIKE lower(:phrase || '%')) DESC, terc.name ASC LIMIT :limit", nativeQuery = true)
+    @Query(value = "SELECT * FROM terc WHERE (lower(terc.name) LIKE lower('%' || :#{escape(#phrase)} || '%') OR immutable_unaccent(lower(terc.name)) LIKE immutable_unaccent(lower('%' || :#{escape(#phrase)} || '%'))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY (lower(terc.name) = lower(:phrase)) DESC, (lower(terc.name) LIKE lower(:#{escape(#phrase)} || '%')) DESC, terc.name ASC LIMIT :limit", nativeQuery = true)
     List<TercEntity> autocompleteByName(@Param("phrase") String phrase, @Param("year") int year, @Param("limit") int limit);
 
     default Optional<TercEntity> findByCommunityName(String community, int year) {
@@ -90,7 +91,7 @@ public interface TercRepository extends JpaRepository<TercEntity, UUID> {
             "  AND t2.yearFrom <= :year AND (t2.yearTo IS NULL OR t2.yearTo >= :year)) " +
             "LEFT JOIN terc t3 ON (t3.voivodeship = p.voivodeship AND t3.community IS NULL AND t3.district IS NULL " +
             "  AND t3.yearFrom <= :year AND (t3.yearTo IS NULL OR t3.yearTo >= :year)) " +
-            "WHERE p.community IS NOT NULL AND cast(p.code as String) LIKE :code% " +
+            "WHERE p.community IS NOT NULL AND cast(p.code as String) LIKE :#{escape(#code)}% ESCAPE :#{escapeCharacter()} " +
             "  AND p.yearFrom <= :year AND (p.yearTo IS NULL OR p.yearTo >= :year) " +
             "ORDER BY p.name, t3.code, t2.code, p.category")
     List<CommuneProjection> findAllCommuneWithParent(@Param("code") String code, @Param("year") Year year);

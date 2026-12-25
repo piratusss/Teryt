@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.simc.domain.service;
 
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -88,7 +89,7 @@ public class SimcServiceTestIT extends BaseIT {
 
   @Test
   public void testSearchLasek() {
-    Set<SimcDetails> byTercCode = simcService.search(Optional.of("Lasek"), Optional.empty(), false);
+    List<SimcDetails> byTercCode = simcService.search(Optional.of("Lasek"), Optional.empty(), false, PageRequest.of(0, 10)).getContent();
     Assertions.assertNotNull(byTercCode);
     Assertions.assertEquals(3, byTercCode.size());
   }
@@ -96,14 +97,14 @@ public class SimcServiceTestIT extends BaseIT {
   @Test
   public void testSearchEmptyValue() {
     Exception exception = assertThrows(IllegalArgumentException.class, () -> {
-      simcService.search(Optional.empty(), Optional.empty(), false);
+      simcService.search(Optional.empty(), Optional.empty(), false, PageRequest.of(0, 10));
     });
     Assertions.assertNotNull(exception);
   }
 
   @Test
   public void testSearchBasicLasek() {
-    Set<SimcDetails> byTercCode = simcService.search(Optional.of("Lasek"), Optional.empty(), true);
+    List<SimcDetails> byTercCode = simcService.search(Optional.of("Lasek"), Optional.empty(), true, PageRequest.of(0, 10)).getContent();
     Assertions.assertNotNull(byTercCode);
     Assertions.assertEquals(2, byTercCode.size());
   }

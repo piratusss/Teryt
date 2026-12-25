@@ -1,5 +1,7 @@
 package pl.apiraszewski.app.teryt.search.domain.service;
 
+import org.springframework.data.domain.SliceImpl;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,7 +19,6 @@ import java.time.Year;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -52,7 +53,7 @@ class SearchServiceTest {
 
     TercCode tercCode = new TercCode("1465011");
     TercDetails tercDetails = new TercDetails(tercCode, "Warszawa", TercLevel.COMMUNE_AS_CAPITAL);
-    when(tercService.search(eq(Optional.of(phrase)), eq(yearOpt))).thenReturn(List.of(tercDetails));
+    when(tercService.search(eq(Optional.of(phrase)), eq(yearOpt), any())).thenReturn(new SliceImpl<>(List.of(tercDetails)));
 
     SimcDetails simcDetails = SimcDetails.builder()
         .code("1465011")
@@ -61,7 +62,7 @@ class SearchServiceTest {
         .name("Warszawa")
         .rm("01")
         .build();
-    when(simcService.search(eq(Optional.of(phrase)), eq(yearOpt), eq(false))).thenReturn(Set.of(simcDetails));
+    when(simcService.search(eq(Optional.of(phrase)), eq(yearOpt), eq(false), any())).thenReturn(new SliceImpl<>(List.of(simcDetails)));
 
     when(tercService.getNamesByTercCodes(any(), eq(yearOpt))).thenReturn(Map.of(
         "14", "MAZOWIECKIE",
@@ -70,7 +71,7 @@ class SearchServiceTest {
     ));
 
     // When
-    List<SearchItem> result = searchService.searchWithPath(Optional.of(phrase), Optional.of(2024), false, false);
+    List<SearchItem> result = searchService.searchWithPath(Optional.of(phrase), Optional.of(2024), false, false, PageRequest.of(0, 10)).getContent();
 
     // Then
     assertThat(result).hasSize(2);

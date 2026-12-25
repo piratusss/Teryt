@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.infrastructure.config;
 
+import pl.apiraszewski.app.teryt.common.util.SearchPaging;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -66,7 +67,7 @@ public class WebSecurityConfig {
     configuration.setAllowedOriginPatterns(List.of("*"));
     configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
     configuration.setAllowedHeaders(List.of("*"));
-    configuration.setExposedHeaders(List.of("Mcp-Session-Id", "Retry-After"));
+    configuration.setExposedHeaders(List.of("Mcp-Session-Id", "Retry-After", SearchPaging.HAS_NEXT_HEADER));
     configuration.setAllowCredentials(false);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", configuration);

@@ -1,5 +1,7 @@
 package pl.apiraszewski.app.teryt.simc.domain.model.repository;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -38,13 +40,13 @@ public interface SimcRepository extends JpaRepository<SimcEntity, UUID> {
     @Query("SELECT s FROM simc s WHERE s.symbol = :symbol AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
     Optional<SimcEntity> findBySymbolAndYear(@Param("symbol") String symbol, @Param("year") Year year);
 
-    @Query(value = "SELECT * FROM simc WHERE lower(simc.name) LIKE lower('%' || :name || '%') AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
-    Set<SimcEntity> searchByName(@Param("name") String name, @Param("year") int year);
+    @Query(value = "SELECT * FROM simc WHERE lower(simc.name) LIKE lower('%' || :#{escape(#name)} || '%') AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY name, symbol, id", nativeQuery = true)
+    Slice<SimcEntity> searchByName(@Param("name") String name, @Param("year") int year, Pageable pageable);
 
-    @Query(value = "SELECT * FROM simc WHERE lower(simc.name) LIKE lower('%' || :name || '%') AND symbol = symbol_pod AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
-    Set<SimcEntity> searchByNameBasic(@Param("name") String name, @Param("year") int year);
+    @Query(value = "SELECT * FROM simc WHERE lower(simc.name) LIKE lower('%' || :#{escape(#name)} || '%') AND symbol = symbol_pod AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY name, symbol, id", nativeQuery = true)
+    Slice<SimcEntity> searchByNameBasic(@Param("name") String name, @Param("year") int year, Pageable pageable);
 
-    @Query(value = "SELECT * FROM simc WHERE (lower(simc.name) LIKE lower('%' || :phrase || '%') OR immutable_unaccent(lower(simc.name)) LIKE immutable_unaccent(lower('%' || :phrase || '%'))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY (lower(simc.name) = lower(:phrase)) DESC, (lower(simc.name) LIKE lower(:phrase || '%')) DESC, simc.name ASC LIMIT :limit", nativeQuery = true)
+    @Query(value = "SELECT * FROM simc WHERE (lower(simc.name) LIKE lower('%' || :#{escape(#phrase)} || '%') OR immutable_unaccent(lower(simc.name)) LIKE immutable_unaccent(lower('%' || :#{escape(#phrase)} || '%'))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY (lower(simc.name) = lower(:phrase)) DESC, (lower(simc.name) LIKE lower(:#{escape(#phrase)} || '%')) DESC, simc.name ASC LIMIT :limit", nativeQuery = true)
     List<SimcEntity> autocompleteByName(@Param("phrase") String phrase, @Param("year") int year, @Param("limit") int limit);
 
     @Query("SELECT s FROM simc s WHERE lower(s.name) = lower(:name) AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")

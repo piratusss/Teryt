@@ -1,5 +1,7 @@
 package pl.apiraszewski.app.teryt.simc.endpoint;
 
+import pl.apiraszewski.app.teryt.common.util.SearchPaging;
+import org.springframework.data.domain.Slice;
 import static pl.apiraszewski.app.teryt.simc.endpoint.mapper.SimcMapper.SIMC_MAPPER;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -167,9 +169,12 @@ public class SimcController {
   @GetMapping(value = "/search")
   public ResponseEntity<SimcListResponse> search(@RequestParam(required = false) Optional<Integer> year,
       @RequestParam(required = true) Optional<String> phrase,
-      @RequestParam(required = false, defaultValue = "false") Boolean basic) {
-    Set<SimcDetails> cities = this.simcService.search(phrase, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())), basic);
-    return ResponseEntity.ok(mapCitiesToResponse(cities));
+      @RequestParam(required = false, defaultValue = "false") Boolean basic,
+      @Parameter(description = "Page number, starting from 0") @RequestParam(required = false, defaultValue = "0") int page,
+      @Parameter(description = "Maximum number of items, 1-1000") @RequestParam(required = false, defaultValue = SearchPaging.DEFAULT_LIMIT) int limit) {
+    Slice<SimcDetails> cities = this.simcService.search(phrase, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())), basic,
+        SearchPaging.of(page, limit));
+    return ResponseEntity.ok().header(SearchPaging.HAS_NEXT_HEADER, String.valueOf(cities.hasNext())).body(SIMC_MAPPER.toSimcListResponse(cities.getContent()));
 
   }
 

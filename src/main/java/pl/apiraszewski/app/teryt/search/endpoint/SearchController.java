@@ -1,5 +1,8 @@
 package pl.apiraszewski.app.teryt.search.endpoint;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import pl.apiraszewski.app.teryt.common.util.SearchPaging;
+import org.springframework.data.domain.Slice;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -46,12 +49,14 @@ public class SearchController {
       @RequestParam(required = false) Optional<Integer> year,
       @RequestParam(required = true) Optional<String> phrase,
       @RequestParam(required = false, defaultValue = "false") Boolean communesLimit,
-      @RequestParam(required = false, defaultValue = "false") Boolean basic
+      @RequestParam(required = false, defaultValue = "false") Boolean basic,
+      @Parameter(description = "Page number, starting from 0") @RequestParam(required = false, defaultValue = "0") int page,
+      @Parameter(description = "Maximum number of items per register, 1-1000") @RequestParam(required = false, defaultValue = SearchPaging.DEFAULT_LIMIT) int limit
   ) {
-    List<SearchItem> items = searchService.searchWithPath(phrase, year, communesLimit, basic);
+    Slice<SearchItem> items = searchService.searchWithPath(phrase, year, communesLimit, basic, SearchPaging.of(page, limit));
     SearchListWithPathResponse response = new SearchListWithPathResponse();
-    response.setItems(searchResponseMapper.toResponseList(items));
-    return ResponseEntity.ok(response);
+    response.setItems(searchResponseMapper.toResponseList(items.getContent()));
+    return ResponseEntity.ok().header(SearchPaging.HAS_NEXT_HEADER, String.valueOf(items.hasNext())).body(response);
   }
 
   /**

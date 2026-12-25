@@ -1,5 +1,7 @@
 package pl.apiraszewski.app.teryt.terc.endpoint;
 
+import pl.apiraszewski.app.teryt.common.util.SearchPaging;
+import org.springframework.data.domain.Slice;
 import static pl.apiraszewski.app.teryt.terc.endpoint.mapper.TercMapper.TERC_MAPPER;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -220,9 +222,12 @@ public class TercController {
   public ResponseEntity<TercListResponse> search(
       @Parameter(description = "The year of Terc bases. If the value is empty, it will get the data from the last one available")
       @RequestParam(required = false) Optional<Integer> year,
-      @RequestParam(required = false) Optional<String> phrase) {
-    final List<TercDetails> terc = this.tercService.search(phrase, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())));
-    return ResponseEntity.ok(TERC_MAPPER.mapTercDetailsToTercListResponse(terc));
+      @RequestParam(required = false) Optional<String> phrase,
+      @Parameter(description = "Page number, starting from 0") @RequestParam(required = false, defaultValue = "0") int page,
+      @Parameter(description = "Maximum number of items, 1-1000") @RequestParam(required = false, defaultValue = SearchPaging.DEFAULT_LIMIT) int limit) {
+    final Slice<TercDetails> terc = this.tercService.search(phrase, Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())),
+        SearchPaging.of(page, limit));
+    return ResponseEntity.ok().header(SearchPaging.HAS_NEXT_HEADER, String.valueOf(terc.hasNext())).body(TERC_MAPPER.mapTercDetailsToTercListResponse(terc.getContent()));
 
   }
 
@@ -239,12 +244,15 @@ public class TercController {
   @GetMapping(value = "/search/details", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TercListWithPathResponse> searchWithPath(
       @Parameter(description = "The year of Terc bases. If the value is empty, it will get the data from the last one available  ") @RequestParam(required = false) Optional<Integer> year,
-      @RequestParam(required = false) Optional<String> phrase, @RequestParam(required = true, defaultValue = "false") Boolean communesLimit) {
-    final List<TercDetails> terc = this.tercService.search(phrase, Optional.ofNullable(getQueryYear(year.orElse(null))));
+      @RequestParam(required = false) Optional<String> phrase, @RequestParam(required = true, defaultValue = "false") Boolean communesLimit,
+      @Parameter(description = "Page number, starting from 0") @RequestParam(required = false, defaultValue = "0") int page,
+      @Parameter(description = "Maximum number of items, 1-1000") @RequestParam(required = false, defaultValue = SearchPaging.DEFAULT_LIMIT) int limit) {
+    final Slice<TercDetails> terc = this.tercService.search(phrase, Optional.ofNullable(getQueryYear(year.orElse(null))),
+        SearchPaging.of(page, limit));
     final TercListWithPathResponse tercListResponse = new TercListWithPathResponse();
     tercListResponse.setItems(new LinkedList<>());
-    addTercPath(year, communesLimit, terc, tercListResponse);
-    return ResponseEntity.ok(tercListResponse);
+    addTercPath(year, communesLimit, terc.getContent(), tercListResponse);
+    return ResponseEntity.ok().header(SearchPaging.HAS_NEXT_HEADER, String.valueOf(terc.hasNext())).body(tercListResponse);
   }
 
   private Year getQueryYear(Integer year) {

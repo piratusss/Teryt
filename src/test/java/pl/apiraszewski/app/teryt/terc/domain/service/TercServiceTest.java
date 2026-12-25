@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.terc.domain.service;
 
+import org.springframework.data.domain.PageRequest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -131,13 +132,13 @@ public class TercServiceTest {
     TercService tercService = new TercService(repository, tercYearRepository);
 
     org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-        () -> tercService.search(Optional.empty(), Optional.empty()));
+        () -> tercService.search(Optional.empty(), Optional.empty(), PageRequest.of(0, 10)));
     org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-        () -> tercService.search(Optional.of("a"), Optional.empty()));
+        () -> tercService.search(Optional.of("a"), Optional.empty(), PageRequest.of(0, 10)));
     org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-        () -> tercService.search(Optional.of(" "), Optional.empty()));
+        () -> tercService.search(Optional.of(" "), Optional.empty(), PageRequest.of(0, 10)));
     org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-        () -> tercService.search(Optional.of("a".repeat(101)), Optional.empty()));
+        () -> tercService.search(Optional.of("a".repeat(101)), Optional.empty(), PageRequest.of(0, 10)));
   }
 
 }

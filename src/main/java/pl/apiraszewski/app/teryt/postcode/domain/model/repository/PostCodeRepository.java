@@ -1,5 +1,7 @@
 package pl.apiraszewski.app.teryt.postcode.domain.model.repository;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import pl.apiraszewski.app.teryt.postcode.domain.model.entity.PostCodeEntity;
@@ -16,10 +18,11 @@ public interface PostCodeRepository extends JpaRepository<PostCodeEntity, PostCo
             " where p.id.year = :year and p.id.postCode = :postCode")
     List<PostCodeProjection> findByIdPostCodeAndIdYear(String postCode, Year year);
 
-    @Query("select p.id.tercCode as tercCode, p.id.postCode as postCode, p.id.year as year, p.simcCode as simcCode, p.ulicCode as  ulicCode " +
+    @Query("select distinct p.id.tercCode as tercCode, p.id.postCode as postCode, p.id.year as year, p.simcCode as simcCode, p.ulicCode as  ulicCode " +
             " from postCode p " +
-            " where p.id.year = :year and p.id.postCode like %:postCode%")
-    List<PostCodeProjection> searchByIdPostCodeAndIdYear(String postCode, Year year);
+            " where p.id.year = :year and p.id.postCode like %:#{escape(#postCode)}% escape :#{escapeCharacter()} " +
+            " order by p.id.postCode, p.id.tercCode, p.simcCode, p.ulicCode")
+    Slice<PostCodeProjection> searchByIdPostCodeAndIdYear(String postCode, Year year, Pageable pageable);
 
     boolean existsByIdYear(Year year);
 

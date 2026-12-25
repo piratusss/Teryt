@@ -1,5 +1,7 @@
 package pl.apiraszewski.app.teryt.simc.domain.service;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -67,9 +69,9 @@ public class SimcService {
   }
 
   /**
-   * Searches for SimcDetails based on the given parameters.
+   * Searches for SimcDetails based on the given parameters, returning a single page ordered by name.
    */
-  public Set<SimcDetails> search(final Optional<String> search, final Optional<Year> optionalYear, final Boolean basic) {
+  public Slice<SimcDetails> search(final Optional<String> search, final Optional<Year> optionalYear, final Boolean basic, final Pageable pageable) {
     if (search == null || search.isEmpty()) {
       throw new IllegalArgumentException("Search phrase must not be empty");
     }
@@ -78,11 +80,9 @@ public class SimcService {
       throw new IllegalArgumentException("Search phrase length must be between 2 and 100 characters");
     }
     if (basic != null && basic.booleanValue()) {
-      final var communityCitiesByYear = repository.searchByNameBasic(trimmed, getYear(optionalYear).getValue());
-      return communityCitiesByYear.stream().map(SimcEntity::toSimcDetails).collect(Collectors.toSet());
+      return repository.searchByNameBasic(trimmed, getYear(optionalYear).getValue(), pageable).map(SimcEntity::toSimcDetails);
     }
-    final var communityCitiesByYear = repository.searchByName(trimmed, getYear(optionalYear).getValue());
-    return communityCitiesByYear.stream().map(SimcEntity::toSimcDetails).collect(Collectors.toSet());
+    return repository.searchByName(trimmed, getYear(optionalYear).getValue(), pageable).map(SimcEntity::toSimcDetails);
   }
 
   /**
