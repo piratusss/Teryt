@@ -29,7 +29,6 @@ import java.util.Objects;
 @Slf4j
 public class AiRateLimitInterceptor implements HandlerInterceptor {
 
-  public static final String X_FORWARDED_FOR_HEADER = "X-Forwarded-For";
   public static final String RATE_LIMIT_REMAINING_HEADER = "X-Rate-Limit-Remaining";
 
   private static final int MAX_IP_KEY_LENGTH = 64;
@@ -81,18 +80,11 @@ public class AiRateLimitInterceptor implements HandlerInterceptor {
     );
   }
 
+  /**
+   * Returns the client address as established by the web server. Forwarded headers must not be read here: the server
+   * already applies them, but only for connections from {@code server.tomcat.remoteip.internal-proxies}.
+   */
   public String resolveClientIp(HttpServletRequest request) {
-    String forwardedFor = request.getHeader(X_FORWARDED_FOR_HEADER);
-    if (forwardedFor != null && !forwardedFor.isBlank()) {
-      String[] parts = forwardedFor.split(",");
-      for (String part : parts) {
-        String candidate = part.trim();
-        if (!candidate.isEmpty()) {
-          return truncateKey(candidate);
-        }
-      }
-    }
-
     String remoteAddr = request.getRemoteAddr();
     if (remoteAddr != null && !remoteAddr.isBlank()) {
       return truncateKey(remoteAddr.trim());

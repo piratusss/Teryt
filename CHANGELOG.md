@@ -17,7 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Limit wyników wyszukiwania / Search result limit**: `/v1/terc/search`, `/v1/terc/search/details`, `/v1/simc/search`, `/v1/postcode/search/{postCode}` i `/v1/search/details` zwracają domyślnie najwyżej 500 pozycji (`limit` 1–1000, `page` od 0; w `/v1/search/details` osobno dla TERC i SIMC). Nagłówek `X-Has-Next` informuje o następnej stronie. / These endpoints now return at most 500 items by default (`limit` 1–1000, `page` from 0; per register in `/v1/search/details`). The `X-Has-Next` header tells whether another page exists.
 - **Starsze roczniki / Older years**: import rocznika starszego niż najnowszy w bazie jest odrzucany (`409 Conflict`, a w trybie asynchronicznym status `FAILED`). / Importing a year older than the newest imported one is rejected (`409 Conflict`, or job status `FAILED` for async imports).
 
+- **Zaufane proxy / Trusted proxies**: nagłówki `X-Forwarded-*` działają tylko dla połączeń z adresów podanych w nowej zmiennej `TRUSTED_PROXIES` (lista CIDR, domyślnie pusta). **Wdrożenie za reverse proxy wymaga jej ustawienia**, inaczej wszyscy klienci mają wspólny limit zapytań AI. Nagłówki `Forwarded` i `X-Forwarded-Prefix` nie są już obsługiwane. / `X-Forwarded-*` headers are honoured only for connections from addresses listed in the new `TRUSTED_PROXIES` variable (CIDR list, empty by default). **Deployments behind a reverse proxy must set it**, otherwise all clients share one AI rate limit. `Forwarded` and `X-Forwarded-Prefix` are no longer supported.
+
 ### Naprawiono / Fixed
+- Limitu zapytań AI nie można już ominąć, zmieniając nagłówek `X-Forwarded-For`. / The AI rate limit can no longer be bypassed by changing the `X-Forwarded-For` header.
 - Znaki `%` i `_` w wyszukiwanych frazach i kodach są traktowane dosłownie. / `%` and `_` in search phrases and codes are matched literally.
 - Nieudany asynchroniczny import SIMC lub ULIC nie kasuje już danych, a importy czyszczą wszystkie zależne cache po zatwierdzeniu transakcji. / A failed async SIMC or ULIC import no longer deletes data, and imports evict all dependent caches after commit.
 

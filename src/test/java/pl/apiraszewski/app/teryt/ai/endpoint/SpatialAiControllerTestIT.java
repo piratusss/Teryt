@@ -237,12 +237,12 @@ class SpatialAiControllerTestIT extends BaseIT {
   @Test
   void rateLimiterShouldReturn429WithRetryAfterWhenBurstIsExceededAndIsolateClientsByIp() throws Exception {
     long burst = aiRateLimitProperties.getBurst();
-    String abusiveIpHeader = "203.0.113.50, 10.0.0.1";
-    String otherClientIpHeader = "198.51.100.88";
+    String abusiveIp = "203.0.113.50";
+    String otherClientIp = "198.51.100.88";
 
     for (long i = 0; i < burst; i++) {
       mockMvc.perform(post("/api/ai/query")
-              .header(AiRateLimitInterceptor.X_FORWARDED_FOR_HEADER, abusiveIpHeader)
+              .remoteAddress(abusiveIp)
               .contentType(MediaType.APPLICATION_JSON)
               .content("{\"question\":\"1465011\"}"))
           .andExpect(status().isOk())
@@ -250,7 +250,7 @@ class SpatialAiControllerTestIT extends BaseIT {
     }
 
     mockMvc.perform(post("/api/ai/query")
-            .header(AiRateLimitInterceptor.X_FORWARDED_FOR_HEADER, abusiveIpHeader)
+            .remoteAddress(abusiveIp)
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"question\":\"1465011\"}"))
         .andExpect(status().isTooManyRequests())
@@ -261,7 +261,7 @@ class SpatialAiControllerTestIT extends BaseIT {
 
     // A different client IP must not be affected by the rate-limited client
     mockMvc.perform(post("/api/ai/query")
-            .header(AiRateLimitInterceptor.X_FORWARDED_FOR_HEADER, otherClientIpHeader)
+            .remoteAddress(otherClientIp)
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"question\":\"1465011\"}"))
         .andExpect(status().isOk())
@@ -289,7 +289,7 @@ class SpatialAiControllerTestIT extends BaseIT {
 
     for (int i = 0; i < minimumCalls; i++) {
       mockMvc.perform(post("/api/ai/query")
-              .header(AiRateLimitInterceptor.X_FORWARDED_FOR_HEADER, "198.51.100." + (10 + i))
+              .remoteAddress("198.51.100." + (10 + i))
               .contentType(MediaType.APPLICATION_JSON)
               .content("{\"question\":\"Jakie gminy graniczą z Bolesławcem?\"}"))
           .andExpect(status().isServiceUnavailable())
@@ -310,7 +310,7 @@ class SpatialAiControllerTestIT extends BaseIT {
 
     // Subsequent LLM call must be short-circuited immediately with HTTP 503 without calling ChatModel
     mockMvc.perform(post("/api/ai/query")
-            .header(AiRateLimitInterceptor.X_FORWARDED_FOR_HEADER, "198.51.100.99")
+            .remoteAddress("198.51.100.99")
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"question\":\"Jakie gminy graniczą z Warszawą?\"}"))
         .andExpect(status().isServiceUnavailable())

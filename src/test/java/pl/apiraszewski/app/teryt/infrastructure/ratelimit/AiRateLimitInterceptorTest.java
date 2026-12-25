@@ -38,22 +38,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AiRateLimitInterceptorTest {
 
   @Test
-  void shouldResolveFirstIpFromXForwardedForOrFallbackToRemoteAddr() {
+  void shouldUseConnectionAddressAndIgnoreXForwardedFor() {
     AiRateLimitInterceptor interceptor = new AiRateLimitInterceptor(defaultProperties(10, 15));
 
     MockHttpServletRequest forwarded = new MockHttpServletRequest("POST", "/api/ai/query");
     forwarded.addHeader("X-Forwarded-For", " 203.0.113.42 , 10.0.0.1 , 10.0.0.2 ");
     forwarded.setRemoteAddr("127.0.0.1");
-    assertEquals("203.0.113.42", interceptor.resolveClientIp(forwarded));
+    assertEquals("127.0.0.1", interceptor.resolveClientIp(forwarded));
 
     MockHttpServletRequest direct = new MockHttpServletRequest("POST", "/api/ai/query");
     direct.setRemoteAddr("198.51.100.7");
     assertEquals("198.51.100.7", interceptor.resolveClientIp(direct));
-
-    MockHttpServletRequest blankHeader = new MockHttpServletRequest("POST", "/api/ai/query");
-    blankHeader.addHeader("X-Forwarded-For", "   ,  ");
-    blankHeader.setRemoteAddr("192.0.2.9");
-    assertEquals("192.0.2.9", interceptor.resolveClientIp(blankHeader));
   }
 
   @Test
@@ -78,7 +73,7 @@ class AiRateLimitInterceptorTest {
 
     // Different client IP should have an independent bucket
     MockHttpServletRequest otherIpReq = new MockHttpServletRequest("POST", "/api/ai/query");
-    otherIpReq.addHeader("X-Forwarded-For", "203.0.113.99");
+    otherIpReq.setRemoteAddr("203.0.113.99");
     assertTrue(interceptor.preHandle(otherIpReq, new MockHttpServletResponse(), new Object()));
   }
 
@@ -118,7 +113,7 @@ class AiRateLimitInterceptorTest {
 
     for (int i = 0; i < 2; i++) {
       mockMvc.perform(post("/api/ai/query")
-              .header("X-Forwarded-For", "203.0.113.77, 10.0.0.1")
+              .remoteAddress("203.0.113.77")
               .contentType(MediaType.APPLICATION_JSON)
               .content("{\"question\":\"1465011\"}"))
           .andExpect(status().isOk());
@@ -127,7 +122,7 @@ class AiRateLimitInterceptorTest {
     assertNull(meterRegistry.find(SpatialAiMetrics.METRIC_GUARDRAIL_BLOCKS).counter());
 
     mockMvc.perform(post("/api/ai/query")
-            .header("X-Forwarded-For", "203.0.113.77, 10.0.0.1")
+            .remoteAddress("203.0.113.77")
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"question\":\"1465011\"}"))
         .andExpect(status().isTooManyRequests())

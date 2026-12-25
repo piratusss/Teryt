@@ -598,6 +598,8 @@ docker compose up -d --build db-postgresql
 docker compose up --build
 ```
 
+**Reverse proxy:** Ustaw `TRUSTED_PROXIES` na adresy proxy (lista CIDR, np. `10.0.0.0/8`). Domyślnie lista jest pusta, nagłówki `X-Forwarded-*` są ignorowane, a wszyscy klienci za proxy mają wspólny limit zapytań AI.
+
 Aplikacja będzie dostępna pod adresem: `http://localhost:8080`.
 
 ### Tryb AI: `local` vs `cloud`
@@ -1082,6 +1084,8 @@ docker compose up -d --build db-postgresql
 ```bash
 docker compose up --build
 ```
+
+**Reverse proxy:** Set `TRUSTED_PROXIES` to the proxy addresses (CIDR list, e.g. `10.0.0.0/8`). It is empty by default, so `X-Forwarded-*` headers are ignored and all clients behind a proxy share one AI rate limit.
 
 The application will be accessible at: `http://localhost:8080`.
 

@@ -9,9 +9,9 @@ Stan na 2026-12-25, wersja 1.5.0, commit `45d36a7`. Dokument powstał po przegl�
 | Etap | Zakres | Zrobione | Status |
 |---|---|---|---|
 | 0 | Przegląd i konfiguracja pracy z Claude Code | 3/3 | ✅ Zakończony |
-| 1 | Integralność danych i ochrona publicznego API | 3/4 | 🔄 W toku |
+| 1 | Integralność danych i ochrona publicznego API | 4/4 | ✅ Zakończony |
 | 2 | Błędy funkcjonalne | 1/8 | 🔄 W toku |
-| 3 | Testy, wydajność i porządki | 0/11 | 🔄 W toku |
+| 3 | Testy, wydajność i porządki | 0/12 | 🔄 W toku |
 
 Statusy: ⬜ do zrobienia, 🔄 w toku, ✅ zrobione, ⏸️ czeka na decyzję. Po zamknięciu zadania zmień jego status, dopisz commit i popraw licznik powyżej.
 
@@ -74,7 +74,7 @@ Import nie sprawdza, czy w bazie są już nowsze roczniki. Po imporcie lat 2050 
 
 **Zrobione:** import synchroniczny zwraca 409, a asynchroniczny kończy się statusem `FAILED` z tym samym komunikatem. `POST /v1/terc/csv` nadal działa na wypełnionej bazie, bo importuje kolejno wszystkie roczniki. Ograniczenia `EXCLUDE` w bazie nie dodano; to opcjonalne dodatkowe zabezpieczenie.
 
-### P1-3. Limit zapytań AI można ominąć nagłówkiem ⏸️
+### P1-3. Limit zapytań AI można ominąć nagłówkiem ✅
 
 **Dowód:** test · **Rozmiar:** S · `infrastructure/ratelimit/AiRateLimitInterceptor.java:84`
 
@@ -83,6 +83,8 @@ Limiter ufa pierwszemu wpisowi `X-Forwarded-For`, który może ustawić klient. 
 **Poprawka:** domyślnie używać adresu połączenia, a nagłówkowi ufać tylko dla skonfigurowanych adresów proxy. Uwaga: `server.forward-headers-strategy: framework` też przetwarza ten nagłówek, więc zmiana samego interceptora nie wystarczy. Warto dodać globalny dzienny limit wywołań LLM i zaktualizować ADR-004.
 
 **Gotowe, gdy:** zmienianie nagłówka przez niezaufanego klienta nie zwiększa limitu.
+
+**Zrobione:** limiter używa adresu połączenia, a `X-Forwarded-For` uwzględnia tylko Tomcat i tylko dla proxy z `TRUSTED_PROXIES` (domyślnie pusta lista). Test na prawdziwym serwerze: `ForwardedHeaderTrustTest`. Globalny limit dzienny przeniesiono do P3-12.
 
 ### P1-4. Publiczne wyszukiwanie nie ma limitu wyników ✅
 
@@ -124,11 +126,12 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P3-9 | Dane: jest plik SIMC 2026, ale żadna migracja go nie ładuje. ULIC kończy się na 2024. Lokalnie TERC 2026 łączy się więc z SIMC i ULIC 2024. | kod | M | ⬜ |
 | P3-10 | Porządki: `cloudbuild.yaml` (JDK 17, `teryt-1.0.0.jar`) zaktualizować lub usunąć; wymusić JDK 25 przez `maven-enforcer-plugin`, żeby błąd był czytelny; dodać brakujący plik `docs/assets/ai-map-demo.gif`, do którego odsyła README. | build | S | ⬜ |
 | P3-11 | Niestabilny test `TercEmbeddingIndexerTestIT`: uruchamiany osobno nie przeszedł 1 raz na 3. Oczekuje dokładnego pierwszego wyniku z przybliżonego indeksu HNSW. Sprawdzić, czy to tylko sztuczne wektory testowe, czy też gorsza trafność po ponownej indeksacji. | test | S | ⬜ |
+| P3-12 | Limit na adres IP nie chroni przed wieloma adresami naraz (np. botnet albo zmiana adresu w ramach własnej sieci IPv6). Dodać globalny dzienny limit wywołań LLM i liczyć IPv6 według prefiksu /64. | kod | S | ⬜ |
 
 ## Kolejność i zależności
 
 1. ✅ **P1-1, P1-2 i P2-6 razem**, bo dotyczą tych samych klas importu.
-2. **P1-4 i P1-3**, zanim aplikacja będzie dostępna publicznie.
+2. ✅ **P1-4 i P1-3**, zanim aplikacja będzie dostępna publicznie.
 3. **P2-1**, mała zmiana, która od razu porządkuje logi.
 4. **P2-2, P2-3 i P2-4** jako jedna przebudowa parsera, poprzedzona zestawem przykładowych adresów.
 5. Pozostałe zadania z etapu 2, potem etap 3. P3-2 dopiero po P3-1.
@@ -139,7 +142,6 @@ Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Odrzucanie stars
 
 | Zadanie | Pytanie | Rekomendacja |
 |---|---|---|
-| P1-3 | Czy aplikacja działa za reverse proxy i pod jakimi adresami? | Domyślnie nie ufać nagłówkowi, a listę proxy podawać w konfiguracji. |
 | P2-5 | Skąd brać punkty adresowe i czy ta funkcja jest potrzebna? | Teraz zwracać „nie sprawdzono”, a import zaplanować osobno. |
 
 ## Co działa dobrze
