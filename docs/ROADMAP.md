@@ -10,7 +10,7 @@ Stan na 2026-12-25, wersja 1.5.0, commit `45d36a7`. Dokument powstał po przegl�
 |---|---|---|---|
 | 0 | Przegląd i konfiguracja pracy z Claude Code | 3/3 | ✅ Zakończony |
 | 1 | Integralność danych i ochrona publicznego API | 4/4 | ✅ Zakończony |
-| 2 | Błędy funkcjonalne | 1/8 | 🔄 W toku |
+| 2 | Błędy funkcjonalne | 2/8 | 🔄 W toku |
 | 3 | Testy, wydajność i porządki | 0/12 | 🔄 W toku |
 
 Statusy: ⬜ do zrobienia, 🔄 w toku, ✅ zrobione, ⏸️ czeka na decyzję. Po zamknięciu zadania zmień jego status, dopisz commit i popraw licznik powyżej.
@@ -102,7 +102,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 
 | ID | Problem | Dowód | Poprawka | Rozmiar | Status |
 |---|---|---|---|---|---|
-| P2-1 | Nieznany adres, zła metoda HTTP i zły `Content-Type` zwracają 500 zamiast 404, 405 i 415 (`AppExceptionHandler.java:227`). Zaśmieca to logi i alerty. | test | Obsłużyć wyjątki Spring MVC z ich własnym statusem, np. przez `ResponseEntityExceptionHandler`. Błędy 4xx logować jako `WARN` bez stosu wywołań. | S | ⬜ |
+| P2-1 | Nieznany adres, zła metoda HTTP i zły `Content-Type` zwracają 500 zamiast 404, 405 i 415 (`AppExceptionHandler.java:227`). Zaśmieca to logi i alerty. | test | Zrobione (`HttpErrorStatusTestIT`): obsłużyć wyjątki Spring MVC z ich własnym statusem, np. przez `ResponseEntityExceptionHandler`. Błędy 4xx logować jako `WARN` bez stosu wywołań. | S | ✅ |
 | P2-2 | Parser adresów nigdy nie zwraca powiatu: wynik zapytania jest odrzucany (`AddressVerificationService.java:188`). | test | Przypisać nazwę powiatu. | S | ⬜ |
 | P2-3 | Parser bierze pierwszą liczbę za numer domu. „ul. 3 Maja 5” daje numer `3`. | test | Szukać numeru na końcu części z ulicą; dodać zestaw przykładów (3 Maja, 11 Listopada, 1 Maja 10/12). | M | ⬜ |
 | P2-4 | Przy powtarzających się nazwach miejscowości parser wybiera pierwszą z listy i ignoruje kod pocztowy (`:125`, `:137`). | kod | Zawężać kandydatów kodem pocztowym i ulicą, a niejednoznaczność zgłaszać w statusie. | M | ⬜ |
@@ -132,7 +132,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 
 1. ✅ **P1-1, P1-2 i P2-6 razem**, bo dotyczą tych samych klas importu.
 2. ✅ **P1-4 i P1-3**, zanim aplikacja będzie dostępna publicznie.
-3. **P2-1**, mała zmiana, która od razu porządkuje logi.
+3. ✅ **P2-1**, mała zmiana, która od razu porządkuje logi.
 4. **P2-2, P2-3 i P2-4** jako jedna przebudowa parsera, poprzedzona zestawem przykładowych adresów.
 5. Pozostałe zadania z etapu 2, potem etap 3. P3-2 dopiero po P3-1.
 

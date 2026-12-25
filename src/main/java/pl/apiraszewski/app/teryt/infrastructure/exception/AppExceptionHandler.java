@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 
@@ -55,7 +56,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({RollbackException.class})
     public ResponseEntity<ErrorResponse> handleRollbackException(RollbackException exception, HttpServletRequest request, Locale locale) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         String message = this.getMessage(exception.getCode(), exception.getMessage(), locale);
         return getStatus(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(exception.getCode(), message, uuid));
@@ -65,7 +66,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({NoRollbackException.class})
     public ResponseEntity<ErrorResponse> handleNoRollbackException(NoRollbackException exception, HttpServletRequest request, Locale locale) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         String message = this.getMessage(exception.getCode(), exception.getMessage(), locale);
         return getStatus(HttpStatus.UNPROCESSABLE_ENTITY)
                 .body(new ErrorResponse(exception.getCode(), message, uuid));
@@ -74,7 +75,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({NoSuchElementException.class})
     public ResponseEntity<ErrorResponse> handleException(NoSuchElementException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.NOT_FOUND;
         String message = this.getMessage(exception.getMessage(), "Not found");
         return getStatus(statusCode)
@@ -85,7 +86,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({MethodArgumentNotValidException.class})
     public ResponseEntity<ErrorResponse> handleException(MethodArgumentNotValidException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
         String message = exception.getBindingResult().getAllErrors().stream()
                 .map(this::getErrorMessage)
@@ -97,7 +98,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({HandlerMethodValidationException.class})
     public ResponseEntity<ErrorResponse> handleException(HandlerMethodValidationException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
         String message = exception.getAllErrors().stream()
                 .map(MessageSourceResolvable::getDefaultMessage)
@@ -110,7 +111,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ErrorResponse> handleException(MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
         return getStatus(statusCode)
                 .body(new ErrorResponse(statusCode.value(), "Invalid parameter: " + exception.getName(), uuid));
@@ -119,7 +120,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({MissingServletRequestParameterException.class})
     public ResponseEntity<ErrorResponse> handleException(MissingServletRequestParameterException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
         return getStatus(statusCode)
                 .body(new ErrorResponse(statusCode.value(), "Missing required parameter: " + exception.getParameterName(), uuid));
@@ -134,7 +135,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({ConstraintViolationException.class})
     public ResponseEntity<ErrorResponse> handleException(ConstraintViolationException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
         String message = exception.getConstraintViolations().stream()
                 .map(this::getErrorMessage)
@@ -150,9 +151,9 @@ public class AppExceptionHandler {
 
 
     @ExceptionHandler({BindException.class})
-    public ResponseEntity<ErrorResponse> handleException(BindException exception) {
+    public ResponseEntity<ErrorResponse> handleException(BindException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        log.error(uuid.toString(), exception);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
         String message = exception.getBindingResult().getAllErrors().stream()
                 .map(this::getErrorMessage)
@@ -164,7 +165,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({SecurityException.class})
     public ResponseEntity<ErrorResponse> handleException(SecurityException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.FORBIDDEN;
         String message = this.getMessage(exception.getMessage(), "Forbidden");
         return getStatus(statusCode)
@@ -175,7 +176,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({ YearDataNotExistsException.class})
     public ResponseEntity<ErrorResponse> handleException(YearDataNotExistsException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.NOT_FOUND;
         String message = this.getMessage(exception.getMessage(), "Data for the specified year does not exist");
         return getStatus(statusCode)
@@ -185,7 +186,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({ReindexInProgressException.class})
     public ResponseEntity<ErrorResponse> handleException(ReindexInProgressException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.CONFLICT;
         String message = this.getMessage(exception.getMessage(), "Reindexing is already in progress");
         return getStatus(statusCode)
@@ -195,7 +196,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({NewerYearImportedException.class})
     public ResponseEntity<ErrorResponse> handleException(NewerYearImportedException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.CONFLICT;
         return getStatus(statusCode)
                 .body(new ErrorResponse(statusCode.value(), exception.getMessage(), uuid));
@@ -204,7 +205,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({PromptGuardrailException.class})
     public ResponseEntity<ErrorResponse> handleException(PromptGuardrailException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
         String message = this.getMessage(exception.getMessage(), "Request rejected by AI input guardrail");
         return getStatus(statusCode)
@@ -214,7 +215,7 @@ public class AppExceptionHandler {
     @ExceptionHandler({RateLimitExceededException.class})
     public ResponseEntity<ErrorResponse> handleException(RateLimitExceededException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.TOO_MANY_REQUESTS;
         String message = this.getMessage(exception.getMessage(), "Too many requests");
         return getStatus(statusCode)
@@ -232,8 +233,15 @@ public class AppExceptionHandler {
                 .body(new ErrorResponse(statusCode.value(), message, uuid));
     }
 
+    /**
+     * Fallback for everything without a dedicated handler. Exceptions raised by Spring MVC itself (unknown path, wrong
+     * method or content type, missing multipart file...) carry their own status and headers, which are kept.
+     */
     @ExceptionHandler({Exception.class})
     public ResponseEntity<ErrorResponse> handleException(Exception exception, HttpServletRequest request) {
+        if (exception instanceof org.springframework.web.ErrorResponse springError) {
+            return handleSpringError(exception, springError, request);
+        }
         UUID uuid = UUID.randomUUID();
         logError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
@@ -241,7 +249,39 @@ public class AppExceptionHandler {
                 .body(new ErrorResponse(statusCode.value(), "Internal server error", uuid));
     }
 
+    private ResponseEntity<ErrorResponse> handleSpringError(Exception exception, org.springframework.web.ErrorResponse springError,
+                                                            HttpServletRequest request) {
+        UUID uuid = UUID.randomUUID();
+        final HttpStatusCode statusCode = springError.getStatusCode();
+        String message = Optional.ofNullable(HttpStatus.resolve(statusCode.value())).map(HttpStatus::getReasonPhrase).orElse("Error");
+        if (statusCode.is4xxClientError()) {
+            logClientError(exception, request, uuid);
+            message = this.getMessage(springError.getBody().getDetail(), message);
+        } else {
+            logError(exception, request, uuid);
+        }
+        return ResponseEntity.status(statusCode)
+                .headers(springError.getHeaders())
+                .body(new ErrorResponse(statusCode.value(), message, uuid));
+    }
+
+    /**
+     * Logs a server-side failure with its stack trace.
+     */
     private void logError(Exception exception, HttpServletRequest request, UUID uuid) {
+        log.error("UUID: {}, {}", uuid, describeRequest(request), exception);
+    }
+
+    /**
+     * Logs a request rejected because of the client. The stack trace is available at DEBUG level only.
+     */
+    private void logClientError(Exception exception, HttpServletRequest request, UUID uuid) {
+        log.warn("UUID: {}, {}, {}: {}", uuid, describeRequest(request), exception.getClass().getSimpleName(),
+                sanitizeForLog(exception.getMessage()));
+        log.debug("UUID: {}", uuid, exception);
+    }
+
+    private String describeRequest(HttpServletRequest request) {
         final Map<String, List<String>> headers = Collections.list(request.getHeaderNames())
                 .stream()
                 .collect(Collectors.toMap(
@@ -257,9 +297,8 @@ public class AppExceptionHandler {
         if (request instanceof ContentCachingRequestWrapper contentCachingRequestWrapper && log.isDebugEnabled()) {
             content = sanitizeForLog(new String(contentCachingRequestWrapper.getContentAsByteArray(), StandardCharsets.UTF_8));
         }
-        String sanitizedUri = sanitizeForLog(request.getRequestURI());
-        log.debug("request URI: {}", sanitizedUri);
-        log.error("UUID: {}, URI: {}, headers: {}, content: {}", uuid, sanitizedUri, headers, content, exception);
+        return "method: %s, URI: %s, headers: %s, content: %s".formatted(
+                request.getMethod(), sanitizeForLog(request.getRequestURI()), headers, content);
     }
 
     private String sanitizeForLog(String value) {
@@ -296,7 +335,7 @@ public class AppExceptionHandler {
 
     private ResponseEntity<ErrorResponse> getErrorResponseResponseEntity(Exception exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
-        logError(exception, request, uuid);
+        logClientError(exception, request, uuid);
         final HttpStatus statusCode = HttpStatus.BAD_REQUEST;
         String message = this.getMessage(exception.getMessage(), "Illegal argument");
         return getStatus(statusCode)

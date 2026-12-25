@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.infrastructure.exception;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -11,7 +12,9 @@ import org.springframework.context.support.StaticMessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -91,5 +94,47 @@ class AppExceptionHandlerTest {
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().getCode()).isEqualTo(400);
         assertThat(response.getBody().getMessage()).isEqualTo("Missing required parameter: lat");
+    }
+
+    @Test
+    void clientErrorsAreLoggedAsWarningWithoutStackTrace() {
+        logger.setLevel(Level.INFO);
+        try {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/v1/no-such-endpoint");
+
+            handler.handleException(new IllegalArgumentException("bad\ninput"), request);
+            handler.handleException((Exception) new HttpRequestMethodNotSupportedException("PUT"), request);
+
+            assertThat(listAppender.list).hasSize(2).allSatisfy(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                assertThat(event.getThrowableProxy()).isNull();
+            });
+            assertThat(listAppender.list.getFirst().getFormattedMessage()).contains("bad_input");
+        } finally {
+            logger.setLevel(null);
+        }
+    }
+
+    @Test
+    void serverErrorsAreLoggedAsErrorWithStackTrace() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/v1/terc/test");
+
+        handler.handleException(new IllegalStateException("boom"), request);
+
+        assertThat(listAppender.list).anySatisfy(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(event.getThrowableProxy()).isNotNull();
+        });
+    }
+
+    @Test
+    void serverErrorRaisedBySpringKeepsStatusButHidesDetails() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/v1/terc/test");
+
+        ResponseEntity<ErrorResponse> response = handler.handleException(
+                (Exception) new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "secret-host is down"), request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getBody().getMessage()).isEqualTo("Service Unavailable");
     }
 }

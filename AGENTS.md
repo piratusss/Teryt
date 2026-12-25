@@ -170,6 +170,7 @@ Read ADRs `001`–`008` before modifying anything under `pl.apiraszewski.app.ter
 - **Error Handling (`AppExceptionHandler`):**
   - Returns `ErrorResponse(code, message, uuid)` and redacts sensitive headers (`authorization`, `cookie`, `x-api-key`, etc.) + sanitizes CR/LF/TAB in logs.
   - Handles `RateLimitExceededException` as HTTP `429 Too Many Requests` with `Retry-After` header and `AiServiceUnavailableException` as HTTP `503 Service Unavailable`.
+  - Spring MVC exceptions keep their own status (404, 405, 415...). Use `logClientError` (`WARN`, no stack trace) in 4xx handlers and `logError` for 5xx.
   - Add new domain exceptions centrally in `AppExceptionHandler` rather than catching them inside controllers.
 - **MapStruct & Lombok:**
   - Mappers use `@Mapper(unmappedTargetPolicy = ReportingPolicy.ERROR)` and static `Mappers.getMapper(...)` instances.
