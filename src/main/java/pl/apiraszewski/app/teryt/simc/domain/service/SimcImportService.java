@@ -6,13 +6,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
-import org.springframework.cache.annotation.CacheEvict;
-import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import pl.apiraszewski.app.teryt.common.service.ImportJobTracker;
+import pl.apiraszewski.app.teryt.infrastructure.cache.AfterCommitCacheEvictor;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
+import pl.apiraszewski.app.teryt.infrastructure.exception.NewerYearImportedException;
 import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
 import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcYearEntity;
 import pl.apiraszewski.app.teryt.simc.domain.model.repository.SimcRepository;
@@ -23,6 +25,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Year;
 import java.util.ArrayList;
@@ -49,6 +52,8 @@ public class SimcImportService {
   private final SimcRepository simcRepository;
   private final SimcYearRepository simcYearRepository;
   private final ImportJobTracker jobTracker;
+  private final TransactionTemplate transactionTemplate;
+  private final AfterCommitCacheEvictor cacheEvictor;
 
   @PersistenceContext
   private EntityManager entityManager;
@@ -56,7 +61,6 @@ public class SimcImportService {
   /**
    * Synchronous import for MultipartFile (backwards compatibility).
    */
-  @CacheEvict(value = CacheConfig.CACHE_SIMC_CITIES, allEntries = true)
   @Transactional(rollbackFor = Exception.class)
   public void importSimc(MultipartFile file) throws IOException {
     try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
@@ -65,39 +69,41 @@ public class SimcImportService {
   }
 
   /**
-   * Asynchronous import returning job UUID for status polling.
+   * Asynchronous import returning job UUID for status polling. The job status is set outside the transaction,
+   * so a failure rolls everything back and COMPLETED is reported only after a successful commit.
    */
   @Async("importTaskExecutor")
-  @Transactional
   public CompletableFuture<UUID> importSimcAsync(byte[] fileBytes, UUID jobId) {
     try {
       jobTracker.updateProgress(jobId, 0, 0, "Reading and parsing CSV records...");
-      try (Reader in = new BufferedReader(new InputStreamReader(new java.io.ByteArrayInputStream(fileBytes), StandardCharsets.UTF_8))) {
-        importSimcInternal(in, jobId);
-      }
-      return CompletableFuture.completedFuture(jobId);
+      ImportSummary summary = transactionTemplate.execute(status -> {
+        try (Reader in = new BufferedReader(new InputStreamReader(new java.io.ByteArrayInputStream(fileBytes), StandardCharsets.UTF_8))) {
+          return importSimcInternal(in, jobId);
+        } catch (IOException e) {
+          throw new UncheckedIOException(e);
+        }
+      });
+      jobTracker.completeJob(jobId, summary.records(), summary.message());
     } catch (Exception e) {
       log.error("Async SIMC import failed for job {}", jobId, e);
       jobTracker.failJob(jobId, "Import failed: " + e.getMessage());
-      return CompletableFuture.completedFuture(jobId);
     }
+    return CompletableFuture.completedFuture(jobId);
   }
 
-  @CacheEvict(value = CacheConfig.CACHE_SIMC_CITIES, allEntries = true)
   @Transactional(rollbackFor = Exception.class)
   public void importSimc(Reader reader) throws IOException {
     importSimcInternal(reader, null);
   }
 
-  private void importSimcInternal(Reader reader, UUID jobId) throws IOException {
+  private ImportSummary importSimcInternal(Reader reader, UUID jobId) throws IOException {
     Iterable<CSVRecord> records = CSVFormat.newFormat(';').withFirstRecordAsHeader().parse(reader);
     List<CSVRecord> recordsList = StreamSupport.stream(records.spliterator(), false)
         .filter(record -> record.size() >= 7)
         .collect(Collectors.toList());
 
     if (recordsList.isEmpty()) {
-      if (jobId != null) jobTracker.completeJob(jobId, 0, "Empty CSV file");
-      return;
+      return new ImportSummary(0, "Empty CSV file");
     }
 
     Year targetYear = retrieveYearFromRecord(recordsList.get(0));
@@ -106,8 +112,11 @@ public class SimcImportService {
       jobTracker.updateProgress(jobId, 0, recordsList.size(), "Processing " + recordsList.size() + " records for year " + targetYear);
     }
 
+    List<Year> importedYears = simcYearRepository.findAllYearsOrdered();
+    NewerYearImportedException.throwIfAnyNewer("SIMC", targetYear, importedYears);
+
     // Handle re-import for the same year
-    if (simcYearRepository.existsById(targetYear)) {
+    if (importedYears.contains(targetYear)) {
       log.info("Re-importing SIMC year {}. Cleaning up previous records for this year.", targetYear);
       Set<SimcEntity> currentYearEntities = simcRepository.findByYearFrom(targetYear);
       simcRepository.deleteAll(currentYearEntities);
@@ -122,7 +131,7 @@ public class SimcImportService {
       saveInBatches(closedEntities);
     }
 
-    List<Year> priorYears = simcYearRepository.findAllYearsOrdered().stream()
+    List<Year> priorYears = importedYears.stream()
         .filter(y -> y.isBefore(targetYear))
         .collect(Collectors.toList());
 
@@ -174,9 +183,11 @@ public class SimcImportService {
 
     simcYearRepository.save(new SimcYearEntity(targetYear));
     log.info("SIMC import completed successfully for year {}", targetYear);
-    if (jobId != null) {
-      jobTracker.completeJob(jobId, recordsList.size(), "SIMC import completed for year " + targetYear);
-    }
+    cacheEvictor.evict(CacheConfig.CACHE_SIMC_CITIES, CacheConfig.CACHE_AUTOCOMPLETE);
+    return new ImportSummary(recordsList.size(), "SIMC import completed for year " + targetYear);
+  }
+
+  private record ImportSummary(int records, String message) {
   }
 
   private void saveInBatches(List<SimcEntity> entities) {

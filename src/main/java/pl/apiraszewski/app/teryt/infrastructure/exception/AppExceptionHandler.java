@@ -192,6 +192,15 @@ public class AppExceptionHandler {
                 .body(new ErrorResponse(statusCode.value(), message, uuid));
     }
 
+    @ExceptionHandler({NewerYearImportedException.class})
+    public ResponseEntity<ErrorResponse> handleException(NewerYearImportedException exception, HttpServletRequest request) {
+        UUID uuid = UUID.randomUUID();
+        logError(exception, request, uuid);
+        final HttpStatus statusCode = HttpStatus.CONFLICT;
+        return getStatus(statusCode)
+                .body(new ErrorResponse(statusCode.value(), exception.getMessage(), uuid));
+    }
+
     @ExceptionHandler({PromptGuardrailException.class})
     public ResponseEntity<ErrorResponse> handleException(PromptGuardrailException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();

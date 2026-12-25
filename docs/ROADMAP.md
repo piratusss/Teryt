@@ -9,9 +9,9 @@ Stan na 2026-12-25, wersja 1.5.0, commit `45d36a7`. Dokument powstał po przegl�
 | Etap | Zakres | Zrobione | Status |
 |---|---|---|---|
 | 0 | Przegląd i konfiguracja pracy z Claude Code | 3/3 | ✅ Zakończony |
-| 1 | Integralność danych i ochrona publicznego API | 0/4 | ⬜ Do zrobienia |
-| 2 | Błędy funkcjonalne | 0/8 | ⬜ Do zrobienia |
-| 3 | Testy, wydajność i porządki | 0/10 | ⬜ Do zrobienia |
+| 1 | Integralność danych i ochrona publicznego API | 2/4 | 🔄 W toku |
+| 2 | Błędy funkcjonalne | 1/8 | 🔄 W toku |
+| 3 | Testy, wydajność i porządki | 0/11 | 🔄 W toku |
 
 Statusy: ⬜ do zrobienia, 🔄 w toku, ✅ zrobione, ⏸️ czeka na decyzję. Po zamknięciu zadania zmień jego status, dopisz commit i popraw licznik powyżej.
 
@@ -48,7 +48,7 @@ W `SimcImportService` i `UlicImportService` testy wykonują po 1 linii ze 124.
 
 ## Etap 1: integralność danych i ochrona publicznego API
 
-### P1-1. Nieudany import asynchroniczny kasuje dane ⬜
+### P1-1. Nieudany import asynchroniczny kasuje dane ✅
 
 **Dowód:** test · **Rozmiar:** M · `simc/domain/service/SimcImportService.java:72`, `ulic/domain/service/UlicImportService.java:71`
 
@@ -60,7 +60,9 @@ Ta sama konstrukcja powoduje, że `COMPLETED` jest ustawiane przed zatwierdzenie
 
 **Gotowe, gdy:** test integracyjny potwierdza, że po błędnym pliku dane są nienaruszone, a status to `FAILED`.
 
-### P1-2. Import starszego rocznika psuje historię ⬜
+**Zrobione:** import działa w `TransactionTemplate`, więc każdy błąd wycofuje całość, a status jest ustawiany dopiero po transakcji. Osobny bean i wstępne sprawdzanie wierszy okazały się zbędne. Testy: `RegisterImportTestIT`.
+
+### P1-2. Import starszego rocznika psuje historię ✅
 
 **Dowód:** test dla TERC, kod dla SIMC i ULIC · **Rozmiar:** M · `terc/domain/service/TercImportService.java:166` i odpowiedniki
 
@@ -69,6 +71,8 @@ Import nie sprawdza, czy w bazie są już nowsze roczniki. Po imporcie lat 2050 
 **Poprawka:** na początek odrzucać import rocznika starszego niż najnowszy w bazie, z odpowiedzią 409. Obejściem dla TERC jest istniejące `/v1/terc/csv/reimport`. Dodatkowo ograniczenie `EXCLUDE` w bazie uniemożliwiłoby nakładanie się okresów ważności (osobna migracja, po sprawdzeniu istniejących danych).
 
 **Gotowe, gdy:** ponowny import starszego rocznika nie zmienia danych i zwraca czytelny błąd.
+
+**Zrobione:** import synchroniczny zwraca 409, a asynchroniczny kończy się statusem `FAILED` z tym samym komunikatem. `POST /v1/terc/csv` nadal działa na wypełnionej bazie, bo importuje kolejno wszystkie roczniki. Ograniczenia `EXCLUDE` w bazie nie dodano; to opcjonalne dodatkowe zabezpieczenie.
 
 ### P1-3. Limit zapytań AI można ominąć nagłówkiem ⏸️
 
@@ -99,7 +103,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P2-3 | Parser bierze pierwszą liczbę za numer domu. „ul. 3 Maja 5” daje numer `3`. | test | Szukać numeru na końcu części z ulicą; dodać zestaw przykładów (3 Maja, 11 Listopada, 1 Maja 10/12). | M | ⬜ |
 | P2-4 | Przy powtarzających się nazwach miejscowości parser wybiera pierwszą z listy i ignoruje kod pocztowy (`:125`, `:137`). | kod | Zawężać kandydatów kodem pocztowym i ulicą, a niejednoznaczność zgłaszać w statusie. | M | ⬜ |
 | P2-5 | Tabela `buildings` jest pusta, a w repozytorium nie ma jej importu. API odpowiada `buildingExists=false`, choć nic nie sprawdziło. | test | Bez danych zwracać `null` lub osobny status. Docelowo dodać import punktów adresowych. | S / L | ⏸️ |
-| P2-6 | Po imporcie zostają nieaktualne cache: `tercTree` i `autocomplete` zawsze, a `simcCities` i `ulicStreets` przy imporcie asynchronicznym. Stare dane są widoczne do 10 minut. | kod | Czyścić wszystkie zależne cache w jednym miejscu, po zatwierdzeniu transakcji. | S | ⬜ |
+| P2-6 | Po imporcie zostają nieaktualne cache: `tercTree` i `autocomplete` zawsze, a `simcCities` i `ulicStreets` przy imporcie asynchronicznym. Stare dane są widoczne do 10 minut. | kod | Zrobione: `AfterCommitCacheEvictor` czyści zależne cache po zatwierdzeniu transakcji. | S | ✅ |
 | P2-7 | Autouzupełnianie dla typu `ALL` pokazuje tylko TERC, gdy zapełni on limit (`SearchService.java:215`). Dla „wa”, „no” i „ko” nie było ani jednej miejscowości czy ulicy. | test | Dzielić limit między rejestry lub sortować wspólnie według trafności. | S | ⬜ |
 | P2-8 | Po przekroczeniu 45 s wywołanie LLM działa dalej i zużywa tokeny, mimo `cancel-running-future: true` (`SpatialAiOrchestrator.java:347`). `CompletableFuture.cancel` nie przerywa wątku. | test mechanizmu | Użyć `llmCallExecutor.submit(...)`, którego `Future` przerywa wątek, i ustawić limity czasu klienta HTTP. | S | ⬜ |
 
@@ -107,7 +111,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 
 | ID | Zadanie | Dowód | Rozmiar | Status |
 |---|---|---|---|---|
-| P3-1 | Testy importu SIMC i ULIC (pierwszy import, delta, powtórka, błędny plik) oraz parsera adresów. Testy dla P1-1, P1-2 i P2-2–P2-4 powstają razem z poprawkami. | JaCoCo | M | ⬜ |
+| P3-1 | Testy importu SIMC i ULIC (pierwszy import, delta, powtórka, błędny plik) oraz parsera adresów. Testy dla P1-1, P1-2 i P2-2–P2-4 powstają razem z poprawkami. Gotowe: błędny plik, błąd przy commicie, starszy rocznik i cache. | JaCoCo | M | 🔄 |
 | P3-2 | Wspólny mechanizm importu dla SIMC i ULIC. Klasy są niemal identyczne, więc każdą poprawkę trzeba dziś robić dwa razy. Robić po P3-1. | kod | M | ⬜ |
 | P3-3 | Ponowny import wczytuje całą tabelę przez `findAll()` (`SimcImportService.java:116` i odpowiednik w ULIC). Dodać `findByYearTo`, jak w TERC. | kod | S | ⬜ |
 | P3-4 | Import granic: drugi import kończy się błędem unikalności, brak jednostki powoduje `NullPointerException`, a operacja zapisu jest pod `GET`. Zmienić na `POST` i upsert. Zmienia kontrakt API. | test / kod | M | ⬜ |
@@ -117,16 +121,17 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P3-8 | `findNearby` liczy odległość na `geography`, a indeks GiST jest tylko na `geometry`. Potwierdzić przez `EXPLAIN ANALYZE`, potem dodać indeks lub wstępny filtr `ST_Expand`. | kod | S | ⬜ |
 | P3-9 | Dane: jest plik SIMC 2026, ale żadna migracja go nie ładuje. ULIC kończy się na 2024. Lokalnie TERC 2026 łączy się więc z SIMC i ULIC 2024. | kod | M | ⬜ |
 | P3-10 | Porządki: `cloudbuild.yaml` (JDK 17, `teryt-1.0.0.jar`) zaktualizować lub usunąć; wymusić JDK 25 przez `maven-enforcer-plugin`, żeby błąd był czytelny; dodać brakujący plik `docs/assets/ai-map-demo.gif`, do którego odsyła README. | build | S | ⬜ |
+| P3-11 | Niestabilny test `TercEmbeddingIndexerTestIT`: uruchamiany osobno nie przeszedł 1 raz na 3. Oczekuje dokładnego pierwszego wyniku z przybliżonego indeksu HNSW. Sprawdzić, czy to tylko sztuczne wektory testowe, czy też gorsza trafność po ponownej indeksacji. | test | S | ⬜ |
 
 ## Kolejność i zależności
 
-1. **P1-1, P1-2 i P2-6 razem**, bo dotyczą tych samych klas importu.
+1. ✅ **P1-1, P1-2 i P2-6 razem**, bo dotyczą tych samych klas importu.
 2. **P1-4 i P1-3**, zanim aplikacja będzie dostępna publicznie.
 3. **P2-1**, mała zmiana, która od razu porządkuje logi.
 4. **P2-2, P2-3 i P2-4** jako jedna przebudowa parsera, poprzedzona zestawem przykładowych adresów.
 5. Pozostałe zadania z etapu 2, potem etap 3. P3-2 dopiero po P3-1.
 
-Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Limit wyników (P1-4) i import granic przez `POST` (P3-4) zmieniają zachowanie API, więc trzeba je opisać w changelogu.
+Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Odrzucanie starszych roczników (P1-2), limit wyników (P1-4) i import granic przez `POST` (P3-4) zmieniają zachowanie API, więc trzeba je opisać w changelogu.
 
 ## Decyzje do podjęcia
 

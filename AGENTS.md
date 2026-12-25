@@ -92,6 +92,7 @@ Never violate these rules — CI will fail:
 1. **Temporal Data Model (SCD Type 2) on `terc`, `simc`, `ulic`:**
    - Primary key is `id UUID`. Business codes (e.g., `terc.code`) are **not unique across years**.
    - Validity intervals use `year_from` and nullable `year_to` (`year_to IS NULL` or `year_from <= :year AND (year_to IS NULL OR year_to >= :year)`).
+   - Imports only move forwards: a year older than the newest imported one is rejected with `NewerYearImportedException` (`409 Conflict`), because it would create overlapping validity periods. Only `importAllTerc()` may revisit older years, as it re-imports all of them in order.
    - Always filter by resolved year (`TercYearRepository` / `SimcYearRepository` / `UlicYearRepository`) — never assume one row per code.
 2. **`TercCode` Value Object (`CHAR(7)` right-padded):**
    - `TercCode` validates 2–7 digits and right-pads to 7 characters with spaces (`String.format("%-7s", trimCode)`), e.g., `'14     '`, `'1465   '`, `'1465011'`.
@@ -161,6 +162,7 @@ Read ADRs `001`–`008` before modifying anything under `pl.apiraszewski.app.ter
 - **Caching (`CacheConfig`):**
   - Default Caffeine caches (`10_000` max entries, 10-minute write TTL): `voivodeships`, `tercDetails`, `voivodeshipsBorder`, `countries`, `simcCities`, `ulicStreets`, `tercTree`, `autocomplete`.
   - Custom Caffeine cache `aiQuery` (`1_000` max entries, 15-minute write TTL): verified FinOps AI query responses (evicted on TERC imports in `TercImportService`).
+  - Register imports clear their dependent caches through `AfterCommitCacheEvictor`, not `@CacheEvict`, so readers cannot refill a cache with pre-commit data.
   - When adding/changing write or import flows, check if affected caches must be evicted.
 - **Error Handling (`AppExceptionHandler`):**
   - Returns `ErrorResponse(code, message, uuid)` and redacts sensitive headers (`authorization`, `cookie`, `x-api-key`, etc.) + sanitizes CR/LF/TAB in logs.

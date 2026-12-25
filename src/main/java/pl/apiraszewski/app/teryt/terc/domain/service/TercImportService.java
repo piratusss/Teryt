@@ -5,14 +5,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
 import org.apache.commons.io.input.BOMInputStream;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import pl.apiraszewski.app.teryt.infrastructure.cache.AfterCommitCacheEvictor;
 import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
+import pl.apiraszewski.app.teryt.infrastructure.exception.NewerYearImportedException;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercYearEntity;
@@ -33,6 +33,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 
 /**
  * This class handles importing TERC data into the database applying delta changes per year (SCD-2).
@@ -62,6 +64,7 @@ public class TercImportService {
 
   private final TercRepository tercRepository;
   private final TercYearRepository tercYearRepository;
+  private final AfterCommitCacheEvictor cacheEvictor;
 
   /**
    * Imports Terc data from a CSV file into the database.
@@ -69,12 +72,6 @@ public class TercImportService {
    * @param file The CSV file to import.
    * @throws IOException If an I/O error occurs.
    */
-  @Caching(evict = {
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_AI_QUERY, allEntries = true)
-  })
   public void importTerc(MultipartFile file) throws IOException {
     try (Reader reader = new BufferedReader(new InputStreamReader(
         BOMInputStream.builder().setInputStream(file.getInputStream()).get(),
@@ -88,25 +85,34 @@ public class TercImportService {
    *
    * @throws IOException If an I/O error occurs.
    */
-  @Caching(evict = {
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_AI_QUERY, allEntries = true)
-  })
   public void importAllTerc() throws IOException {
     PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
     Resource[] resources = resolver.getResources("classpath*:/csv/terc/TERC_Urzedowy_*.csv");
     Arrays.sort(resources, Comparator.comparing(r -> Objects.toString(r.getFilename(), "")));
     log.info("Found {} TERC CSV files to import", resources.length);
+
+    SortedMap<Year, List<CSVRecord>> recordsByYear = new TreeMap<>();
     for (Resource resource : resources) {
-      log.info("Importing TERC file: {}", resource.getFilename());
+      log.info("Reading TERC file: {}", resource.getFilename());
       try (Reader in = new BufferedReader(new InputStreamReader(
           BOMInputStream.builder().setInputStream(resource.getInputStream()).get(),
           StandardCharsets.UTF_8))) {
-        importTerc(in);
+        List<CSVRecord> records = parseRecords(in);
+        if (!records.isEmpty()) {
+          recordsByYear.put(retrieveYearFromRecord(records.getFirst()), records);
+        }
       }
     }
+    if (recordsByYear.isEmpty()) {
+      return;
+    }
+
+    // Newer years are fine here as long as this run re-imports them too, in chronological order
+    List<Year> yearsNotReimported = tercYearRepository.findAllYearsOrdered().stream()
+        .filter(year -> !recordsByYear.containsKey(year))
+        .toList();
+    NewerYearImportedException.throwIfAnyNewer("TERC", recordsByYear.firstKey(), yearsNotReimported);
+    recordsByYear.forEach(this::importYear);
   }
 
   /**
@@ -114,12 +120,6 @@ public class TercImportService {
    *
    * @throws IOException If an I/O error occurs.
    */
-  @Caching(evict = {
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_AI_QUERY, allEntries = true)
-  })
   public void reimportAllTerc() throws IOException {
     log.info("Cleaning up all TERC data before full re-import");
     tercRepository.deleteAllInBatch();
@@ -143,25 +143,26 @@ public class TercImportService {
    * @param reader The reader for the CSV file to be imported.
    * @throws IOException if an I/O error occurs while reading the CSV file.
    */
-  @Caching(evict = {
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_TERC_DETAILS, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_VOIVODESHIPS_BORDER, allEntries = true),
-      @CacheEvict(value = CacheConfig.CACHE_AI_QUERY, allEntries = true)
-  })
   public void importTerc(Reader reader) throws IOException {
-    List<CSVRecord> recordsList = CSV_FORMAT.parse(reader)
-        .stream()
-        .filter(record -> record.size() >= MIN_RECORD_SIZE)
-        .toList();
-
+    List<CSVRecord> recordsList = parseRecords(reader);
     if (recordsList.isEmpty()) {
       log.warn("TERC import skipped: no valid records found.");
       return;
     }
 
     Year targetYear = retrieveYearFromRecord(recordsList.getFirst());
+    NewerYearImportedException.throwIfAnyNewer("TERC", targetYear, tercYearRepository.findAllYearsOrdered());
+    importYear(targetYear, recordsList);
+  }
 
+  private List<CSVRecord> parseRecords(Reader reader) throws IOException {
+    return CSV_FORMAT.parse(reader)
+        .stream()
+        .filter(record -> record.size() >= MIN_RECORD_SIZE)
+        .toList();
+  }
+
+  private void importYear(Year targetYear, List<CSVRecord> recordsList) {
     // Handle re-import for the same year
     if (tercYearRepository.existsById(targetYear)) {
       log.info("Re-importing year {}. Cleaning up previous changes for this year.", targetYear);
@@ -219,6 +220,14 @@ public class TercImportService {
     }
 
     tercYearRepository.save(new TercYearEntity(targetYear));
+    cacheEvictor.evict(
+        CacheConfig.CACHE_VOIVODESHIPS,
+        CacheConfig.CACHE_TERC_DETAILS,
+        CacheConfig.CACHE_VOIVODESHIPS_BORDER,
+        CacheConfig.CACHE_TERC_TREE,
+        CacheConfig.CACHE_AUTOCOMPLETE,
+        CacheConfig.CACHE_AI_QUERY
+    );
     log.info("TERC import completed for year {}", targetYear);
   }
 
