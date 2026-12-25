@@ -11,7 +11,7 @@ Stan na 2026-12-25, wersja 1.5.0, commit `45d36a7`. Dokument powstał po przegl�
 | 0 | Przegląd i konfiguracja pracy z Claude Code | 3/3 | ✅ Zakończony |
 | 1 | Integralność danych i ochrona publicznego API | 4/4 | ✅ Zakończony |
 | 2 | Błędy funkcjonalne | 2/8 | 🔄 W toku |
-| 3 | Testy, wydajność i porządki | 0/12 | 🔄 W toku |
+| 3 | Testy, wydajność i porządki | 1/12 | 🔄 W toku |
 
 Statusy: ⬜ do zrobienia, 🔄 w toku, ✅ zrobione, ⏸️ czeka na decyzję. Po zamknięciu zadania zmień jego status, dopisz commit i popraw licznik powyżej.
 
@@ -125,7 +125,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P3-8 | `findNearby` liczy odległość na `geography`, a indeks GiST jest tylko na `geometry`. Potwierdzić przez `EXPLAIN ANALYZE`, potem dodać indeks lub wstępny filtr `ST_Expand`. | kod | S | ⬜ |
 | P3-9 | Dane: jest plik SIMC 2026, ale żadna migracja go nie ładuje. ULIC kończy się na 2024. Lokalnie TERC 2026 łączy się więc z SIMC i ULIC 2024. | kod | M | ⬜ |
 | P3-10 | Porządki: `cloudbuild.yaml` (JDK 17, `teryt-1.0.0.jar`) zaktualizować lub usunąć; wymusić JDK 25 przez `maven-enforcer-plugin`, żeby błąd był czytelny; dodać brakujący plik `docs/assets/ai-map-demo.gif`, do którego odsyła README. | build | S | ⬜ |
-| P3-11 | Niestabilny test `TercEmbeddingIndexerTestIT`: uruchamiany osobno nie przeszedł 1 raz na 3. Oczekuje dokładnego pierwszego wyniku z przybliżonego indeksu HNSW. Sprawdzić, czy to tylko sztuczne wektory testowe, czy też gorsza trafność po ponownej indeksacji. | test | S | ⬜ |
+| P3-11 | Zrobione: niestabilny `TercEmbeddingIndexerTestIT` ujawnił też błąd w aplikacji. Domyślne `hnsw.ef_search = 40` gubiło najlepsze trafienie w 3–6,5% zapytań na prawdziwych embeddingach `bge-m3`; po zmianie na 200 w żadnym z 1000 (ok. 2 ms więcej na zapytanie). Wektory testowe zastąpiono gęstymi, a test sprawdza też trafność względem dokładnego wyniku. | pomiar | S | ✅ |
 | P3-12 | Limit na adres IP nie chroni przed wieloma adresami naraz (np. botnet albo zmiana adresu w ramach własnej sieci IPv6). Dodać globalny dzienny limit wywołań LLM i liczyć IPv6 według prefiksu /64. | kod | S | ⬜ |
 
 ## Kolejność i zależności

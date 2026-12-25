@@ -103,7 +103,7 @@ Never violate these rules — CI will fail:
    - Trigger `trg_border_update_geom` automatically populates `geom` from the GeoJSON text column `geometry` on `INSERT`/`UPDATE`.
    - Use `geography` casts (`ST_DWithin`, `ST_Area`) for metric calculations in km/km².
 4. **`pgvector` Embeddings (`terc_embeddings`):**
-   - `embedding vector(1024)` (`bge-m3`) with HNSW cosine index (`vector_cosine_ops`), `uq_terc_embeddings_terc_code` (`CHAR(7)`), and FK `terc_id -> terc(id) ON DELETE CASCADE`.
+   - `embedding vector(1024)` (`bge-m3`) with HNSW cosine index (`vector_cosine_ops`), `uq_terc_embeddings_terc_code` (`CHAR(7)`), and FK `terc_id -> terc(id) ON DELETE CASCADE`. Vector queries must run after `configureHnswSearch()` (`hnsw.ef_search = 200`); the default of 40 misses best matches. Stub embeddings in tests with dense vectors, not sparse ones.
    - Spring AI pgvector schema auto-init is disabled (`spring.ai.vectorstore.pgvector.initialize-schema: false`); schema is managed strictly by Flyway.
    - Reindexing is idempotent (`INSERT ... ON CONFLICT (terc_code) DO UPDATE`), runs in batches of 200 on `embeddingTaskExecutor`, and blocks concurrent runs with `ReindexInProgressException` (`409 Conflict`).
 5. **Search Indexes (`pg_trgm` + `unaccent`):**

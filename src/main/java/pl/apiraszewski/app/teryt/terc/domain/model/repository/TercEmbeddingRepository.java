@@ -32,6 +32,12 @@ public class TercEmbeddingRepository {
   public static final int DEFAULT_HYBRID_CANDIDATE_LIMIT = 20;
   public static final int DEFAULT_HYBRID_LIMIT = 5;
 
+  /**
+   * Number of candidates pgvector tracks while walking the HNSW graph. With the pgvector default of 40, 3-6.5% of queries
+   * on real {@code bge-m3} TERC embeddings missed the best match; with 200 none did, for about 2 ms more per query.
+   */
+  private static final int HNSW_EF_SEARCH = 200;
+
   private static final Locale PL_LOCALE = Locale.forLanguageTag("pl-PL");
 
   private static final String UPSERT_SQL = """
@@ -284,7 +290,7 @@ public class TercEmbeddingRepository {
       throw new IllegalArgumentException("Limit must be greater than 0");
     }
     String vectorLiteral = toVectorLiteral(embedding);
-    enableHnswIterativeScan();
+    configureHnswSearch();
     return jdbcTemplate.query(
         FIND_TOP_K_SIMILAR_SQL,
         SIMILARITY_ROW_MAPPER,
@@ -327,7 +333,7 @@ public class TercEmbeddingRepository {
       throw new IllegalArgumentException("Limit must be greater than 0");
     }
     String vectorLiteral = toVectorLiteral(embedding);
-    enableHnswIterativeScan();
+    configureHnswSearch();
     MapSqlParameterSource params = new MapSqlParameterSource()
         .addValue("query", query.trim())
         .addValue("embedding", vectorLiteral)
@@ -339,11 +345,12 @@ public class TercEmbeddingRepository {
   }
 
   /**
-   * Enables pgvector HNSW iterative index scanning in strict distance order for the current transaction.
-   * Prevents dead MVCC tuples in the HNSW graph (for example after full reindex upserts prior to VACUUM
+   * Raises HNSW search accuracy (see {@link #HNSW_EF_SEARCH}) and enables iterative index scanning in strict distance
+   * order for the current transaction. Iterative scanning prevents dead MVCC tuples in the HNSW graph (for example after full reindex upserts prior to VACUUM
    * or rolled-back transactions) from truncating TOP-K vector results below the requested limit.
    */
-  private void enableHnswIterativeScan() {
+  private void configureHnswSearch() {
+    jdbcTemplate.execute("SET LOCAL hnsw.ef_search = " + HNSW_EF_SEARCH);
     jdbcTemplate.execute("SET LOCAL hnsw.iterative_scan = strict_order");
   }
 
