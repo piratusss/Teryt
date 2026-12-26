@@ -11,7 +11,7 @@ It exposes:
 - **Spatial AI & MCP** (`POST /api/ai/query`, `/mcp`, `/ai-map.html`): natural-language queries backed by Hybrid Search RRF (`pgvector` + `pg_trgm`/`immutable_unaccent`), deterministic PostGIS `@Tool` calls (also exposed via a Spring AI Streamable HTTP MCP Server), per-IP Bucket4j rate limiting (OWASP LLM10), FinOps Caffeine query cache, Resilience4j Circuit Breaker & TimeLimiter with graceful degradation, dedicated Prometheus/Grafana LLMOps observability (`SpatialAiMetrics`), a fail-closed zero-hallucination guardrail pipeline (`referencedTercCodes`), and an interactive Leaflet map demo (`ai-map.html`).
 
 Key reference docs:
-- Architecture Decision Records: [docs/adr/001-tool-calling-vs-text-to-sql.md](docs/adr/001-tool-calling-vs-text-to-sql.md), [docs/adr/002-pgvector-alongside-postgis.md](docs/adr/002-pgvector-alongside-postgis.md), [docs/adr/003-zero-hallucination-guardrails.md](docs/adr/003-zero-hallucination-guardrails.md), [docs/adr/004-owasp-llm10-rate-limiting-and-caching.md](docs/adr/004-owasp-llm10-rate-limiting-and-caching.md), [docs/adr/005-mcp-server-for-spatial-tools.md](docs/adr/005-mcp-server-for-spatial-tools.md), [docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md), [docs/adr/007-llmops-observability-prometheus-grafana.md](docs/adr/007-llmops-observability-prometheus-grafana.md), [docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md)
+- Architecture Decision Records: [docs/adr/001-tool-calling-vs-text-to-sql.md](docs/adr/001-tool-calling-vs-text-to-sql.md), [docs/adr/002-pgvector-alongside-postgis.md](docs/adr/002-pgvector-alongside-postgis.md), [docs/adr/003-zero-hallucination-guardrails.md](docs/adr/003-zero-hallucination-guardrails.md), [docs/adr/004-owasp-llm10-rate-limiting-and-caching.md](docs/adr/004-owasp-llm10-rate-limiting-and-caching.md), [docs/adr/005-mcp-server-for-spatial-tools.md](docs/adr/005-mcp-server-for-spatial-tools.md), [docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md), [docs/adr/007-llmops-observability-prometheus-grafana.md](docs/adr/007-llmops-observability-prometheus-grafana.md), [docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md), [docs/adr/009-prg-address-import.md](docs/adr/009-prg-address-import.md)
 - Full API & setup documentation: [README.md](README.md)
 
 ---
@@ -70,7 +70,7 @@ Each feature module follows a vertical slice layout: `endpoint/` (controllers, D
 | `border` | Administrative polygons, PostGIS spatial queries (`locate`, `nearby`, `TercSpatialRepository`), GeoJSON import | `/v1/border/**`, `/v1/border/import` |
 | `ai` | Natural-language spatial assistant, `SpatialAiOrchestrator`, `TercSpatialTools` (`@Tool`), input/output guardrails, Spring AI MCP Server (`McpServerConfig`), static Leaflet demo (`ai-map.html`) | `POST /api/ai/query`, `/mcp`, `/ai-map.html` |
 | `search` | Cross-register search & trigram/unaccent autocomplete | `/v1/search/details`, `/v1/search/autocomplete` |
-| `verification` | Building/address verification & free-text address parsing (`AddressParser`; example cases in `src/test/resources/address/address-parse-cases.json`) | `POST /v1/verify-address`, `POST /v1/verify-address/parse` |
+| `verification` | PRG address import (`BuildingImportJobService`, `PrgAddressReader`) and building/address verification & free-text address parsing (`AddressParser`; example cases in `src/test/resources/address/address-parse-cases.json`) | `POST /v1/verify-address`, `POST /v1/verify-address/parse`, `/api/admin/buildings/import/**` |
 | `postcode` | Polish postal codes lookup | `/v1/postcode/**` |
 | `country` | Countries dictionary & search | `/v1/countries/**` |
 | `geocoding` | Nominatim HTTP client (Gson) & distance calculations | `/v1/geocoding/**` |
@@ -109,7 +109,12 @@ Never violate these rules — CI will fail:
    - Reindexing is idempotent (`INSERT ... ON CONFLICT (terc_code) DO UPDATE`), runs in batches of 200 on `embeddingTaskExecutor`, and blocks concurrent runs with `ReindexInProgressException` (`409 Conflict`).
 5. **Search Indexes (`pg_trgm` + `unaccent`):**
    - Uses custom `IMMUTABLE` SQL wrapper `immutable_unaccent(text)` with GIN trigram indexes on `terc`, `simc`, `ulic`.
-6. **Flyway Migration Split:**
+6. **PRG addresses (`buildings`):**
+   - Filled only by `POST /api/admin/buildings/import` from an archive in `prg.import.directory` (`data/`, git-ignored), never by Flyway. Each voivodeship is replaced in one transaction; `building_import` records what was loaded.
+   - `teryt` comes from SIMC, because PRG marks parts of urban-rural communes with `3` instead of `4`/`5`. Addresses of Warszawa, Kraków, Łódź, Poznań and Wrocław belong to the city, so map districts with `SimcService.cityOf`.
+   - An address without a street is `ulic IS NULL AND street IS NULL`; `ulic IS NULL` alone can be a street without a valid code. Compare numbers through `HouseNumber.normalize`.
+   - No import for a voivodeship means `null` (not checked), never `false`. See ADR-009.
+7. **Flyway Migration Split:**
    - Schema migrations: `src/main/resources/db/migration/` (version format `VYYYYMMDDHHMM__Description.sql`).
    - Prod/local seed data: `src/main/resources/db/data/`.
    - Integration test seed data (`testIT` profile): `src/test/resources/db/testdata/`.

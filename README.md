@@ -93,7 +93,7 @@ Projekt podzielony jest na spójne moduły domenowe:
    - Powiązanie kodów Pocztowych Numerów Adresowych (PNA) z jednostkami TERC, miejscowościami i ulicami.
 
 6. **Verification (Weryfikacja Adresów)**
-   - Walidacja istnienia adresu oraz numeru porządkowego budynku w oparciu o bazy referencyjne.
+   - Walidacja istnienia adresu oraz numeru porządkowego budynku w oparciu o urzędowe adresy PRG (także w miejscowościach bez ulic). Wynik `null` oznacza, że adresów danego województwa jeszcze nie zaimportowano.
    - Zbiorcza weryfikacja wielu numerów dla danej ulicy/miejscowości.
 
 7. **Search (Wyszukiwarka Globalna)**
@@ -739,6 +739,13 @@ curl -X POST "http://localhost:8080/v1/verify-address" \
      }'
 ```
 
+#### Import adresów PRG (wymaga uprawnień ADMIN):
+Pobierz [archiwum PRG](https://opendata.geoportal.gov.pl/prg/adresy/PRG-punkty_adresowe.zip) (ok. 800 MB) do katalogu `data/` lub wskazanego w `PRG_IMPORT_DIR`. Bez `voivodeships` importowany jest cały kraj.
+```bash
+curl -X POST "http://localhost:8080/api/admin/buildings/import?file=PRG-punkty_adresowe.zip&voivodeships=16" -u admin:admin
+curl "http://localhost:8080/api/admin/buildings/import/status/{jobId}" -u admin:admin
+```
+
 #### Import pliku TERC CSV (wymaga uprawnień ADMIN):
 ```bash
 curl -X POST "http://localhost:8080/v1/terc/csv/upload" \
@@ -825,7 +832,7 @@ Key problems solved:
    - Mapping Polish Postal Code Numbers (PNA) to territorial units and streets.
 
 6. **Verification (Address Verification)**
-   - Verifies whether specific building house numbers exist for a given TERYT, SIMC, and ULIC combination.
+   - Verifies whether specific building house numbers exist for a given TERYT, SIMC, and ULIC combination, using official PRG addresses (also in localities without streets). `null` means that the addresses of that voivodeship have not been imported yet.
    - Raw address parsing (`POST /v1/verify-address/parse`) and batch verification support.
 
 7. **Search (Global Search Engine)**
@@ -1123,6 +1130,13 @@ curl -X POST "http://localhost:8080/v1/verify-address" \
        "ulic": "00001",
        "houseNumbers": ["1", "5A", "999"]
      }'
+```
+
+#### Import PRG addresses (Requires ADMIN credentials):
+Download the [PRG archive](https://opendata.geoportal.gov.pl/prg/adresy/PRG-punkty_adresowe.zip) (about 800 MB) to `data/` or the directory set in `PRG_IMPORT_DIR`. Without `voivodeships` the whole country is imported.
+```bash
+curl -X POST "http://localhost:8080/api/admin/buildings/import?file=PRG-punkty_adresowe.zip&voivodeships=16" -u admin:admin
+curl "http://localhost:8080/api/admin/buildings/import/status/{jobId}" -u admin:admin
 ```
 
 #### Import TERC CSV file (Requires ADMIN credentials):

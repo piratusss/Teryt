@@ -107,7 +107,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P2-2 | Parser adresów nigdy nie zwraca powiatu: wynik zapytania jest odrzucany (`AddressVerificationService.java:188`). | test | Zrobione (`AddressParser`): przypisać nazwę powiatu. | S | ✅ |
 | P2-3 | Parser bierze pierwszą liczbę za numer domu. „ul. 3 Maja 5” daje numer `3`. | test | Zrobione (`AddressParser`): szukać numeru na końcu części z ulicą; dodać zestaw przykładów (3 Maja, 11 Listopada, 1 Maja 10/12). | M | ✅ |
 | P2-4 | Przy powtarzających się nazwach miejscowości parser wybiera pierwszą z listy i ignoruje kod pocztowy (`:125`, `:137`). | kod | Zrobione (`AddressParser`): zawężać kandydatów kodem pocztowym i ulicą, a niejednoznaczność zgłaszać w statusie. | M | ✅ |
-| P2-5 | Tabela `buildings` jest pusta, a w repozytorium nie ma jej importu. API odpowiada `buildingExists=false`, choć nic nie sprawdziło. | test | Bez danych zwracać `null` lub osobny status. Docelowo dodać import punktów adresowych z PRG (P4-2). | S | ⬜ |
+| P2-5 | Tabela `buildings` była pusta, a API odpowiadało `buildingExists=false`, choć nic nie sprawdziło. | test | Zrobione razem z P4-2: weryfikacja działa na adresach PRG, a bez zaimportowanego województwa zwraca `null` (`AddressVerificationTestIT`). | S | ✅ |
 | P2-6 | Po imporcie zostają nieaktualne cache: `tercTree` i `autocomplete` zawsze, a `simcCities` i `ulicStreets` przy imporcie asynchronicznym. Stare dane są widoczne do 10 minut. | kod | Zrobione: `AfterCommitCacheEvictor` czyści zależne cache po zatwierdzeniu transakcji. | S | ✅ |
 | P2-7 | Autouzupełnianie dla typu `ALL` pokazuje tylko TERC, gdy zapełni on limit (`SearchService.java:215`). Dla „wa”, „no” i „ko” nie było ani jednej miejscowości czy ulicy. | test | Dzielić limit między rejestry lub sortować wspólnie według trafności. | S | ⬜ |
 | P2-8 | Po przekroczeniu 45 s wywołanie LLM działa dalej i zużywa tokeny, mimo `cancel-running-future: true` (`SpatialAiOrchestrator.java:347`). `CompletableFuture.cancel` nie przerywa wątku. | test mechanizmu | Użyć `llmCallExecutor.submit(...)`, którego `Future` przerywa wątek, i ustawić limity czasu klienta HTTP. | S | ⬜ |
@@ -148,7 +148,7 @@ Uwagi:
 
 - Dane PRG i PRNG są według Geoportalu „dostępne bezpłatnie i do dowolnego wykorzystania”. Warunki dla danych GUS i UUG trzeba sprawdzić przed publikacją.
 - [Oficjalny Spis PNA](https://www.poczta-polska.pl/spis-pna/) Poczty Polskiej w wersji elektronicznej jest płatny. Nie potwierdzono, czy wolno go udostępniać przez publiczne API, dlatego kody pocztowe lepiej brać z PRG.
-- Kod pocztowy w PRG jest polem opcjonalnym. W próbce (część lubuskiego) miały go wszystkie 81 002 adresy; reszty kraju nie sprawdzono.
+- Kod pocztowy mają w PRG wszystkie adresy, z czego 1005 jest błędnych (`null`, `47-00`, `00-000`).
 - Adresy PRG (GML) i PRNG używają układu EPSG:2180, a baza 4326. Potrzebne są `ST_Transform` i kontrola kolejności osi. Granice PRG w SHP są już w stopniach (ETRS89), z długością geograficzną jako pierwszą.
 - Granice: dane z 2021 w repozytorium też pochodzą z PRG, ale są uproszczone (województwa: 6625 punktów, w oryginale 424 115). Nowe trzeba uprościć tak, żeby między sąsiadami nie powstały szczeliny.
 - OpenStreetMap ma aktualne granice gmin z tagiem `teryt:terc`, ale na licencji ODbL (podanie źródła, udostępnianie bazy pochodnej na tej samej licencji) i bez statusu urzędowego. Wybrano PRG.
@@ -156,15 +156,16 @@ Uwagi:
 | ID | Zadanie | Rozmiar | Status |
 |---|---|---|---|
 | P4-1 | Zrobione: migracja `V202612261242__Border_2026.sql` zastępuje granice z 2021 (16 województw, 314 powiatów, 2479 gmin). Omija importer, więc P3-4 nie było potrzebne. Dokładniejsze granice województw odrzucono: przy uproszczeniu 100 m zapytanie o województwa w promieniu 100 km trwało ok. 20 s, przy 800 m trwa 0,6 s. Archiwum PRG pozwala później dodać granicom historię, jak w TERC. | M | ✅ |
-| P4-2 | Punkty adresowe z PRG do `buildings`, z nowymi kolumnami na współrzędne i kod pocztowy. Ok. 10 GB XML po rozpakowaniu, więc osobny import strumieniowy, nie migracja Flyway. Zacząć od jednego województwa. Domyka P2-5. | L | ⬜ |
-| P4-3 | Aktualne kody pocztowe (dziś 2021) wyliczone z adresów PRG. Po P4-2, po sprawdzeniu kompletności kodów w całym kraju. | M | ⬜ |
+| P4-2 | Zrobione: import adresów PRG w tle, `POST /api/admin/buildings/import` (ADR-009). Cały kraj: 8 645 675 adresów załadowanych, 175 odrzuconych (brak kodu SIMC), 8 min 39 s, tabela z indeksami 2,3 GB, sterta aplikacji do ok. 180 MB. Weryfikacja trwa ok. 20 ms. Z 600 losowych adresów zapisanych tekstem `/parse` potwierdził 583. | L | ✅ |
+| P4-2a | Pozostałe z tej próby: 16 adresów w miejscowościach bez ulic było niejednoznacznych, bo w tym samym kodzie pocztowym są dwie miejscowości o tej nazwie (można wybrać tę, w której PRG ma dany numer); parser nie rozpoznaje numerów z dwiema literami (`1EJ`), a PRG ma ich ok. 19 tys. | S | ⬜ |
+| P4-3 | Kody pocztowe z PRG jako nowy rocznik 2026 obok 2021. Nie zastępować: 4741 z 24 866 kodów z 2021 nie występuje w PRG. | M | ⬜ |
 | P4-4 | Współrzędne i odmiana nazw miejscowości z PRNG. Przydatne też dla asystenta AI. | M | ⬜ |
 | P4-5 | Ludność i powierzchnia gmin z plików GUS i GUGiK, dostępne też jako narzędzie AI. | M | ⬜ |
 
 ## Gdzie wznowić prace (stan na 2026-12-26)
 
-- Zrobione: cały etap 1, P2-1–P2-4, P2-6, P2-9, P2-10, P3-9, P3-11 i P4-1. Po poprawce P2-10 przechodzi wszystkie 436 testów.
-- Następne: **P2-7** (autouzupełnianie `ALL`), potem **P2-8** (przerywanie wywołań LLM). Źródło danych dla P2-5 jest ustalone: PRG (etap 4).
+- Zrobione: cały etap 1, P2-1–P2-6, P2-9, P2-10, P3-9, P3-11, P4-1 i P4-2. Po P4-2 przechodzi wszystkie 491 testów.
+- Następne: **P2-7** (autouzupełnianie `ALL`), potem **P2-8** (przerywanie wywołań LLM).
 - Zmiany z listy nie są jeszcze wydane; opisuje je sekcja `[Unreleased]` w `CHANGELOG.md`.
 
 ## Kolejność i zależności
