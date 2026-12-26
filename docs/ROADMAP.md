@@ -12,6 +12,7 @@ Stan na 2026-12-25, wersja 1.5.0, commit `45d36a7`. Dokument powstał po przegl�
 | 1 | Integralność danych i ochrona publicznego API | 4/4 | ✅ Zakończony |
 | 2 | Błędy funkcjonalne | 5/8 | 🔄 W toku |
 | 3 | Testy, wydajność i porządki | 1/12 | 🔄 W toku |
+| 4 | Nowe i aktualne dane | 0/5 | ⬜ Do zrobienia |
 
 Statusy: ⬜ do zrobienia, 🔄 w toku, ✅ zrobione, ⏸️ czeka na decyzję. Po zamknięciu zadania zmień jego status, dopisz commit i popraw licznik powyżej.
 
@@ -106,7 +107,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P2-2 | Parser adresów nigdy nie zwraca powiatu: wynik zapytania jest odrzucany (`AddressVerificationService.java:188`). | test | Zrobione (`AddressParser`): przypisać nazwę powiatu. | S | ✅ |
 | P2-3 | Parser bierze pierwszą liczbę za numer domu. „ul. 3 Maja 5” daje numer `3`. | test | Zrobione (`AddressParser`): szukać numeru na końcu części z ulicą; dodać zestaw przykładów (3 Maja, 11 Listopada, 1 Maja 10/12). | M | ✅ |
 | P2-4 | Przy powtarzających się nazwach miejscowości parser wybiera pierwszą z listy i ignoruje kod pocztowy (`:125`, `:137`). | kod | Zrobione (`AddressParser`): zawężać kandydatów kodem pocztowym i ulicą, a niejednoznaczność zgłaszać w statusie. | M | ✅ |
-| P2-5 | Tabela `buildings` jest pusta, a w repozytorium nie ma jej importu. API odpowiada `buildingExists=false`, choć nic nie sprawdziło. | test | Bez danych zwracać `null` lub osobny status. Docelowo dodać import punktów adresowych. | S / L | ⏸️ |
+| P2-5 | Tabela `buildings` jest pusta, a w repozytorium nie ma jej importu. API odpowiada `buildingExists=false`, choć nic nie sprawdziło. | test | Bez danych zwracać `null` lub osobny status. Docelowo dodać import punktów adresowych z PRG (P4-2). | S | ⬜ |
 | P2-6 | Po imporcie zostają nieaktualne cache: `tercTree` i `autocomplete` zawsze, a `simcCities` i `ulicStreets` przy imporcie asynchronicznym. Stare dane są widoczne do 10 minut. | kod | Zrobione: `AfterCommitCacheEvictor` czyści zależne cache po zatwierdzeniu transakcji. | S | ✅ |
 | P2-7 | Autouzupełnianie dla typu `ALL` pokazuje tylko TERC, gdy zapełni on limit (`SearchService.java:215`). Dla „wa”, „no” i „ko” nie było ani jednej miejscowości czy ulicy. | test | Dzielić limit między rejestry lub sortować wspólnie według trafności. | S | ⬜ |
 | P2-8 | Po przekroczeniu 45 s wywołanie LLM działa dalej i zużywa tokeny, mimo `cancel-running-future: true` (`SpatialAiOrchestrator.java:347`). `CompletableFuture.cancel` nie przerywa wątku. | test mechanizmu | Użyć `llmCallExecutor.submit(...)`, którego `Future` przerywa wątek, i ustawić limity czasu klienta HTTP. | S | ⬜ |
@@ -123,15 +124,43 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P3-6 | Nominatim: domyślny e-mail to `contact@teryt.gov.pl`, czyli adres w cudzej domenie rządowej, a `User-Agent` podaje wersję 1.3.0. Wymagać konfiguracji, brać wersję z builda, dodać cache i limit zapytań. | kod | S | ⬜ |
 | P3-7 | `UlicService.streetsByTercCode` pomija rok i zwraca wszystkie wersje historyczne ulic. | kod | S | ⬜ |
 | P3-8 | `findNearby` liczy odległość na `geography`, a indeks GiST jest tylko na `geometry`. Potwierdzić przez `EXPLAIN ANALYZE`, potem dodać indeks lub wstępny filtr `ST_Expand`. | kod | S | ⬜ |
-| P3-9 | Dane: jest plik SIMC 2026, ale żadna migracja go nie ładuje. ULIC kończy się na 2024. Lokalnie TERC 2026 łączy się więc z SIMC i ULIC 2024. | kod | M | ⬜ |
+| P3-9 | Dane: są pliki CSV SIMC i ULIC z 2026-11-25, ale żadna migracja ich nie ładuje. Lokalnie TERC 2026 łączy się więc z SIMC i ULIC 2024. Nowsze pliki: eTERYT (etap 4). | kod | M | ⬜ |
 | P3-10 | Porządki: `cloudbuild.yaml` (JDK 17, `teryt-1.0.0.jar`) zaktualizować lub usunąć; wymusić JDK 25 przez `maven-enforcer-plugin`, żeby błąd był czytelny; dodać brakujący plik `docs/assets/ai-map-demo.gif`, do którego odsyła README. | build | S | ⬜ |
 | P3-11 | Zrobione: niestabilny `TercEmbeddingIndexerTestIT` ujawnił też błąd w aplikacji. Domyślne `hnsw.ef_search = 40` gubiło najlepsze trafienie w 3–6,5% zapytań na prawdziwych embeddingach `bge-m3`; po zmianie na 200 w żadnym z 1000 (ok. 2 ms więcej na zapytanie). Wektory testowe zastąpiono gęstymi, a test sprawdza też trafność względem dokładnego wyniku. | pomiar | S | ✅ |
 | P3-12 | Limit na adres IP nie chroni przed wieloma adresami naraz (np. botnet albo zmiana adresu w ramach własnej sieci IPv6). Dodać globalny dzienny limit wywołań LLM i liczyć IPv6 według prefiksu /64. | kod | S | ⬜ |
 
+## Etap 4: nowe i aktualne dane
+
+Źródła sprawdzono 2026-12-26. **Każde z nich udostępnia pliki**, więc import nie musi korzystać z API. Rozmiary dotyczą archiwów ZIP lub arkuszy.
+
+| Dane | Plik do pobrania | API | Łączenie z bazą |
+|---|---|---|---|
+| Adresy z kodem pocztowym i współrzędnymi (PRG) | [GML, cały kraj](https://opendata.geoportal.gov.pl/prg/adresy/PRG-punkty_adresowe.zip), 807 MB, osobny plik na województwo; [SHP](https://opendata.geoportal.gov.pl/prg/adresy/PunktyAdresowe/POLSKA.zip), 564 MB | [UUG](https://services.gugik.gov.pl/uug/), pojedyncze adresy | TERYT gminy, SIMC, ULIC |
+| Granice jednostek (PRG) | [SHP](https://opendata.geoportal.gov.pl/prg/granice/00_jednostki_administracyjne.zip), 377 MB; [GML](https://opendata.geoportal.gov.pl/prg/granice/00_jednostki_administracyjne_gml.zip), 222 MB; [archiwum 2005–2025](https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/) (bez 2008) | [WFS](https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries?service=WFS&request=GetCapabilities) | kod TERYT (do potwierdzenia w pliku) |
+| TERC, SIMC, ULIC (GUS) | [eTERYT, CSV i XML](https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/pobieranie/pliki_pelne.aspx), bez konta; pobieranie wymaga formularza `POST`, nie ma stałego adresu pliku | [TERYT ws1](https://api.stat.gov.pl/Home/TerytApi), po zgłoszeniu e-mailem | ten sam format CSV co w repozytorium |
+| Miejscowości: współrzędne, dopełniacz, przymiotnik (PRNG) | [XLSX](https://opendata.geoportal.gov.pl/prng/PRNG_MIEJSCOWOSCI_XLSX.zip), 23 MB; [SHP](https://opendata.geoportal.gov.pl/prng/PRNG_MIEJSCOWOSCI_SHP.zip); [GML](https://opendata.geoportal.gov.pl/prng/PRNG_MIEJSCOWOSCI_GML.zip) | [WFS](https://mapy.geoportal.gov.pl/wss/service/PZGiK/PRNG/WFS/GeographicalNames?service=WFS&request=GetCapabilities) | SIMC w kolumnie „identyfikator zewnętrzny”: 101 334 ze 124 202 wierszy |
+| Powierzchnia jednostek (GUGiK) | [XLSX, stan na 2026-01-01](https://www.geoportal.gov.pl/wp-media/2026/02/Wykaz_powierzchni_wg_stanu_na_01012026_m2_ha_km2.xlsx) | – | kod TERYT ze spacjami (`02 01 01 1`) |
+| Powierzchnia i ludność gmin (GUS) | [XLSX 2026](https://stat.gov.pl/download/gfx/portalinformacyjny/en/defaultaktualnosci/3286/4/20/1/area_and_population_in_the_territorial_profile_in_2026.xlsx), tabl. 19 | [BDL](https://api.stat.gov.pl/Home/BdlApi), zmienna `72305`, lata 1995–2025 | kod TERYT ze spacją (`020101 1`) |
+
+Uwagi:
+
+- Dane PRG i PRNG są według Geoportalu „dostępne bezpłatnie i do dowolnego wykorzystania”. Warunki dla danych GUS i UUG trzeba sprawdzić przed publikacją.
+- [Oficjalny Spis PNA](https://www.poczta-polska.pl/spis-pna/) Poczty Polskiej w wersji elektronicznej jest płatny. Nie potwierdzono, czy wolno go udostępniać przez publiczne API, dlatego kody pocztowe lepiej brać z PRG.
+- Kod pocztowy w PRG jest polem opcjonalnym. W próbce (część lubuskiego) miały go wszystkie 81 002 adresy; reszty kraju nie sprawdzono.
+- PRG i PRNG używają układu EPSG:2180, a baza 4326. Potrzebne są `ST_Transform` i kontrola kolejności osi.
+
+| ID | Zadanie | Rozmiar | Status |
+|---|---|---|---|
+| P4-1 | Granice 2026 z PRG w miejsce danych z 2021. Najpierw P3-4. Archiwum pozwala później dodać granicom historię, jak w TERC. | M | ⬜ |
+| P4-2 | Punkty adresowe z PRG do `buildings`, z nowymi kolumnami na współrzędne i kod pocztowy. Ok. 10 GB XML po rozpakowaniu, więc osobny import strumieniowy, nie migracja Flyway. Zacząć od jednego województwa. Domyka P2-5. | L | ⬜ |
+| P4-3 | Aktualne kody pocztowe (dziś 2021) wyliczone z adresów PRG. Po P4-2, po sprawdzeniu kompletności kodów w całym kraju. | M | ⬜ |
+| P4-4 | Współrzędne i odmiana nazw miejscowości z PRNG. Przydatne też dla asystenta AI. | M | ⬜ |
+| P4-5 | Ludność i powierzchnia gmin z plików GUS i GUGiK, dostępne też jako narzędzie AI. | M | ⬜ |
+
 ## Gdzie wznowić prace (stan na 2026-12-26)
 
 - Zrobione: cały etap 1, P2-1–P2-4, P2-6 i P3-11. Po przebudowie parsera przechodzą wszystkie 433 testy.
-- Następne: **P2-7** (autouzupełnianie `ALL`), potem **P2-8** (przerywanie wywołań LLM). P2-5 czeka na decyzję z tabeli „Decyzje do podjęcia”.
+- Następne: **P2-7** (autouzupełnianie `ALL`), potem **P2-8** (przerywanie wywołań LLM). Źródło danych dla P2-5 jest ustalone: PRG (etap 4).
 - Zmiany z listy nie są jeszcze wydane; opisuje je sekcja `[Unreleased]` w `CHANGELOG.md`.
 
 ## Kolejność i zależności
@@ -141,6 +170,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 3. ✅ **P2-1**, mała zmiana, która od razu porządkuje logi.
 4. ✅ **P2-2, P2-3 i P2-4** jako jedna przebudowa parsera, poprzedzona zestawem przykładowych adresów.
 5. Pozostałe zadania z etapu 2, potem etap 3. P3-2 dopiero po P3-1.
+6. Dane: **P3-9**, **P3-4 i P4-1**, **P4-2**, **P4-3**, a na końcu P4-4 i P4-5.
 
 Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Odrzucanie starszych roczników (P1-2), limit wyników (P1-4) i import granic przez `POST` (P3-4) zmieniają zachowanie API, więc trzeba je opisać w changelogu.
 
@@ -148,7 +178,7 @@ Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Odrzucanie stars
 
 | Zadanie | Pytanie | Rekomendacja |
 |---|---|---|
-| P2-5 | Skąd brać punkty adresowe i czy ta funkcja jest potrzebna? | Teraz zwracać „nie sprawdzono”, a import zaplanować osobno. |
+| P4-2 | Czy trzymać adresy całego kraju, czy tylko wybranych województw? | Zacząć od jednego województwa, zmierzyć rozmiar bazy i czas importu, potem zdecydować. |
 
 ## Co działa dobrze
 
