@@ -152,7 +152,7 @@ Dane testowe nie mają ulic Wrocławia, ale kod 17366 występuje w nich w innej 
   - `BuildingImportReport BuildingImportService.importVoivodeship(String voivodeship, String sourceFile, InputStream gml)`, jedna transakcja z `TransactionTemplate`.
   - `List<BuildingImportReport> BuildingImportService.getReports()`, najwyżej 1000 odrzuceń na województwo.
   - `boolean BuildingImportRepository.isImported(String voivodeship)`.
-  - Powody: `NO_SIMC`, `UNKNOWN_SIMC`, `NO_HOUSE_NUMBER`, `NO_LOCATION`.
+  - Powody: `NO_SIMC`, `UNKNOWN_SIMC`, `BAD_HOUSE_NUMBER` (brak lub ponad 20 znaków), `NO_LOCATION`.
   - `double BuildingImportService.MAX_REJECTED_RATIO = 0.01`, stosowany od 1000 adresów w pliku; mniejsze pliki sprawdza tylko warunek „załadowano 0”.
 
 - [ ] **Step 1: Testy**
