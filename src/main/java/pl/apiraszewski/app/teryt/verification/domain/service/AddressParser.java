@@ -57,7 +57,7 @@ class AddressParser {
       "(?<![\\p{L}\\d])((?:\\d+[A-Za-z]?[/-])?\\d+)[ \\t]+(?![mM][ \\t]*\\d)([A-Za-z&&[^iouwz]])(?![\\p{L}\\p{Nd}.])");
   private static final Pattern APARTMENT = Pattern.compile(
       "(?i)\\b(\\d+[a-z]?(?:/\\d+[a-z]?)?)\\s*(?:m|lok)\\b?\\.?\\s*(\\d+[a-z]?)\\b");
-  private static final Pattern HOUSE_NUMBER = Pattern.compile("\\d+[A-Za-z]?(?:[/-]\\d+[A-Za-z]?)?");
+  private static final Pattern HOUSE_NUMBER = Pattern.compile("\\d+[A-Za-z]{0,2}(?:[/-]\\d+[A-Za-z]{0,2})?");
 
   /** Street type words mapped to their spelling in the ULIC register. */
   private static final Map<String, String> STREET_TYPES = Map.ofEntries(
@@ -106,7 +106,12 @@ class AddressParser {
     result.houseNumber(textAt(tokens, houseNumber));
     if (best.stream().map(c -> c.city().getSymbol()).distinct().count() > 1) {
       boolean sameName = best.stream().map(c -> normalize(c.city().getName())).distinct().count() == 1;
-      return result.ambiguous(true).cityName(sameName ? first.city().getName() : null).build();
+      boolean differOnlyByCity = sameName && best.stream().allMatch(c -> c.street() == null && c.postalScore() > 0)
+          && !hasUnrecognisedWords(tokens, first, houseNumber);
+      return result.ambiguous(true)
+          .cityName(sameName ? first.city().getName() : null)
+          .candidates(differOnlyByCity ? best.stream().map(Candidate::city).distinct().toList() : List.of())
+          .build();
     }
 
     result.city(first.city()).cityName(first.city().getName());
@@ -187,7 +192,7 @@ class AddressParser {
             .filter(other -> other.name().equals(span.name())
                 || (ownPostalCode && citiesByName.containsKey(other.name()) && other.isWholeSegment(tokens)))
             .toList();
-        candidates.add(new Candidate(city, span, street, score, postTowns));
+        candidates.add(new Candidate(city, span, street, score, postalScore, postTowns));
       }
     }
     int bestScore = candidates.stream().mapToInt(Candidate::score).max().orElse(0);
@@ -435,7 +440,8 @@ class AddressParser {
     }
   }
 
-  private record Candidate(SimcEntity city, Span span, StreetMatch street, int score, List<Span> postTowns) {
+  private record Candidate(SimcEntity city, Span span, StreetMatch street, int score, int postalScore,
+                           List<Span> postTowns) {
     boolean isInPostTown(List<Token> tokens, int index) {
       return tokens.get(index).streetType() == null && postTowns.stream().anyMatch(town -> town.contains(index));
     }

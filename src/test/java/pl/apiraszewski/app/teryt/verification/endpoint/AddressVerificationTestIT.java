@@ -172,6 +172,42 @@ class AddressVerificationTestIT extends BaseIT {
   }
 
   @Test
+  void parseChoosesTheOnlyVillageOfThatNameWithTheBuilding() {
+    jdbcTemplate.update("""
+        INSERT INTO simc (id, code, voivodeship, district, community, category, rm, mz, name, symbol, symbol_pod, year_from)
+        VALUES (gen_random_uuid(), '0201052', '02', '01', '05', '2', '01', '1', 'Tomisław', '9000001', '9000001', 2021)
+        """);
+    assertThat(service.parseAndVerifyAddress("Tomisław 5").status()).isEqualTo("AMBIGUOUS");
+
+    for (String simc : List.of("0191856", "9000001")) {
+      jdbcTemplate.update("INSERT INTO post_code (post_code, terc_code, simc_code, year) VALUES ('59-999', '0201052', ?, 2021)", simc);
+    }
+    AddressParseResult result = service.parseAndVerifyAddress("Tomisław 5, 59-999");
+    assertThat(result.status()).isEqualTo("SUCCESS");
+    assertThat(result.simcCode()).isEqualTo("0191856");
+    assertThat(result.buildingExists()).isTrue();
+    assertThat(service.parseAndVerifyAddress("Tomisław 5/2, 59-999").apartmentNumber()).isEqualTo("2");
+    assertThat(service.parseAndVerifyAddress("Tomisław 6, 59-999").status()).isEqualTo("AMBIGUOUS");
+    assertThat(service.parseAndVerifyAddress("Zmyślona 5, 59-999 Tomisław").status()).isEqualTo("AMBIGUOUS");
+
+    jdbcTemplate.update("""
+        INSERT INTO buildings (prg_id, teryt, voivodeship, district, community, simc, location, house_no, house_no_norm, geom)
+        VALUES (gen_random_uuid(), '0201052', '02', '01', '05', '9000001', 'Tomisław', '5', '5', ST_SetSRID(ST_MakePoint(17, 50), 4326))
+        """);
+    assertThat(service.parseAndVerifyAddress("Tomisław 5, 59-999").status()).isEqualTo("AMBIGUOUS");
+  }
+
+  @Test
+  void parseRecognisesNumberWithTwoLetters() {
+    jdbcTemplate.update("UPDATE buildings SET house_no = '1EJ', house_no_norm = '1EJ' WHERE simc = '0191856'");
+
+    AddressParseResult result = service.parseAndVerifyAddress("Tomisław 1EJ");
+
+    assertThat(result.houseNumber()).isEqualTo("1EJ");
+    assertThat(result.buildingExists()).isTrue();
+  }
+
+  @Test
   void localityPartWithoutOwnAddressesIsNotChecked() {
     // Kluków is a part of Tomisław and PRG lists its buildings under Tomisław
     assertThat(service.verifyAddressExists("0201052", "1063586", null, List.of("5"))).containsEntry("5", null);

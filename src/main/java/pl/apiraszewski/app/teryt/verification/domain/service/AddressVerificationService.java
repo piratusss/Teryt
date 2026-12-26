@@ -109,12 +109,29 @@ public class AddressVerificationService {
 
     ParsedAddress parsed = addressParser.parse(rawAddress);
     SimcEntity city = parsed.city();
+    BuildingCheck building = new BuildingCheck(parsed.houseNumber(), parsed.apartmentNumber(), null);
+    if (city != null && !parsed.unrecognisedWords()) {
+      building = checkBuilding(city, parsed);
+    } else if (!parsed.candidates().isEmpty()) {
+      Map<SimcEntity, BuildingCheck> confirmed = new LinkedHashMap<>();
+      for (SimcEntity candidate : parsed.candidates()) {
+        BuildingCheck check = checkBuilding(candidate, parsed);
+        if (Boolean.TRUE.equals(check.exists())) {
+          confirmed.put(candidate, check);
+        }
+      }
+      if (confirmed.size() == 1) {
+        city = confirmed.keySet().iterator().next();
+        building = confirmed.get(city);
+      }
+    }
     UlicDetails street = parsed.street();
     String tercCode = city != null ? city.getCode() : null;
     String simcCode = city != null ? city.getSymbol() : null;
     String ulicCode = street != null ? street.getSymUl() : null;
-    String houseNumber = parsed.houseNumber();
-    String apartmentNumber = parsed.apartmentNumber();
+    String houseNumber = building.houseNumber();
+    String apartmentNumber = building.apartmentNumber();
+    Boolean buildingExists = building.exists();
 
     String voivodeship = null;
     String district = null;
@@ -136,27 +153,9 @@ public class AddressVerificationService {
           .orElse(null);
     }
 
-    // Building existence verification
-    Boolean buildingExists = null;
-    if (tercCode != null && simcCode != null && houseNumber != null && !parsed.unrecognisedWords()) {
-      try {
-        // "7/3" can be a building number or flat 3 in building 7, so the flat is assumed only when there is no building 7/3
-        String[] parts = apartmentNumber == null ? houseNumber.split("/") : new String[0];
-        List<String> candidates = parts.length == 2 ? List.of(houseNumber, parts[0]) : List.of(houseNumber);
-        Map<String, Boolean> verifyResult = verifyAddressExists(tercCode, simcCode, ulicCode, candidates);
-        buildingExists = verifyResult.get(houseNumber);
-        if (Boolean.FALSE.equals(buildingExists) && parts.length == 2 && Boolean.TRUE.equals(verifyResult.get(parts[0]))) {
-          houseNumber = parts[0];
-          apartmentNumber = parts[1];
-          buildingExists = true;
-        }
-      } catch (Exception e) {
-        log.warn("Could not verify building existence: {}", e.getMessage());
-      }
-    }
-
     String status;
-    if (parsed.ambiguous()) {
+    boolean chosenByBuilding = parsed.city() == null && city != null;
+    if (parsed.ambiguous() && !chosenByBuilding) {
       status = "AMBIGUOUS";
     } else if (city == null) {
       status = "NOT_FOUND";
@@ -183,5 +182,30 @@ public class AddressVerificationService {
         .buildingExists(buildingExists)
         .status(status)
         .build();
+  }
+
+  private record BuildingCheck(String houseNumber, String apartmentNumber, Boolean exists) {
+  }
+
+  private BuildingCheck checkBuilding(SimcEntity city, ParsedAddress parsed) {
+    String houseNumber = parsed.houseNumber();
+    BuildingCheck unchecked = new BuildingCheck(houseNumber, parsed.apartmentNumber(), null);
+    if (houseNumber == null) {
+      return unchecked;
+    }
+    try {
+      // "7/3" can be a building number or flat 3 in building 7, so the flat is assumed only when there is no building 7/3
+      String[] parts = parsed.apartmentNumber() == null ? houseNumber.split("/") : new String[0];
+      List<String> numbers = parts.length == 2 ? List.of(houseNumber, parts[0]) : List.of(houseNumber);
+      String ulic = parsed.street() != null ? parsed.street().getSymUl() : null;
+      Map<String, Boolean> result = verifyAddressExists(city.getCode(), city.getSymbol(), ulic, numbers);
+      if (Boolean.FALSE.equals(result.get(houseNumber)) && parts.length == 2 && Boolean.TRUE.equals(result.get(parts[0]))) {
+        return new BuildingCheck(parts[0], parts[1], true);
+      }
+      return new BuildingCheck(houseNumber, parsed.apartmentNumber(), result.get(houseNumber));
+    } catch (Exception e) {
+      log.warn("Could not verify building existence: {}", e.getMessage());
+      return unchecked;
+    }
   }
 }
