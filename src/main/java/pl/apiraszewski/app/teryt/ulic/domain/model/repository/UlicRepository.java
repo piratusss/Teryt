@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.ulic.domain.model.repository;
 
+import java.util.Collection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -47,6 +48,6 @@ public interface UlicRepository extends JpaRepository<UlicEntity, UUID> {
     @Query(value = "SELECT * FROM ulic WHERE (lower(ulic.name_1) LIKE lower('%' || :#{escape(#phrase)} || '%') OR immutable_unaccent(lower(ulic.name_1)) LIKE immutable_unaccent(lower('%' || :#{escape(#phrase)} || '%'))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY (lower(ulic.name_1) = lower(:phrase)) DESC, (lower(ulic.name_1) LIKE lower(:#{escape(#phrase)} || '%')) DESC, ulic.name_1 ASC LIMIT :limit", nativeQuery = true)
     List<UlicEntity> autocompleteByName(@Param("phrase") String phrase, @Param("year") int year, @Param("limit") int limit);
 
-    @Query(value = "SELECT * FROM ulic WHERE sym = :sym AND (lower(name_1) = lower(:name) OR immutable_unaccent(lower(name_1)) = immutable_unaccent(lower(:name))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) LIMIT 1", nativeQuery = true)
-    Optional<UlicEntity> findBySymAndNameIgnoreCaseAndYear(@Param("sym") String sym, @Param("name") String name, @Param("year") int year);
+    @Query(value = "SELECT * FROM ulic WHERE sym IN (:syms) AND translate(immutable_unaccent(lower(name_1)), '.\"''', '') IN (:names) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
+    List<UlicEntity> findBySymsAndNormalizedNames(@Param("syms") Collection<String> syms, @Param("names") Collection<String> names, @Param("year") int year);
 }

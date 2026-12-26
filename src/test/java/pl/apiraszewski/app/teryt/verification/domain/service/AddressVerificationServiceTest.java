@@ -24,10 +24,7 @@ class AddressVerificationServiceTest {
   private AddressVerificationRepository repository;
 
   @Mock
-  private pl.apiraszewski.app.teryt.simc.domain.service.SimcService simcService;
-
-  @Mock
-  private pl.apiraszewski.app.teryt.ulic.domain.service.UlicService ulicService;
+  private AddressParser addressParser;
 
   @Mock
   private pl.apiraszewski.app.teryt.terc.domain.service.TercService tercService;

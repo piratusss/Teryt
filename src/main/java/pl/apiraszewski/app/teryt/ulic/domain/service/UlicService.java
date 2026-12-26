@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.ulic.domain.service;
 
+import java.util.Collection;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -92,9 +93,14 @@ public class UlicService {
     return repository.autocompleteByName(phrase, getYear(year).getValue(), limit);
   }
 
-  public Optional<UlicDetails> findBySymAndName(final String sym, final String name, final Optional<Year> year) {
-    return repository.findBySymAndNameIgnoreCaseAndYear(sym, name, getYear(year).getValue())
-        .map(UlicEntity::toUlicDetails);
+  /**
+   * Finds streets of the given localities by the exact main part of the name (name_1), given in lower case and without
+   * diacritics, dots, quotation marks and apostrophes.
+   */
+  public List<UlicDetails> findByNormalizedNames(final Collection<String> syms, final Collection<String> names, final Optional<Year> year) {
+    return repository.findBySymsAndNormalizedNames(syms, names, getYear(year).getValue()).stream()
+        .map(UlicEntity::toUlicDetails)
+        .toList();
   }
 
   /**

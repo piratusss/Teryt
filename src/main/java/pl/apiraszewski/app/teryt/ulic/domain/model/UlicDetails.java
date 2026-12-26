@@ -25,4 +25,9 @@ public class UlicDetails {
     return type + " " + name_1;
 
   }
+
+  /** Name without the street type, in the usual word order, e.g. "3 Maja" or "Adama Mickiewicza". */
+  public String getStreetName() {
+    return StringUtils.isNotBlank(name_2) ? name_2 + " " + name_1 : name_1;
+  }
 }

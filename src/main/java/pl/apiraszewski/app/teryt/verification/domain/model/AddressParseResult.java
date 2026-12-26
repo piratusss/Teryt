@@ -15,6 +15,7 @@ public record AddressParseResult(
     String streetType,
     String ulicCode,
     String houseNumber,
+    String apartmentNumber,
     String tercCode,
     String voivodeship,
     String district,

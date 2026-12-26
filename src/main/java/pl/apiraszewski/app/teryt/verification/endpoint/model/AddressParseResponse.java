@@ -21,6 +21,7 @@ public class AddressParseResponse {
   private String streetType;
   private String ulicCode;
   private String houseNumber;
+  private String apartmentNumber;
   private String tercCode;
   private String voivodeship;
   private String district;

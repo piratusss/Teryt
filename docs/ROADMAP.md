@@ -10,7 +10,7 @@ Stan na 2026-12-25, wersja 1.5.0, commit `45d36a7`. Dokument powstał po przegl�
 |---|---|---|---|
 | 0 | Przegląd i konfiguracja pracy z Claude Code | 3/3 | ✅ Zakończony |
 | 1 | Integralność danych i ochrona publicznego API | 4/4 | ✅ Zakończony |
-| 2 | Błędy funkcjonalne | 2/8 | 🔄 W toku |
+| 2 | Błędy funkcjonalne | 5/8 | 🔄 W toku |
 | 3 | Testy, wydajność i porządki | 1/12 | 🔄 W toku |
 
 Statusy: ⬜ do zrobienia, 🔄 w toku, ✅ zrobione, ⏸️ czeka na decyzję. Po zamknięciu zadania zmień jego status, dopisz commit i popraw licznik powyżej.
@@ -103,9 +103,9 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | ID | Problem | Dowód | Poprawka | Rozmiar | Status |
 |---|---|---|---|---|---|
 | P2-1 | Nieznany adres, zła metoda HTTP i zły `Content-Type` zwracają 500 zamiast 404, 405 i 415 (`AppExceptionHandler.java:227`). Zaśmieca to logi i alerty. | test | Zrobione (`HttpErrorStatusTestIT`): obsłużyć wyjątki Spring MVC z ich własnym statusem, np. przez `ResponseEntityExceptionHandler`. Błędy 4xx logować jako `WARN` bez stosu wywołań. | S | ✅ |
-| P2-2 | Parser adresów nigdy nie zwraca powiatu: wynik zapytania jest odrzucany (`AddressVerificationService.java:188`). | test | Przypisać nazwę powiatu. | S | ⬜ |
-| P2-3 | Parser bierze pierwszą liczbę za numer domu. „ul. 3 Maja 5” daje numer `3`. | test | Szukać numeru na końcu części z ulicą; dodać zestaw przykładów (3 Maja, 11 Listopada, 1 Maja 10/12). | M | ⬜ |
-| P2-4 | Przy powtarzających się nazwach miejscowości parser wybiera pierwszą z listy i ignoruje kod pocztowy (`:125`, `:137`). | kod | Zawężać kandydatów kodem pocztowym i ulicą, a niejednoznaczność zgłaszać w statusie. | M | ⬜ |
+| P2-2 | Parser adresów nigdy nie zwraca powiatu: wynik zapytania jest odrzucany (`AddressVerificationService.java:188`). | test | Zrobione (`AddressParser`): przypisać nazwę powiatu. | S | ✅ |
+| P2-3 | Parser bierze pierwszą liczbę za numer domu. „ul. 3 Maja 5” daje numer `3`. | test | Zrobione (`AddressParser`): szukać numeru na końcu części z ulicą; dodać zestaw przykładów (3 Maja, 11 Listopada, 1 Maja 10/12). | M | ✅ |
+| P2-4 | Przy powtarzających się nazwach miejscowości parser wybiera pierwszą z listy i ignoruje kod pocztowy (`:125`, `:137`). | kod | Zrobione (`AddressParser`): zawężać kandydatów kodem pocztowym i ulicą, a niejednoznaczność zgłaszać w statusie. | M | ✅ |
 | P2-5 | Tabela `buildings` jest pusta, a w repozytorium nie ma jej importu. API odpowiada `buildingExists=false`, choć nic nie sprawdziło. | test | Bez danych zwracać `null` lub osobny status. Docelowo dodać import punktów adresowych. | S / L | ⏸️ |
 | P2-6 | Po imporcie zostają nieaktualne cache: `tercTree` i `autocomplete` zawsze, a `simcCities` i `ulicStreets` przy imporcie asynchronicznym. Stare dane są widoczne do 10 minut. | kod | Zrobione: `AfterCommitCacheEvictor` czyści zależne cache po zatwierdzeniu transakcji. | S | ✅ |
 | P2-7 | Autouzupełnianie dla typu `ALL` pokazuje tylko TERC, gdy zapełni on limit (`SearchService.java:215`). Dla „wa”, „no” i „ko” nie było ani jednej miejscowości czy ulicy. | test | Dzielić limit między rejestry lub sortować wspólnie według trafności. | S | ⬜ |
@@ -115,7 +115,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 
 | ID | Zadanie | Dowód | Rozmiar | Status |
 |---|---|---|---|---|
-| P3-1 | Testy importu SIMC i ULIC (pierwszy import, delta, powtórka, błędny plik) oraz parsera adresów. Testy dla P1-1, P1-2 i P2-2–P2-4 powstają razem z poprawkami. Gotowe: błędny plik, błąd przy commicie, starszy rocznik i cache. | JaCoCo | M | 🔄 |
+| P3-1 | Testy importu SIMC i ULIC (pierwszy import, delta, powtórka, błędny plik) oraz parsera adresów. Testy dla P1-1, P1-2 i P2-2–P2-4 powstają razem z poprawkami. Gotowe: błędny plik, błąd przy commicie, starszy rocznik i cache oraz parser adresów (`address-parse-cases.json`, `AddressParserTestIT`). | JaCoCo | M | 🔄 |
 | P3-2 | Wspólny mechanizm importu dla SIMC i ULIC. Klasy są niemal identyczne, więc każdą poprawkę trzeba dziś robić dwa razy. Robić po P3-1. | kod | M | ⬜ |
 | P3-3 | Ponowny import wczytuje całą tabelę przez `findAll()` (`SimcImportService.java:116` i odpowiednik w ULIC). Dodać `findByYearTo`, jak w TERC. | kod | S | ⬜ |
 | P3-4 | Import granic: drugi import kończy się błędem unikalności, brak jednostki powoduje `NullPointerException`, a operacja zapisu jest pod `GET`. Zmienić na `POST` i upsert. Zmienia kontrakt API. | test / kod | M | ⬜ |
@@ -128,12 +128,18 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P3-11 | Zrobione: niestabilny `TercEmbeddingIndexerTestIT` ujawnił też błąd w aplikacji. Domyślne `hnsw.ef_search = 40` gubiło najlepsze trafienie w 3–6,5% zapytań na prawdziwych embeddingach `bge-m3`; po zmianie na 200 w żadnym z 1000 (ok. 2 ms więcej na zapytanie). Wektory testowe zastąpiono gęstymi, a test sprawdza też trafność względem dokładnego wyniku. | pomiar | S | ✅ |
 | P3-12 | Limit na adres IP nie chroni przed wieloma adresami naraz (np. botnet albo zmiana adresu w ramach własnej sieci IPv6). Dodać globalny dzienny limit wywołań LLM i liczyć IPv6 według prefiksu /64. | kod | S | ⬜ |
 
+## Gdzie wznowić prace (stan na 2026-12-26)
+
+- Zrobione: cały etap 1, P2-1–P2-4, P2-6 i P3-11. Po przebudowie parsera przechodzą wszystkie 433 testy.
+- Następne: **P2-7** (autouzupełnianie `ALL`), potem **P2-8** (przerywanie wywołań LLM). P2-5 czeka na decyzję z tabeli „Decyzje do podjęcia”.
+- Zmiany z listy nie są jeszcze wydane; opisuje je sekcja `[Unreleased]` w `CHANGELOG.md`.
+
 ## Kolejność i zależności
 
 1. ✅ **P1-1, P1-2 i P2-6 razem**, bo dotyczą tych samych klas importu.
 2. ✅ **P1-4 i P1-3**, zanim aplikacja będzie dostępna publicznie.
 3. ✅ **P2-1**, mała zmiana, która od razu porządkuje logi.
-4. **P2-2, P2-3 i P2-4** jako jedna przebudowa parsera, poprzedzona zestawem przykładowych adresów.
+4. ✅ **P2-2, P2-3 i P2-4** jako jedna przebudowa parsera, poprzedzona zestawem przykładowych adresów.
 5. Pozostałe zadania z etapu 2, potem etap 3. P3-2 dopiero po P3-1.
 
 Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Odrzucanie starszych roczników (P1-2), limit wyników (P1-4) i import granic przez `POST` (P3-4) zmieniają zachowanie API, więc trzeba je opisać w changelogu.

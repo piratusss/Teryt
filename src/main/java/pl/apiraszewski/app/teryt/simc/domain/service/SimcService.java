@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.simc.domain.service;
 
+import java.util.Collection;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import lombok.RequiredArgsConstructor;
@@ -97,8 +98,19 @@ public class SimcService {
     return repository.autocompleteByName(phrase, getYear(year).getValue(), limit);
   }
 
-  public List<SimcEntity> findByName(final String name, final Optional<Year> year) {
-    return repository.findByNameIgnoreCaseAndYear(name, getYear(year));
+  /**
+   * Finds localities by exact names given in lower case and without diacritics.
+   */
+  public List<SimcEntity> findByNormalizedNames(final Collection<String> names, final Optional<Year> year) {
+    return repository.findByNormalizedNames(names, getYear(year).getValue());
+  }
+
+  /**
+   * Finds districts and delegations of cities (rm 95 and 98) by 4-digit TERC codes. In Warszawa, Kraków, Łódź, Poznań
+   * and Wrocław the ULIC register assigns streets to them, not to the city.
+   */
+  public List<SimcEntity> findCityDistricts(final Collection<String> districtCodes, final Optional<Year> year) {
+    return repository.findCityDistricts(districtCodes, getYear(year));
   }
 
   private Set<SimcDetails> getConvertedCitySet(final Set<SimcEntity> cityEntities, final boolean basic) {

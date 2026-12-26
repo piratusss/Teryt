@@ -1,0 +1,25 @@
+package pl.apiraszewski.app.teryt.verification.domain.model;
+
+import lombok.Builder;
+import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
+import pl.apiraszewski.app.teryt.ulic.domain.model.UlicDetails;
+
+/**
+ * Address components recognised in raw text.
+ *
+ * @param cityName  recognised locality name; set also when several localities share it and {@code city} is null
+ * @param street    matched street, or null when unknown or ambiguous
+ * @param ambiguous true when the text fits several localities or streets equally well
+ */
+@Builder
+public record ParsedAddress(
+    String postalCode,
+    String cityName,
+    SimcEntity city,
+    UlicDetails street,
+    String streetType,
+    String houseNumber,
+    String apartmentNumber,
+    boolean ambiguous
+) {
+}

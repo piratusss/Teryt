@@ -70,7 +70,7 @@ Each feature module follows a vertical slice layout: `endpoint/` (controllers, D
 | `border` | Administrative polygons, PostGIS spatial queries (`locate`, `nearby`, `TercSpatialRepository`), GeoJSON import | `/v1/border/**`, `/v1/border/import` |
 | `ai` | Natural-language spatial assistant, `SpatialAiOrchestrator`, `TercSpatialTools` (`@Tool`), input/output guardrails, Spring AI MCP Server (`McpServerConfig`), static Leaflet demo (`ai-map.html`) | `POST /api/ai/query`, `/mcp`, `/ai-map.html` |
 | `search` | Cross-register search & trigram/unaccent autocomplete | `/v1/search/details`, `/v1/search/autocomplete` |
-| `verification` | Building/address verification & free-text address parsing | `POST /v1/verify-address`, `POST /v1/verify-address/parse` |
+| `verification` | Building/address verification & free-text address parsing (`AddressParser`; example cases in `src/test/resources/address/address-parse-cases.json`) | `POST /v1/verify-address`, `POST /v1/verify-address/parse` |
 | `postcode` | Polish postal codes lookup | `/v1/postcode/**` |
 | `country` | Countries dictionary & search | `/v1/countries/**` |
 | `geocoding` | Nominatim HTTP client (Gson) & distance calculations | `/v1/geocoding/**` |
@@ -94,6 +94,7 @@ Never violate these rules — CI will fail:
    - Validity intervals use `year_from` and nullable `year_to` (`year_to IS NULL` or `year_from <= :year AND (year_to IS NULL OR year_to >= :year)`).
    - Imports only move forwards: a year older than the newest imported one is rejected with `NewerYearImportedException` (`409 Conflict`), because it would create overlapping validity periods. Only `importAllTerc()` may revisit older years, as it re-imports all of them in order.
    - Always filter by resolved year (`TercYearRepository` / `SimcYearRepository` / `UlicYearRepository`) — never assume one row per code.
+   - ULIC quirks: `3 Maja` is stored as `name_1 = "Maja"`, `name_2 = "3"`; the street type may be part of `name_1` (`Aleje Jerozolimskie`); streets of Warszawa, Kraków, Łódź, Poznań and Wrocław belong to districts (SIMC `rm` 95/98), not to the city.
 2. **`TercCode` Value Object (`CHAR(7)` right-padded):**
    - `TercCode` validates 2–7 digits and right-pads to 7 characters with spaces (`String.format("%-7s", trimCode)`), e.g., `'14     '`, `'1465   '`, `'1465011'`.
    - Persisted automatically via `@Converter(autoApply = true)` in `TercCodeConverter`; `toString()` returns trimmed code.

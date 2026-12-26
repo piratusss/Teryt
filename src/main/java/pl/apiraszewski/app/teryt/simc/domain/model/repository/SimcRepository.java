@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.simc.domain.model.repository;
 
+import java.util.Collection;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -49,6 +50,9 @@ public interface SimcRepository extends JpaRepository<SimcEntity, UUID> {
     @Query(value = "SELECT * FROM simc WHERE (lower(simc.name) LIKE lower('%' || :#{escape(#phrase)} || '%') OR immutable_unaccent(lower(simc.name)) LIKE immutable_unaccent(lower('%' || :#{escape(#phrase)} || '%'))) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY (lower(simc.name) = lower(:phrase)) DESC, (lower(simc.name) LIKE lower(:#{escape(#phrase)} || '%')) DESC, simc.name ASC LIMIT :limit", nativeQuery = true)
     List<SimcEntity> autocompleteByName(@Param("phrase") String phrase, @Param("year") int year, @Param("limit") int limit);
 
-    @Query("SELECT s FROM simc s WHERE lower(s.name) = lower(:name) AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
-    List<SimcEntity> findByNameIgnoreCaseAndYear(@Param("name") String name, @Param("year") Year year);
+    @Query(value = "SELECT * FROM simc WHERE immutable_unaccent(lower(name)) IN (:names) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
+    List<SimcEntity> findByNormalizedNames(@Param("names") Collection<String> names, @Param("year") int year);
+
+    @Query("SELECT s FROM simc s WHERE s.rm IN ('95', '98') AND concat(s.voivodeship, s.district) IN :districtCodes AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
+    List<SimcEntity> findCityDistricts(@Param("districtCodes") Collection<String> districtCodes, @Param("year") Year year);
 }
