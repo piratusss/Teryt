@@ -4,18 +4,23 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import pl.apiraszewski.app.teryt.BaseIT;
 import pl.apiraszewski.app.teryt.infrastructure.exception.BuildingImportException;
 import pl.apiraszewski.app.teryt.verification.domain.model.BuildingImportReport;
+import pl.apiraszewski.app.teryt.verification.domain.model.PrgAddress;
+import pl.apiraszewski.app.teryt.verification.domain.model.repository.BuildingImportRepository;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -27,6 +32,10 @@ class BuildingImportServiceTestIT extends BaseIT {
 
   @Autowired
   private BuildingImportService service;
+  @Autowired
+  private BuildingImportRepository repository;
+  @Autowired
+  private TransactionTemplate transactionTemplate;
   @Autowired
   private JdbcTemplate jdbcTemplate;
 
@@ -57,6 +66,26 @@ class BuildingImportServiceTestIT extends BaseIT {
         .containsEntry("ulic", null).containsEntry("street", null);
     assertThat(building(3)).containsEntry("post_code", null).containsEntry("ulic", "17366");
     assertThat(building(4)).containsEntry("ulic", null).containsEntry("street", "Akacjowa & Dębowa");
+  }
+
+  /** A lost connection is not a damaged file: the import service reports IllegalStateException of the source as damage. */
+  @Test
+  void databaseErrorDuringCopyIsNotReportedAsDamagedFile() {
+    PrgAddress address = new PrgAddress(UUID.randomUUID(), "0935989", "Bolesławiec", null, null, "1", null, 1.0, 1.0, null);
+
+    assertThatThrownBy(() -> transactionTemplate.execute(status -> repository.stage(consumer -> {
+      try {
+        jdbcTemplate.execute((ConnectionCallback<Void>) connection -> {
+          connection.abort(Runnable::run);
+          return null;
+        });
+        for (int i = 0; i < 100_000; i++) {
+          consumer.accept(address);
+        }
+      } catch (IllegalStateException e) {
+        throw new AssertionError("reported as damaged", e);
+      }
+    }))).isInstanceOf(RuntimeException.class);
   }
 
   @Test

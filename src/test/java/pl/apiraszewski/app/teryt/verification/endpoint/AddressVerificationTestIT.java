@@ -80,6 +80,14 @@ class AddressVerificationTestIT extends BaseIT {
         .andExpect(jsonPath("$[0].exists").value(nullValue()));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"02", "02010", "02010111", "020101a"})
+  void rejectsInvalidCommuneCode(String teryt) throws Exception {
+    mockMvc.perform(post("/v1/verify-address").contentType(MediaType.APPLICATION_JSON).content("""
+            {"teryt": "%s", "simc": "0935989", "ulic": "17011", "houseNumbers": ["7a"]}""".formatted(teryt)))
+        .andExpect(status().isBadRequest());
+  }
+
   @Test
   void parseConfirmsKnownAddress() {
     AddressParseResult result = service.parseAndVerifyAddress("ul. Polna 7a, 59-700 Bolesławiec");

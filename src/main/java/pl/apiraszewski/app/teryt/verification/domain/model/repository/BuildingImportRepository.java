@@ -6,6 +6,7 @@ import org.postgresql.copy.CopyIn;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import pl.apiraszewski.app.teryt.infrastructure.exception.BuildingImportException;
 import pl.apiraszewski.app.teryt.verification.domain.model.BuildingImportReport;
 import pl.apiraszewski.app.teryt.verification.domain.model.BuildingImportReport.Rejection;
 import pl.apiraszewski.app.teryt.verification.domain.model.HouseNumber;
@@ -171,7 +172,7 @@ public class BuildingImportRepository {
         try {
           flush();
         } catch (SQLException e) {
-          throw new IllegalStateException("Could not send PRG addresses to the database", e);
+          throw new BuildingImportException("Could not send PRG addresses to the database", e);
         }
       }
     }

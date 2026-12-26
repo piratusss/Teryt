@@ -106,6 +106,9 @@ public class BuildingImportJobService {
     } catch (Exception e) {
       log.error("PRG address import failed for job {}", jobId, e);
       jobTracker.failJob(jobId, "Import failed: %s. Voivodeships imported before: %s".formatted(e.getMessage(), finished));
+    } catch (Error e) {
+      jobTracker.failJob(jobId, "Import failed: %s. Voivodeships imported before: %s".formatted(e, finished));
+      throw e;
     }
   }
 

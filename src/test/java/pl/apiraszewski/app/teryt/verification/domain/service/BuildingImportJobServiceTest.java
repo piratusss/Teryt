@@ -120,6 +120,20 @@ class BuildingImportJobServiceTest {
   }
 
   @Test
+  void errorMarksJobAsFailed() {
+    when(importService.importVoivodeship(any(), any(), any())).thenThrow(new OutOfMemoryError("heap"));
+
+    ImportJobInfo[] job = new ImportJobInfo[1];
+    assertThatThrownBy(() -> {
+      BuildingImportJobService service = service(waiting::add);
+      job[0] = service.start(FILE, Set.of());
+      waiting.removeFirst().run();
+    }).isInstanceOf(OutOfMemoryError.class);
+
+    assertThat(status(job[0]).getStatus()).isEqualTo(ImportStatus.FAILED);
+  }
+
+  @Test
   void failureMessageListsFinishedVoivodeships() {
     when(importService.importVoivodeship(eq("16"), any(), any())).thenThrow(new BuildingImportException("damaged"));
     BuildingImportJobService service = service(Runnable::run);
