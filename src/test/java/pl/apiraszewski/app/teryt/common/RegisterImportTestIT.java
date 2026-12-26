@@ -193,6 +193,28 @@ class RegisterImportTestIT extends BaseIT {
         """, Integer.class));
   }
 
+  /** SQL migrations store a missing second name as '', while the CSV importer reads it as null. */
+  @Test
+  @Transactional
+  void ulicImportCreatesNewVersionsOnlyForChangedStreets() throws Exception {
+    Integer priorYear = jdbcTemplate.queryForObject("SELECT MAX(year) FROM ulic_year", Integer.class);
+    for (String symUl : List.of("90001", "90002")) {
+      jdbcTemplate.update("INSERT INTO ulic (code, voivodeship, district, community, category, sym, sym_ul, type, name_1, "
+          + "name_2, year_from) VALUES ('0201011', '02', '01', '01', '1', '9000001', ?, 'ul.', 'Testowa', '', ?)", symUl, priorYear);
+    }
+
+    ulicImportService.importUlic(new StringReader("""
+        WOJ;POW;GMI;RODZ_GMI;SYM;SYM_UL;CECHA;NAZWA_1;NAZWA_2;STAN_NA
+        02;01;01;1;9000001;90001;ul.;Testowa;;2050-01-01
+        02;01;01;1;9000001;90002;ul.;Testowa;Anna;2050-01-01
+        """));
+
+    String versions = "SELECT year_from || '-' || COALESCE(year_to::text, '') FROM ulic "
+        + "WHERE sym = '9000001' AND sym_ul = ? ORDER BY year_from";
+    assertEquals(List.of(priorYear + "-"), jdbcTemplate.queryForList(versions, String.class, "90001"));
+    assertEquals(List.of(priorYear + "-2049", "2050-"), jdbcTemplate.queryForList(versions, String.class, "90002"));
+  }
+
   private ImportJobInfo importAsync(AsyncRegister register, String csv) throws Exception {
     UUID jobId = jobTracker.createJob(register.name()).getJobId();
     byte[] bytes = csv.getBytes(StandardCharsets.UTF_8);

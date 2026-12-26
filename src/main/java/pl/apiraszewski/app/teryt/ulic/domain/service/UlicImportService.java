@@ -208,13 +208,18 @@ public class UlicImportService {
 
   private boolean isRecordChanged(UlicEntity existing, UlicEntity incoming) {
     return !Objects.equals(existing.getName1(), incoming.getName1())
-        || !Objects.equals(existing.getName2(), incoming.getName2())
+        || !Objects.equals(blankToNull(existing.getName2()), blankToNull(incoming.getName2()))
         || !Objects.equals(existing.getType(), incoming.getType())
         || !Objects.equals(existing.getCode(), incoming.getCode())
         || !Objects.equals(existing.getCategory(), incoming.getCategory())
         || !Objects.equals(existing.getVoivodeship(), incoming.getVoivodeship())
         || !Objects.equals(existing.getDistrict(), incoming.getDistrict())
         || !Objects.equals(existing.getCommunity(), incoming.getCommunity());
+  }
+
+  /** Records loaded by SQL migrations have an empty second name where this importer stores null. */
+  private static String blankToNull(String value) {
+    return value == null || value.isBlank() ? null : value;
   }
 
   private Year retrieveYearFromRecord(CSVRecord record) {
@@ -243,7 +248,7 @@ public class UlicImportService {
     ulic.setDistrict(pow);
     ulic.setCommunity(gmi);
     ulic.setName1(nazwa1);
-    ulic.setName2((nazwa2 == null || nazwa2.isBlank()) ? null : nazwa2);
+    ulic.setName2(blankToNull(nazwa2));
     ulic.setType(cecha);
     ulic.setCode(woj + pow + gmi + (rodz != null ? rodz : ""));
     return ulic;

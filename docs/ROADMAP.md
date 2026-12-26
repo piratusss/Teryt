@@ -10,7 +10,7 @@ Stan na 2026-12-25, wersja 1.5.0, commit `45d36a7`. Dokument powstał po przegl�
 |---|---|---|---|
 | 0 | Przegląd i konfiguracja pracy z Claude Code | 3/3 | ✅ Zakończony |
 | 1 | Integralność danych i ochrona publicznego API | 4/4 | ✅ Zakończony |
-| 2 | Błędy funkcjonalne | 6/9 | 🔄 W toku |
+| 2 | Błędy funkcjonalne | 7/10 | 🔄 W toku |
 | 3 | Testy, wydajność i porządki | 1/12 | 🔄 W toku |
 | 4 | Nowe i aktualne dane | 1/5 | 🔄 W toku |
 
@@ -112,6 +112,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P2-7 | Autouzupełnianie dla typu `ALL` pokazuje tylko TERC, gdy zapełni on limit (`SearchService.java:215`). Dla „wa”, „no” i „ko” nie było ani jednej miejscowości czy ulicy. | test | Dzielić limit między rejestry lub sortować wspólnie według trafności. | S | ⬜ |
 | P2-8 | Po przekroczeniu 45 s wywołanie LLM działa dalej i zużywa tokeny, mimo `cancel-running-future: true` (`SpatialAiOrchestrator.java:347`). `CompletableFuture.cancel` nie przerywa wątku. | test mechanizmu | Użyć `llmCallExecutor.submit(...)`, którego `Future` przerywa wątek, i ustawić limity czasu klienta HTTP. | S | ⬜ |
 | P2-9 | `/v1/border/**` zwracało w polu `geometry` opis obiektu `JsonNode` (`"array":false,...`) zamiast GeoJSON, więc mapa nie miała czego narysować. | test | Zrobione: `BorderResponseMapper` przekazuje geometrię jako `Map`, bo Spring MVC zapisuje odpowiedzi Jacksonem 3, a `JsonNode` pochodził z Jacksona 2. Testy treści odpowiedzi: `BorderControllerTestIT`. | S | ✅ |
+| P2-10 | Import ULIC z CSV uznawał niezmienione ulice za zmienione: migracje zapisują brak drugiej nazwy jako pusty tekst, a importer jako `NULL`. Dla rocznika 2026 chciał zapisać 521 536 rekordów zamiast 22 524 i zapełniłby historię fałszywymi zmianami. | test | Zrobione: `UlicImportService` traktuje obie wartości tak samo. Pełny import 2026 daje te same liczby rekordów co migracja SQL. Test: `RegisterImportTestIT`. | S | ✅ |
 
 ## Etap 3: testy, wydajność i porządki
 
@@ -162,7 +163,7 @@ Uwagi:
 
 ## Gdzie wznowić prace (stan na 2026-12-26)
 
-- Zrobione: cały etap 1, P2-1–P2-4, P2-6, P2-9, P3-9, P3-11 i P4-1. Po poprawce P2-9 przechodzi wszystkie 435 testów.
+- Zrobione: cały etap 1, P2-1–P2-4, P2-6, P2-9, P2-10, P3-9, P3-11 i P4-1. Po poprawce P2-10 przechodzi wszystkie 436 testów.
 - Następne: **P2-7** (autouzupełnianie `ALL`), potem **P2-8** (przerywanie wywołań LLM). Źródło danych dla P2-5 jest ustalone: PRG (etap 4).
 - Zmiany z listy nie są jeszcze wydane; opisuje je sekcja `[Unreleased]` w `CHANGELOG.md`.
 
