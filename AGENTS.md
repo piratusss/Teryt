@@ -99,6 +99,7 @@ Never violate these rules — CI will fail:
    - `TercCode` validates 2–7 digits and right-pads to 7 characters with spaces (`String.format("%-7s", trimCode)`), e.g., `'14     '`, `'1465   '`, `'1465011'`.
    - Persisted automatically via `@Converter(autoApply = true)` in `TercCodeConverter`; `toString()` returns trimmed code.
    - Cities with powiat rights (e.g., Warsaw `1465`) store border polygons under the 7-digit commune code (`1465011`). Keep spatial lookup logic inside `TercSpatialRepository`.
+   - SIMC and ULIC share the CSV delta import in `RegisterCsvImporter` (`common.service`); `SimcImportService` and `UlicImportService` only define columns, record key and comparison.
 3. **PostGIS `border` Table:**
    - Column `geom GEOMETRY(Geometry, 4326)` with GiST index `idx_border_geom_gist`.
    - Trigger `trg_border_update_geom` automatically populates `geom` from the GeoJSON text column `geometry` on `INSERT`/`UPDATE`.

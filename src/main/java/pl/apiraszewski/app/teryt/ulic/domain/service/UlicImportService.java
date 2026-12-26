@@ -1,10 +1,5 @@
 package pl.apiraszewski.app.teryt.ulic.domain.service;
 
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -12,199 +7,93 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import pl.apiraszewski.app.teryt.common.service.ImportJobTracker;
+import pl.apiraszewski.app.teryt.common.service.RegisterCsvImporter;
 import pl.apiraszewski.app.teryt.infrastructure.cache.AfterCommitCacheEvictor;
 import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
-import pl.apiraszewski.app.teryt.infrastructure.exception.NewerYearImportedException;
 import pl.apiraszewski.app.teryt.ulic.domain.model.entity.UlicEntity;
 import pl.apiraszewski.app.teryt.ulic.domain.model.entity.UlicYearEntity;
 import pl.apiraszewski.app.teryt.ulic.domain.model.repository.UlicRepository;
 import pl.apiraszewski.app.teryt.ulic.domain.model.repository.UlicYearRepository;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.Reader;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.time.Year;
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 
 /**
- * Service for importing ULIC data applying temporal delta SCD-2 logic with chunked batch processing.
+ * Imports ULIC files, see {@link RegisterCsvImporter}.
  */
 @Service
-@RequiredArgsConstructor
-@Slf4j
-public class UlicImportService {
-
-  private static final int BATCH_SIZE = 1000;
+public class UlicImportService extends RegisterCsvImporter<UlicEntity> {
 
   private final UlicRepository ulicRepository;
   private final UlicYearRepository ulicYearRepository;
-  private final ImportJobTracker jobTracker;
-  private final TransactionTemplate transactionTemplate;
-  private final AfterCommitCacheEvictor cacheEvictor;
 
-  @PersistenceContext
-  private EntityManager entityManager;
-
-  /**
-   * Synchronous import for MultipartFile (backwards compatibility).
-   */
-  @Transactional(rollbackFor = Exception.class)
-  public void importUlic(MultipartFile file) throws IOException {
-    try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
-      importUlic(reader);
-    }
+  public UlicImportService(UlicRepository ulicRepository, UlicYearRepository ulicYearRepository, ImportJobTracker jobTracker,
+      TransactionTemplate transactionTemplate, AfterCommitCacheEvictor cacheEvictor) {
+    super("ULIC", jobTracker, transactionTemplate, cacheEvictor, CacheConfig.CACHE_ULIC_STREETS, CacheConfig.CACHE_AUTOCOMPLETE);
+    this.ulicRepository = ulicRepository;
+    this.ulicYearRepository = ulicYearRepository;
   }
 
-  /**
-   * Asynchronous import returning job UUID for status polling. The job status is set outside the transaction,
-   * so a failure rolls everything back and COMPLETED is reported only after a successful commit.
-   */
-  @Async("importTaskExecutor")
-  public CompletableFuture<UUID> importUlicAsync(byte[] fileBytes, UUID jobId) {
-    try {
-      jobTracker.updateProgress(jobId, 0, 0, "Reading and parsing CSV records...");
-      ImportSummary summary = transactionTemplate.execute(status -> {
-        try (Reader in = new BufferedReader(new InputStreamReader(new java.io.ByteArrayInputStream(fileBytes), StandardCharsets.UTF_8))) {
-          return importUlicInternal(in, jobId);
-        } catch (IOException e) {
-          throw new UncheckedIOException(e);
-        }
-      });
-      jobTracker.completeJob(jobId, summary.records(), summary.message());
-    } catch (Exception e) {
-      log.error("Async ULIC import failed for job {}", jobId, e);
-      jobTracker.failJob(jobId, "Import failed: " + e.getMessage());
-    }
-    return CompletableFuture.completedFuture(jobId);
+  @Transactional(rollbackFor = Exception.class)
+  public void importUlic(MultipartFile file) throws IOException {
+    importFile(file);
   }
 
   @Transactional(rollbackFor = Exception.class)
   public void importUlic(Reader reader) throws IOException {
-    importUlicInternal(reader, null);
+    importRecords(reader, null);
   }
 
-  private ImportSummary importUlicInternal(Reader reader, UUID jobId) throws IOException {
-    Iterable<CSVRecord> records = CSVFormat.newFormat(';').withFirstRecordAsHeader().parse(reader);
-    List<CSVRecord> recordsList = StreamSupport.stream(records.spliterator(), false)
-        .filter(record -> record.size() >= 7)
-        .collect(Collectors.toList());
-
-    if (recordsList.isEmpty()) {
-      return new ImportSummary(0, "Empty CSV file");
-    }
-
-    Year targetYear = retrieveYearFromRecord(recordsList.get(0));
-    log.info("Starting ULIC import for year {} ({} records)", targetYear, recordsList.size());
-    if (jobId != null) {
-      jobTracker.updateProgress(jobId, 0, recordsList.size(), "Processing " + recordsList.size() + " records for year " + targetYear);
-    }
-
-    List<Year> importedYears = ulicYearRepository.findAllYearsOrdered();
-    NewerYearImportedException.throwIfAnyNewer("ULIC", targetYear, importedYears);
-
-    // Handle re-import for the same year
-    if (importedYears.contains(targetYear)) {
-      log.info("Re-importing ULIC year {}. Cleaning up previous records for this year.", targetYear);
-      Set<UlicEntity> currentYearEntities = ulicRepository.findByYearFrom(targetYear);
-      ulicRepository.deleteAll(currentYearEntities);
-
-      Year prevYear = Year.of(targetYear.getValue() - 1);
-      List<UlicEntity> closedEntities = ulicRepository.findByYearTo(prevYear);
-      for (UlicEntity closed : closedEntities) {
-        closed.setYearTo(null);
-      }
-      saveInBatches(closedEntities);
-    }
-
-    List<Year> priorYears = importedYears.stream()
-        .filter(y -> y.isBefore(targetYear))
-        .collect(Collectors.toList());
-
-    if (priorYears.isEmpty()) {
-      log.info("Performing initial ULIC import for year {}", targetYear);
-      List<UlicEntity> entitiesToSave = new ArrayList<>(recordsList.size());
-      for (CSVRecord record : recordsList) {
-        entitiesToSave.add(createUlicEntityFromRecord(record, targetYear));
-      }
-      saveInBatches(entitiesToSave);
-      if (jobId != null) {
-        jobTracker.updateProgress(jobId, entitiesToSave.size(), recordsList.size(), "Saved initial records");
-      }
-    } else {
-      Year latestPriorYear = priorYears.get(priorYears.size() - 1);
-      log.info("Applying delta changes for ULIC year {} based on prior year {}", targetYear, latestPriorYear);
-
-      Map<String, UlicEntity> activeEntities = new HashMap<>();
-      for (UlicEntity entity : ulicRepository.findActiveByYear(latestPriorYear)) {
-        activeEntities.put(entity.getSym() + "_" + entity.getSymUl(), entity);
-      }
-
-      Year closeYear = Year.of(targetYear.getValue() - 1);
-      List<UlicEntity> entitiesToSave = new ArrayList<>();
-
-      for (CSVRecord record : recordsList) {
-        UlicEntity incoming = createUlicEntityFromRecord(record, targetYear);
-        String key = incoming.getSym() + "_" + incoming.getSymUl();
-        UlicEntity existing = activeEntities.remove(key);
-
-        if (existing == null) {
-          entitiesToSave.add(incoming);
-        } else if (isRecordChanged(existing, incoming)) {
-          existing.setYearTo(closeYear);
-          entitiesToSave.add(existing);
-          entitiesToSave.add(incoming);
-        }
-      }
-
-      // Remaining records were removed in the new year
-      for (UlicEntity deleted : activeEntities.values()) {
-        deleted.setYearTo(closeYear);
-        entitiesToSave.add(deleted);
-      }
-
-      log.info("Saving {} ULIC entities (delta) for year {}", entitiesToSave.size(), targetYear);
-      saveInBatches(entitiesToSave);
-    }
-
-    ulicYearRepository.save(new UlicYearEntity(targetYear));
-    log.info("ULIC import completed successfully for year {}", targetYear);
-    cacheEvictor.evict(CacheConfig.CACHE_ULIC_STREETS, CacheConfig.CACHE_AUTOCOMPLETE);
-    return new ImportSummary(recordsList.size(), "ULIC import completed for year " + targetYear);
+  /** Runs in the background; the job tracker holds its status. */
+  @Async("importTaskExecutor")
+  public CompletableFuture<UUID> importUlicAsync(byte[] fileBytes, UUID jobId) {
+    importForJob(fileBytes, jobId);
+    return CompletableFuture.completedFuture(jobId);
   }
 
-  private record ImportSummary(int records, String message) {
+  @Override
+  protected List<Year> findImportedYears() {
+    return ulicYearRepository.findAllYearsOrdered();
   }
 
-  private void saveInBatches(List<UlicEntity> entities) {
-    for (int i = 0; i < entities.size(); i++) {
-      UlicEntity entity = entities.get(i);
-      if (entity.getId() == null) {
-        entityManager.persist(entity);
-      } else {
-        entity = entityManager.merge(entity);
-      }
-      if ((i + 1) % BATCH_SIZE == 0) {
-        entityManager.flush();
-        entityManager.clear();
-      }
-    }
-    entityManager.flush();
-    entityManager.clear();
+  @Override
+  protected void saveImportedYear(Year year) {
+    ulicYearRepository.save(new UlicYearEntity(year));
   }
 
-  private boolean isRecordChanged(UlicEntity existing, UlicEntity incoming) {
+  @Override
+  protected Collection<UlicEntity> findActiveByYear(Year year) {
+    return ulicRepository.findActiveByYear(year);
+  }
+
+  @Override
+  protected Collection<UlicEntity> findByYearFrom(Year year) {
+    return ulicRepository.findByYearFrom(year);
+  }
+
+  @Override
+  protected List<UlicEntity> findByYearTo(Year year) {
+    return ulicRepository.findByYearTo(year);
+  }
+
+  @Override
+  protected void deleteAll(Collection<UlicEntity> records) {
+    ulicRepository.deleteAll(records);
+  }
+
+  @Override
+  protected String keyOf(UlicEntity entity) {
+    return entity.getSym() + "_" + entity.getSymUl();
+  }
+
+  @Override
+  protected boolean isChanged(UlicEntity existing, UlicEntity incoming) {
     return !Objects.equals(existing.getName1(), incoming.getName1())
         || !Objects.equals(blankToNull(existing.getName2()), blankToNull(incoming.getName2()))
         || !Objects.equals(existing.getType(), incoming.getType())
@@ -220,13 +109,9 @@ public class UlicImportService {
     return value == null || value.isBlank() ? null : value;
   }
 
-  private Year retrieveYearFromRecord(CSVRecord record) {
-    String date = record.get("STAN_NA");
-    return Year.of(Integer.valueOf(date.substring(0, 4)));
-  }
-
-  private UlicEntity createUlicEntityFromRecord(CSVRecord record, Year year) {
-    String woj = record.isMapped("\uFEFFWOJ") ? record.get("\uFEFFWOJ") : (record.isMapped("WOJ") ? record.get("WOJ") : record.get(0));
+  @Override
+  protected UlicEntity toEntity(CSVRecord record, Year year) {
+    String woj = voivodeshipOf(record);
     String pow = record.get("POW");
     String gmi = record.get("GMI");
     String rodz = record.get("RODZ_GMI");
@@ -241,7 +126,7 @@ public class UlicImportService {
     ulic.setSymUl(symUl);
     ulic.setYearFrom(year);
     ulic.setYearTo(null);
-    ulic.setCategory((rodz == null || rodz.isBlank()) ? null : rodz.charAt(0));
+    ulic.setCategory(firstCharacter(rodz));
     ulic.setVoivodeship(woj);
     ulic.setDistrict(pow);
     ulic.setCommunity(gmi);

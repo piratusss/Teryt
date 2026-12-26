@@ -119,7 +119,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | ID | Zadanie | Dowód | Rozmiar | Status |
 |---|---|---|---|---|
 | P3-1 | Zrobione: testy importu SIMC i ULIC (`RegisterImportTestIT`: pierwszy import, różnice, powtórka, błędny plik, błąd przy commicie, starszy rocznik, cache) oraz parsera adresów (`address-parse-cases.json`, `AddressParserTestIT`). | JaCoCo | M | ✅ |
-| P3-2 | Wspólny mechanizm importu dla SIMC i ULIC. Klasy są niemal identyczne, więc każdą poprawkę trzeba dziś robić dwa razy. Robić po P3-1. | kod | M | ⬜ |
+| P3-2 | Zrobione: wspólny `RegisterCsvImporter` dla SIMC i ULIC; serwisy określają tylko kolumny, klucz i porównanie rekordów. | kod | M | ✅ |
 | P3-3 | Zrobione: ponowny import SIMC i ULIC wczytuje tylko rekordy zamknięte w poprzednim roku (`findByYearTo`), a nie całą tabelę. | kod | S | ✅ |
 | P3-4 | Import granic: drugi import kończy się błędem unikalności, brak jednostki powoduje `NullPointerException`, a operacja zapisu jest pod `GET`. Zmienić na `POST` i upsert. Zmienia kontrakt API. | test / kod | M | ⬜ |
 | P3-5 | Zrobione: `GET /distance` zwraca 0 zamiast `NaN` dla identycznych punktów, a współrzędne spoza zakresu dają `400`. | test | S | ✅ |
@@ -164,8 +164,8 @@ Uwagi:
 
 ## Gdzie wznowić prace (stan na 2026-12-26)
 
-- Zrobione: cały etap 1, P2-1–P2-6, P2-9, P2-10, P3-9, P3-11, P4-1 i P4-2. Po P4-2 przechodzi wszystkie 491 testów.
-- Następne: etap 3, zaczynając od P3-3 i P3-5–P3-7.
+- Zrobione: etapy 1 i 2, P3-1–P3-3, P3-5–P3-9, P3-11, P3-12, P4-1, P4-2 i P4-2a. Po P3-2 przechodzi wszystkie 539 testów.
+- Następne, do decyzji: **P3-4** (import granic: w repozytorium jest tylko plik z 2021, więc upsert nadpisałby granice z 2026) i **P4-3** (po dodaniu rocznika 2026 kodów pocztowych domyślne zapytanie nie znajdzie 4741 kodów, które ma tylko 2021).
 - Zmiany z listy nie są jeszcze wydane; opisuje je sekcja `[Unreleased]` w `CHANGELOG.md`.
 
 ## Kolejność i zależności

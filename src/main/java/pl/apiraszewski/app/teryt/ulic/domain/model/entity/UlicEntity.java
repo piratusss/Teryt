@@ -12,6 +12,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import pl.apiraszewski.app.teryt.common.model.TemporalRecord;
 import pl.apiraszewski.app.teryt.ulic.domain.model.UlicDetails;
 
 import java.time.Year;
@@ -26,7 +27,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @Entity(name = "ulic")
 @Table(name = "ulic")
-public class UlicEntity {
+public class UlicEntity implements TemporalRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
