@@ -1,6 +1,6 @@
 # Teryt — Serwis Danych Terytorialnych i Adresowych / Territorial and Address Data Service
 
-[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.6.0-blue.svg)](CHANGELOG.md)
 [![Java 25](https://img.shields.io/badge/Java-25-orange.svg)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Spring AI](https://img.shields.io/badge/Spring%20AI-2.1.0-purple.svg)](https://spring.io/projects/spring-ai)
@@ -24,6 +24,7 @@
     * [Wersja 1.4.1 (Rate Limiting OWASP LLM10 & FinOps Query Cache)](#wersja-141-rate-limiting-owasp-llm10--finops-query-cache)
     * [Wersja 1.4.2 (MCP Server, Hybrid Search RRF & Mapa AI)](#wersja-142-mcp-server-hybrid-search-rrf--mapa-ai)
     * [Wersja 1.5.0 (Obserwowalność LLMOps Prometheus/Grafana & Resilience4j Circuit Breaker)](#wersja-150-obserwowalność-llmops-prometheusgrafana--resilience4j-circuit-breaker)
+    * [Wersja 1.6.0 (Adresy PRG, dane 2026, ludność i szybsze lokalne AI)](#wersja-160-adresy-prg-dane-2026-ludność-i-szybsze-lokalne-ai)
   * [Wymagania systemowe](#wymagania-systemowe)
   * [Uruchomienie projektu](#uruchomienie-projektu)
     * [Tryb AI: local vs cloud](#tryb-ai-local-vs-cloud)
@@ -42,6 +43,7 @@
     * [Version 1.4.1 (OWASP LLM10 Rate Limiting & FinOps Query Cache)](#version-141-owasp-llm10-rate-limiting--finops-query-cache)
     * [Version 1.4.2 (MCP Server, Hybrid Search RRF & Interactive AI Map)](#version-142-mcp-server-hybrid-search-rrf--interactive-ai-map)
     * [Version 1.5.0 (LLMOps Prometheus/Grafana Observability & Resilience4j Circuit Breaker)](#version-150-llmops-prometheusgrafana-observability--resilience4j-circuit-breaker)
+    * [Version 1.6.0 (PRG Addresses, 2026 Data, Population & Faster Local AI)](#version-160-prg-addresses-2026-data-population--faster-local-ai)
   * [Prerequisites](#prerequisites)
   * [Getting Started](#getting-started)
   * [API Endpoints & Usage](#api-endpoints--usage)
@@ -574,6 +576,16 @@ Szczegółowe uzasadnienie architektury telemetrii i odporności znajduje się w
 
 ---
 
+### Wersja 1.6.0 (Adresy PRG, dane 2026, ludność i szybsze lokalne AI)
+*Pełna lista zmian: [CHANGELOG.md](CHANGELOG.md).*
+
+- **Adresy PRG:** import urzędowych adresów w tle (`POST /api/admin/buildings/import`), weryfikacja adresów na tych danych i dokładniejszy parser ([`ADR-009`](docs/adr/009-prg-address-import.md)).
+- **Dane 2026:** SIMC, ULIC, granice i kody pocztowe, a także współrzędne i odmiana nazw miejscowości oraz powierzchnia i ludność jednostek (`/v1/terc/{tercCode}/statistics`).
+- **Asystent AI:** odpowiada na pytania o ludność i powierzchnię, skraca długie listy, a profil `local` liczy embeddingi na procesorze.
+- **Zmiany wymagające uwagi:** `exists` może mieć wartość `null`, wyszukiwarki zwracają domyślnie do 500 wyników, import starszego rocznika kończy się błędem `409`, usunięto `GET /v1/border/import`, a wdrożenie za reverse proxy wymaga `TRUSTED_PROXIES`.
+
+---
+
 ## Źródła danych
 
 | Dane | Źródło |
@@ -1082,6 +1094,16 @@ Key problems solved:
   - **Controlled HTTP `503` & optional hybrid Ollama fallback**: added [`AiServiceUnavailableException`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/exception/AiServiceUnavailableException.java) mapped centrally in `AppExceptionHandler` to HTTP `503 Service Unavailable` with a safe user-facing message, plus optional `fallbackChatModel` (`ai.resilience.ollama-fallback-enabled=true`, `defaultCandidate=false`) returning `degraded: true` in `SpatialAiQueryResponse` (still verified by `TercOutputGuardrail` and intentionally excluded from `aiQuery` cache).
 - **Architecture Documentation (`ADR-007`–`ADR-008`)**:
   - Added [`ADR-007`](docs/adr/007-llmops-observability-prometheus-grafana.md) and [`ADR-008`](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md), updated `README.md`, `AGENTS.md`, `OpenApiConfig`, and MCP server version (`1.5.0`).
+
+---
+
+### Version 1.6.0 (PRG Addresses, 2026 Data, Population & Faster Local AI)
+*Full list of changes: [CHANGELOG.md](CHANGELOG.md).*
+
+- **PRG addresses**: background import of official addresses (`POST /api/admin/buildings/import`), address verification based on them and a more accurate parser ([`ADR-009`](docs/adr/009-prg-address-import.md)).
+- **2026 data**: SIMC, ULIC, borders and post codes, plus coordinates and inflection of locality names, and area and population of units (`/v1/terc/{tercCode}/statistics`).
+- **AI assistant**: answers questions about population and area, shortens long lists, and the `local` profile computes embeddings on the CPU.
+- **Changes that need attention**: `exists` can be `null`, searches return up to 500 results by default, importing an older year fails with `409`, `GET /v1/border/import` is gone, and a deployment behind a reverse proxy needs `TRUSTED_PROXIES`.
 
 ---
 

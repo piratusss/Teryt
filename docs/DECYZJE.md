@@ -12,7 +12,9 @@ Rocznik 2026 powstał z adresów PRG, więc nie ma w nim 8034 miejscowości z da
 
 Zmiany są tylko w lokalnym `master`. Zmieniają API: `exists` może mieć wartość `null`, zniknął `GET /v1/border/import`, wyszukiwarki mają limit wyników, a starsze roczniki są odrzucane.
 
-- **Propozycja:** jedno wydanie 1.6.0 zamiast osobnych 1.5.1 i 1.6.0. Wdrożenie za reverse proxy wymaga ustawienia `TRUSTED_PROXIES`.
+**Stan (2026-12-26):** wersja 1.6.0 jest przygotowana w lokalnym commicie. Do decyzji zostają wypchnięcie `master`, tag `v1.6.0` i publikacja wydania.
+
+- **Propozycja:** wypchnąć `master`, poczekać na CI i dopiero wtedy dodać tag. Wdrożenie za reverse proxy wymaga ustawienia `TRUSTED_PROXIES`.
 
 ## 3. Nagranie `docs/assets/ai-map-demo.gif` (P3-10)
 

@@ -4,7 +4,7 @@ Project context and engineering conventions for AI coding agents working in this
 
 ## 1. Project Overview
 
-**Teryt** (`pl.apiraszewski.app:teryt`, v1.5.0) is a Polish territorial, administrative, and address data REST service built on **Java 25**, **Spring Boot 4.2.0**, **Spring AI 2.1.0**, and **PostgreSQL 16** (with **PostGIS 3.7**, **pgvector**, **pg_trgm**, and **unaccent**).
+**Teryt** (`pl.apiraszewski.app:teryt`, v1.6.0) is a Polish territorial, administrative, and address data REST service built on **Java 25**, **Spring Boot 4.2.0**, **Spring AI 2.1.0**, and **PostgreSQL 16** (with **PostGIS 3.7**, **pgvector**, **pg_trgm**, and **unaccent**).
 
 It exposes:
 - Official Polish registers: **TERC** (territorial units), **SIMC** (localities), **ULIC** (streets), **Border** (administrative polygons), **PostCode**, **Country**, **Geocoding** (Nominatim), **Search / Autocomplete**, and **Address Verification / Parsing**.
@@ -147,7 +147,7 @@ Read ADRs `001`–`008` before modifying anything under `pl.apiraszewski.app.ter
   - Ready-to-import Grafana dashboard: `docs/monitoring/grafana-spatial-ai-dashboard.json` (`Teryt — Spatial AI LLMOps & FinOps`). Use `SpatialAiMetrics.noop()` in standalone unit tests.
 - **Interactive Map Demo (`src/main/resources/static/ai-map.html`):** Publicly accessible Leaflet 1.9.4 + OpenStreetMap frontend (`/ai-map.html`) querying `POST /api/ai/query`, displaying `fastPath`/`cached`/`latencyMs`/`usedTools` badges and `400`/`429` (`Retry-After`) states, and rendering simplified GeoJSON borders from `GET /v1/border/{tercCode}?simplify=0.005` for every code in `referencedTercCodes`.
 - **MCP Server (`McpServerConfig`, `spring-ai-starter-mcp-server-webmvc`):**
-  - Exposes all 4 `TercSpatialTools` `@Tool` methods via `ToolCallbackProvider` (`MethodToolCallbackProvider`) over **Streamable HTTP** (`spring.ai.mcp.server.protocol: STREAMABLE`, `type: SYNC`, `name: teryt-spatial-mcp`, `version: 1.5.0`, endpoint `/mcp`, `capabilities.tool: true` only, `annotation-scanner.enabled: false`).
+  - Exposes all 4 `TercSpatialTools` `@Tool` methods via `ToolCallbackProvider` (`MethodToolCallbackProvider`) over **Streamable HTTP** (`spring.ai.mcp.server.protocol: STREAMABLE`, `type: SYNC`, `name: teryt-spatial-mcp`, `version: 1.6.0`, endpoint `/mcp`, `capabilities.tool: true` only, `annotation-scanner.enabled: false`).
   - Preserves every tool safety limit (no raw geometries, `radiusKm <= 100`, `LIMIT 50`, `TOP 5`, query `<= 500` chars).
   - Security is strictly separated from public `/api/ai/query`: `/mcp` and `/mcp/**` require `ROLE_ADMIN` (HTTP Basic) or least-privilege `ROLE_MCP_CLIENT` granted by `McpApiKeyAuthenticationFilter` when `mcp.security.api-key` (`MCP_API_KEY`) is configured (accepting `X-API-Key` / `mcp.security.api-key-header` or `Authorization: Bearer <key>` via constant-time comparison).
 - **Profiles:** `local` uses Ollama (`qwen3.5:9b` + `bge-m3` on the CPU: `ollama.embedding-num-gpu=0`, see `OllamaEmbeddingConfig`; Ollama needs `OLLAMA_MAX_LOADED_MODELS` other than 1, or it reloads both models on every question); `cloud` (`application-cloud.yaml`) uses the already-included `spring-ai-starter-model-openai` dependency preconfigured for **Google AI Studio** (`gemini-4-hydrogen` + `gemini-embedding-001` at `1024` dimensions via `https://generativelanguage.googleapis.com/v1beta/openai`) or any OpenAI-compatible API (`AI_CLOUD_API_KEY`, `AI_CLOUD_BASE_URL`), with optional hybrid local Ollama fallback (`ai.resilience.ollama-fallback-enabled=true`).

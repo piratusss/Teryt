@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [1.6.0] - 2026-12-26
+
 ### Dodano / Added
 - **Adresy z PRG / PRG addresses**: `POST /api/admin/buildings/import?file=PRG-punkty_adresowe.zip&voivodeships=16` ładuje w tle urzędowe adresy z archiwum w katalogu `PRG_IMPORT_DIR` (domyślnie `./data`), po województwie na transakcję. Status: `/status/{jobId}`, wynik z odrzuconymi adresami: `/report`. Opis: ADR-009. / Loads official addresses in the background from an archive in `PRG_IMPORT_DIR` (`./data` by default), one transaction per voivodeship. Status: `/status/{jobId}`, result with rejected addresses: `/report`. See ADR-009.
 - **Dane SIMC i ULIC 2026 / SIMC and ULIC 2026 data**: migracje `V202612261230__Simc_2026.sql` i `V202612261235__Ulic_2026.sql` wczytują urzędowe pliki z 2026-11-25 (101 865 miejscowości, 310 526 ulic) i zapisują tylko różnice względem poprzedniego rocznika. / Migrations `V202612261230__Simc_2026.sql` and `V202612261235__Ulic_2026.sql` load the official files of 2026-11-25 (101,865 localities, 310,526 streets) and store only the differences from the previous year.

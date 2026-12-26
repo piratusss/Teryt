@@ -166,7 +166,7 @@ Uwagi:
 
 - Zrobione: etapy 1–4. Po P4-5 przechodzi wszystkie 565 testów.
 - Dalsze kroki wymagają decyzji: [DECYZJE.md](DECYZJE.md).
-- Zmiany z listy nie są jeszcze wydane; opisuje je sekcja `[Unreleased]` w `CHANGELOG.md`.
+- Zmiany z listy opisuje sekcja `[1.6.0]` w `CHANGELOG.md`. Wersja jest przygotowana lokalnie, bez taga i bez wypchnięcia.
 
 ## Kolejność i zależności
 
