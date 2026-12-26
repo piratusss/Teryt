@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,6 +37,25 @@ class GeoCodingControllerTestIT extends BaseIT {
     Double readValue = objectMapper.readValue(content, Double.class);
     Assertions.assertNotNull(readValue);
     Assertions.assertEquals(1111.8957696000016d, readValue);
+  }
+
+  @Test
+  void distanceBetweenIdenticalPointsIsZero() throws Exception {
+    for (double lat = 49.0; lat < 55.0; lat += 0.0613) {
+      double lon = lat - 33.123;
+      mockMvc.perform(get("/v1/geocoding/distance?lat1={lat}&lon1={lon}&lat2={lat}&lon2={lon}", lat, lon, lat, lon))
+          .andExpect(status().isOk())
+          .andExpect(result -> Assertions.assertEquals(0.0, Double.parseDouble(result.getResponse().getContentAsString()), 0.001));
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "lat1=91&lon1=0&lat2=0&lon2=0", "lat1=0&lon1=0&lat2=-90.1&lon2=0", "lat1=0&lon1=181&lat2=0&lon2=0",
+      "lat1=0&lon1=0&lat2=0&lon2=-180.5", "lat1=NaN&lon1=0&lat2=0&lon2=0", "lat1=&lon1=0&lat2=0&lon2=0", "lat1=52&lon1=21"
+  })
+  void distanceRejectsInvalidCoordinates(String query) throws Exception {
+    mockMvc.perform(get("/v1/geocoding/distance?" + query)).andExpect(status().isBadRequest());
   }
 
   @Test()

@@ -73,11 +73,17 @@ public class GeoCodingService {
    * @param lat2 The latitude of the second coordinate.
    * @param lon2 The longitude of the second coordinate.
    * @return The distance between the two coordinates in kilometers.
+   * @throws IllegalArgumentException when a coordinate is outside its range
    */
   public double distance(double lat1, double lon1, double lat2, double lon2) {
+    // negated, so that NaN is rejected too
+    if (!(Math.abs(lat1) <= 90 && Math.abs(lat2) <= 90 && Math.abs(lon1) <= 180 && Math.abs(lon2) <= 180)) {
+      throw new IllegalArgumentException("Latitude must be between -90 and 90, longitude between -180 and 180");
+    }
     double theta = lon1 - lon2;
     double dist = Math.sin(deg2rad(lat1)) * Math.sin(deg2rad(lat2)) + Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * Math.cos(deg2rad(theta));
-    dist = Math.acos(dist);
+    // rounding errors can move the value slightly outside [-1, 1], where acos returns NaN
+    dist = Math.acos(Math.clamp(dist, -1.0, 1.0));
     dist = rad2deg(dist);
     dist = dist * 60 * 1.1515;
     dist = dist * 1.609344;

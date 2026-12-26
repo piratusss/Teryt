@@ -102,13 +102,6 @@ public class GeoCodingController {
       @Parameter(description = "The longitude of the second coordinate.", required = true)
       @RequestParam Double lon2) {
 
-    if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) {
-      ResponseEntity.badRequest().build();
-    }
-    Double distance = geoCodingService.distance(lat1, lon1, lat2, lon2);
-    if (distance == null) {
-      return ResponseEntity.notFound().build();
-    }
-    return ResponseEntity.ok(distance);
+    return ResponseEntity.ok(geoCodingService.distance(lat1, lon1, lat2, lon2));
   }
 }
