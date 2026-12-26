@@ -92,12 +92,13 @@ public class UlicController {
    * Retrieves the streets in a specific community based on the provided TERC code.
    *
    * @param tercCode The TERC code of the community.
+   * @param year an optional year, the current register when missing
    * @return The ResponseEntity containing UlicListResponse representing the streets in the community.
    */
   @GetMapping("/code/{tercCode}")
-  public ResponseEntity<UlicListResponse> getStreetsByTercCode(@PathVariable String tercCode) {
+  public ResponseEntity<UlicListResponse> getStreetsByTercCode(@PathVariable String tercCode, @RequestParam(required = false) Optional<Integer> year) {
 
-    final Set<UlicDetails> communityStreets = this.ulicService.streetsByTercCode(tercCode);
+    final Set<UlicDetails> communityStreets = this.ulicService.communesStreets(tercCode, year.map(Year::of));
     final UlicListResponse response = TERC_MAPPER.mapUlicDetailsToUlicListResponse(communityStreets);
 
     return ResponseEntity.ok(response);

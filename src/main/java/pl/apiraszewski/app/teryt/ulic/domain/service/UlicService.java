@@ -65,16 +65,6 @@ public class UlicService {
   }
 
   /**
-   * Retrieves the details of streets in a community based on the provided TERC code.
-   */
-  public Set<UlicDetails> streetsByTercCode(final String tercCode) {
-    final Set<UlicEntity> communityStreets = repository.findByCode(tercCode);
-    return communityStreets.stream()
-        .map(UlicEntity::toUlicDetails)
-        .collect(Collectors.toSet());
-  }
-
-  /**
    * Returns a set of UlicDetails objects representing streets with the given symbol and year.
    */
   public Set<UlicDetails> streetsBySymAndYear(final String sym, final Optional<Year> year) {

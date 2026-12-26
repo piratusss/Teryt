@@ -124,7 +124,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P3-4 | Import granic: drugi import kończy się błędem unikalności, brak jednostki powoduje `NullPointerException`, a operacja zapisu jest pod `GET`. Zmienić na `POST` i upsert. Zmienia kontrakt API. | test / kod | M | ⬜ |
 | P3-5 | Zrobione: `GET /distance` zwraca 0 zamiast `NaN` dla identycznych punktów, a współrzędne spoza zakresu dają `400`. | test | S | ✅ |
 | P3-6 | Nominatim: domyślny e-mail to `contact@teryt.gov.pl`, czyli adres w cudzej domenie rządowej, a `User-Agent` podaje wersję 1.3.0. Wymagać konfiguracji, brać wersję z builda, dodać cache i limit zapytań. | kod | S | ⬜ |
-| P3-7 | `UlicService.streetsByTercCode` pomija rok i zwraca wszystkie wersje historyczne ulic. | kod | S | ⬜ |
+| P3-7 | Zrobione: `GET /v1/ulic/code/{tercCode}` zwraca ulice z jednego rocznika (domyślnie bieżącego, opcjonalnie `year`), a nie wszystkie wersje historyczne. | test | S | ✅ |
 | P3-8 | `findNearby` liczy odległość na `geography`, a indeks GiST jest tylko na `geometry`. Potwierdzić przez `EXPLAIN ANALYZE`, potem dodać indeks lub wstępny filtr `ST_Expand`. | kod | S | ⬜ |
 | P3-9 | Zrobione: migracje `V202612261230__Simc_2026.sql` i `V202612261235__Ulic_2026.sql` ładują pliki CSV SIMC i ULIC z 2026-11-25 i zapisują tylko różnice. Nowsze pliki: eTERYT (etap 4). | kod | M | ✅ |
 | P3-10 | Porządki: `cloudbuild.yaml` (JDK 17, `teryt-1.0.0.jar`) zaktualizować lub usunąć; wymusić JDK 25 przez `maven-enforcer-plugin`, żeby błąd był czytelny; dodać brakujący plik `docs/assets/ai-map-demo.gif`, do którego odsyła README. | build | S | ⬜ |

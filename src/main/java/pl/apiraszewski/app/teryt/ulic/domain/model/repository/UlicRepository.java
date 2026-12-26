@@ -28,13 +28,14 @@ public interface UlicRepository extends JpaRepository<UlicEntity, UUID> {
     @Query("SELECT u FROM ulic u WHERE u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
     Set<UlicEntity> findActiveByYear(@Param("year") Year year);
 
+    @Query("SELECT u FROM ulic u WHERE u.yearTo = :year")
+    List<UlicEntity> findByYearTo(@Param("year") Year year);
+
     @Query("SELECT u FROM ulic u WHERE u.yearFrom = :year")
     Set<UlicEntity> findByYearFrom(@Param("year") Year year);
 
     @Query("SELECT u FROM ulic u WHERE u.code = :code AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
     Set<UlicEntity> findByCodeAndYear(@Param("code") String code, @Param("year") Year year);
-
-    Set<UlicEntity> findByCode(String code);
 
     @Query("SELECT u FROM ulic u WHERE u.sym = :sym AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
     Set<UlicEntity> findBySymAndYear(@Param("sym") String sym, @Param("year") Year year);
