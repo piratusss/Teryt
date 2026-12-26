@@ -127,7 +127,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P3-7 | Zrobione: `GET /v1/ulic/code/{tercCode}` zwraca ulice z jednego rocznika (domyślnie bieżącego, opcjonalnie `year`), a nie wszystkie wersje historyczne. | test | S | ✅ |
 | P3-8 | Zrobione: `findNearby` najpierw odrzuca dalekie granice indeksem (`ST_Expand`). Zapytanie o 20 km wokół Warszawy: 249 ms → 9 ms; na 60 losowych punktach wynik identyczny z dokładnym. | pomiar | S | ✅ |
 | P3-9 | Zrobione: migracje `V202612261230__Simc_2026.sql` i `V202612261235__Ulic_2026.sql` ładują pliki CSV SIMC i ULIC z 2026-11-25 i zapisują tylko różnice. Nowsze pliki: eTERYT (etap 4). | kod | M | ✅ |
-| P3-10 | Zrobione: `cloudbuild.yaml` buduje obraz z `Dockerfile`, a testy uruchamia GitHub Actions (samego Cloud Build nie sprawdzono, obraz buduje się lokalnie); `maven-enforcer-plugin` zgłasza za stary JDK czytelnym komunikatem; `.dockerignore` pomija `data/`. Zostaje brakujący plik `docs/assets/ai-map-demo.gif`, do którego odsyła README: nagranie wymaga działającego LLM. | build | S | 🔄 |
+| P3-10 | Zrobione: `cloudbuild.yaml` buduje obraz z `Dockerfile`, a testy uruchamia GitHub Actions (samego Cloud Build nie sprawdzono, obraz buduje się lokalnie); `maven-enforcer-plugin` zgłasza za stary JDK czytelnym komunikatem; `.dockerignore` pomija `data/`; nagranie demo `docs/assets/ai-map-demo.gif` i `.mp4`. | build | S | ✅ |
 | P3-11 | Zrobione: niestabilny `TercEmbeddingIndexerTestIT` ujawnił też błąd w aplikacji. Domyślne `hnsw.ef_search = 40` gubiło najlepsze trafienie w 3–6,5% zapytań na prawdziwych embeddingach `bge-m3`; po zmianie na 200 w żadnym z 1000 (ok. 2 ms więcej na zapytanie). Wektory testowe zastąpiono gęstymi, a test sprawdza też trafność względem dokładnego wyniku. | pomiar | S | ✅ |
 | P3-12 | Zrobione: dzienny limit wywołań LLM dla wszystkich klientów razem (`AI_LLM_CALLS_PER_DAY`, domyślnie 1000, `0` wyłącza); cache i fast-path działają dalej. Klienci IPv6 liczeni według prefiksu /64. Licznik jest w pamięci, więc zeruje go restart, a każda instancja liczy osobno. | test | S | ✅ |
 
@@ -164,7 +164,7 @@ Uwagi:
 
 ## Gdzie wznowić prace (stan na 2026-12-26)
 
-- Zrobione: etapy 1–4, bez nagrania demo (P3-10) i ludności w asystencie AI (P4-5). Po P4-5 przechodzą wszystkie 552 testy.
+- Zrobione: etapy 1–4, bez ludności w asystencie AI (P4-5). Po P4-5 przechodzą wszystkie 552 testy.
 - Dalsze kroki wymagają decyzji: [DECYZJE.md](DECYZJE.md).
 - Zmiany z listy nie są jeszcze wydane; opisuje je sekcja `[Unreleased]` w `CHANGELOG.md`.
 

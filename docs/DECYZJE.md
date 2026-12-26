@@ -6,8 +6,7 @@ Tematy znalezione podczas pracy, których nie rozstrzygam sam. Przy każdym jest
 
 Rocznik 2026 powstał z adresów PRG, więc nie ma w nim 8034 miejscowości z danych 2021 (głównie części wsi i miast bez własnych adresów). Kod, który istnieje w 2026, zwraca domyślnie tylko wpisy z 2026, bez tych miejscowości. Są nadal dostępne z `?year=2021`.
 
-- **A (propozycja): zostawić.** Jeden kod to jeden rocznik, wynik jest spójny, a na 3000 prawdziwych adresów parser nie stracił żadnego.
-- B: dołączać do wyniku miejscowości, które ma tylko 2021. Lista będzie pełniejsza, ale wymiesza aktualne wpisy z być może nieaktualnymi.
+**Decyzja (2026-12-26):** zostawić. Miejscowości z 2021 nie są dołączane do kodów z 2026.
 
 ## 2. Wydanie i wypchnięcie zmian
 
@@ -17,9 +16,7 @@ Zmiany są tylko w lokalnym `master`. Zmieniają API: `exists` może mieć warto
 
 ## 3. Nagranie `docs/assets/ai-map-demo.gif` (P3-10)
 
-README odsyła do pliku, którego nie ma. Nagranie wymaga działającego modelu.
-
-- **Propozycja:** nagrać na lokalnej Ollamie, a do tego czasu usunąć odsyłacz z README.
+**Zrobione (2026-12-26):** nagranie jest w README, jako GIF i MP4 w Full HD.
 
 ## 4. Ludność w asystencie AI (P4-5)
 
@@ -33,4 +30,11 @@ Dane i endpoint są gotowe, ale asystent ich nie zna. `TercOutputGuardrail` blok
 
 [Strona GUS](https://stat.gov.pl/copyright) pozwala kopiować dane, także do własnych opracowań, pod warunkiem podania źródła. Nie mówi nic o użyciu komercyjnym ani o udostępnianiu przez API. Dane GUGiK (adresy, granice, nazwy, powierzchnia) nie mają takiego ograniczenia.
 
-- **Propozycja:** zostawić z podanym źródłem. Jeśli aplikacja ma być komercyjna, najpierw zapytać GUS.
+**Decyzja (2026-12-26):** aplikacja jest open source. Dane zostają, a źródła są podane w README.
+
+## 6. Limit 45 s i lokalne modele
+
+Przy nagrywaniu demo pytania trwały 32–56 s, a z domyślnym `AI_LLM_TIMEOUT=45s` pierwsze trzy skończyły się błędem 503. Pomiar pokazał przyczynę: Ollama na tym komputerze trzyma w pamięci karty tylko jeden model. Wyszukiwanie wczytuje `bge-m3` (10 s), a potem trzeba ponownie wczytać `qwen3.5:9b` (19 s).
+
+- **A (propozycja):** w profilu `local` uruchamiać `bge-m3` na procesorze, żeby `qwen3.5:9b` zostawał na karcie. Do sprawdzenia: czas reindeksacji 4360 jednostek i czas zapytań.
+- B: podnieść limit lokalnie, np. `AI_LLM_TIMEOUT=120s`. Działa od razu, ale odpowiedzi dalej są wolne.

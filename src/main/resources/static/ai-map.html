@@ -822,9 +822,14 @@
           .replace(/'/g, '&#39;');
       }
 
+      // Utility: safe HTML with "**bold**" from the model shown as bold text; escaping comes first
+      function answerTextToHtml(text) {
+        return escapeHtml(text || '').replace(/\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*/g, '<strong>$1</strong>');
+      }
+
       // Utility: highlight verified 7-digit TERC codes in answer text as clickable chips
       function formatAnswerHtml(text, referencedCodes) {
-        const escaped = escapeHtml(text || '');
+        const escaped = answerTextToHtml(text);
         if (!Array.isArray(referencedCodes) || referencedCodes.length === 0) {
           return escaped;
         }

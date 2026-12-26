@@ -287,6 +287,8 @@ Po uruchomieniu aplikacji dostępny jest gotowy, publiczny interfejs webowy (bez
 
 ![Spatial AI Map Demo](docs/assets/ai-map-demo.gif)
 
+[Nagranie MP4 w Full HD](docs/assets/ai-map-demo.mp4). Model działał lokalnie (Ollama, `qwen3.5:9b`), a oczekiwanie na jego odpowiedź (ok. 40 s) jest przyspieszone. / [Full HD MP4 recording](docs/assets/ai-map-demo.mp4). The model ran locally and the wait for its answer (about 40 s) is sped up.
+
 ### Jak działa demo?
 1. **Panel czatu (lewa strona)** wysyła zapytania w języku naturalnym lub samodzielne 7-cyfrowe kody TERC na endpoint `POST /api/ai/query` oraz prezentuje metryki wykonania (`fastPath`, `cached`, `latencyMs`, `usedTools`) i dedykowane komunikaty dla `400` (Input Guardrail), `429` (Rate Limit z odliczaniem `Retry-After`), `503` (niedostępność dostawcy LLM / otwarty Circuit Breaker) oraz blokad Output Guardrail.
 2. **Zweryfikowane kody `referencedTercCodes`**: backend (`TercOutputGuardrail.verifyWithOutcome` / fast-path w `SpatialAiOrchestrator`) dołącza do odpowiedzi JSON tablicę `referencedTercCodes` zawierającą wyłącznie zweryfikowane 7-cyfrowe kody TERC występujące w odpowiedzi. W treści odpowiedzi kody te stają się klikalnymi chipami przybliżającymi mapę do wybranej jednostki.
@@ -569,6 +571,18 @@ Szczegółowe uzasadnienie architektury telemetrii i odporności znajduje się w
 
 #### 📐 Dokumentacja architektoniczna (ADR-007 – ADR-008)
 - Dodano dokumenty [`ADR-007`](docs/adr/007-llmops-observability-prometheus-grafana.md) (obserwowalność Prometheus & Grafana) oraz [`ADR-008`](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md) (Resilience4j Circuit Breaker i Graceful Degradation), zaktualizowano `README.md`, `AGENTS.md`, `OpenApiConfig` i wersję serwera MCP (`1.5.0`).
+
+---
+
+## Źródła danych
+
+| Dane | Źródło |
+|---|---|
+| Rejestry TERC, SIMC i ULIC, ludność | Główny Urząd Statystyczny (GUS), [stat.gov.pl](https://stat.gov.pl) |
+| Granice, adresy i kody pocztowe 2026 (PRG), współrzędne i odmiana nazw (PRNG), powierzchnia | Główny Urząd Geodezji i Kartografii (GUGiK), [geoportal.gov.pl](https://www.geoportal.gov.pl) |
+| Podkład mapy w demo, geokodowanie (Nominatim) | © autorzy [OpenStreetMap](https://www.openstreetmap.org/copyright), licencja ODbL |
+
+Dane zostały przetworzone na potrzeby projektu (np. uproszczone granice, sumy ludności dla powiatów i województw). Licencja MIT dotyczy kodu, a nie danych. Kto używa danych GUS dalej, musi podać ich źródło.
 
 ---
 
@@ -1065,6 +1079,18 @@ Key problems solved:
   - **Controlled HTTP `503` & optional hybrid Ollama fallback**: added [`AiServiceUnavailableException`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/exception/AiServiceUnavailableException.java) mapped centrally in `AppExceptionHandler` to HTTP `503 Service Unavailable` with a safe user-facing message, plus optional `fallbackChatModel` (`ai.resilience.ollama-fallback-enabled=true`, `defaultCandidate=false`) returning `degraded: true` in `SpatialAiQueryResponse` (still verified by `TercOutputGuardrail` and intentionally excluded from `aiQuery` cache).
 - **Architecture Documentation (`ADR-007`–`ADR-008`)**:
   - Added [`ADR-007`](docs/adr/007-llmops-observability-prometheus-grafana.md) and [`ADR-008`](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md), updated `README.md`, `AGENTS.md`, `OpenApiConfig`, and MCP server version (`1.5.0`).
+
+---
+
+## Data Sources
+
+| Data | Source |
+|---|---|
+| TERC, SIMC and ULIC registers, population | Statistics Poland (GUS), [stat.gov.pl](https://stat.gov.pl) |
+| Borders, addresses and 2026 post codes (PRG), coordinates and name inflection (PRNG), area | Head Office of Geodesy and Cartography (GUGiK), [geoportal.gov.pl](https://www.geoportal.gov.pl) |
+| Map tiles of the demo, geocoding (Nominatim) | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL licence |
+
+The data was processed for this project (e.g. simplified borders, population sums for districts and voivodeships). The MIT licence covers the code, not the data. Anyone who reuses the GUS data must name its source.
 
 ---
 
