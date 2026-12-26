@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Parser adresów / Address parser** (`POST /v1/verify-address/parse`): nowy status `AMBIGUOUS`, gdy adres pasuje do kilku miejscowości lub ulic (kody niejednoznacznej części pozostają puste); `streetName` zawiera pełną nazwę (`Adama Mickiewicza`), `streetType` zapis z rejestru (`ul.`), a numer mieszkania z zapisu `15 m. 4` trafia do nowego pola `apartmentNumber`. Miejscowości nie są już dopasowywane po fragmencie nazwy. / New `AMBIGUOUS` status when an address fits several localities or streets (codes of the ambiguous part stay empty); `streetName` holds the full name, `streetType` the register spelling, and the flat number from `15 m. 4` goes to the new `apartmentNumber` field. Localities are no longer matched by a fragment of their name.
 
+### Usunięto / Removed
+- **Import granic / Border import**: `GET /v1/border/import` i pliki granic z 2021. Granice wczytuje migracja, a ten import był zepsuty i mógł nadpisać dane z 2026. / `GET /v1/border/import` and the 2021 border files. A migration loads the borders; this import was broken and could overwrite the 2026 data.
+
 ### Naprawiono / Fixed
 - `/v1/border/nearby` korzysta z indeksu przestrzennego (samo zapytanie: 249 ms → 9 ms). / `/v1/border/nearby` uses the spatial index (the query itself: 249 ms → 9 ms).
 - Dzienny limit wywołań LLM dla wszystkich klientów razem (`AI_LLM_CALLS_PER_DAY`, domyślnie 1000), a klienci IPv6 liczeni według sieci /64. Po przekroczeniu `429`; cache i zapytania o sam kod TERC działają dalej. / Daily limit of LLM calls for all clients together (`AI_LLM_CALLS_PER_DAY`, 1000 by default), and IPv6 clients counted by /64 network. Exceeding it gives `429`; the cache and plain TERC code queries keep working.

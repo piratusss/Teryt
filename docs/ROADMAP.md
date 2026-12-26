@@ -121,7 +121,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P3-1 | Zrobione: testy importu SIMC i ULIC (`RegisterImportTestIT`: pierwszy import, różnice, powtórka, błędny plik, błąd przy commicie, starszy rocznik, cache) oraz parsera adresów (`address-parse-cases.json`, `AddressParserTestIT`). | JaCoCo | M | ✅ |
 | P3-2 | Zrobione: wspólny `RegisterCsvImporter` dla SIMC i ULIC; serwisy określają tylko kolumny, klucz i porównanie rekordów. | kod | M | ✅ |
 | P3-3 | Zrobione: ponowny import SIMC i ULIC wczytuje tylko rekordy zamknięte w poprzednim roku (`findByYearTo`), a nie całą tabelę. | kod | S | ✅ |
-| P3-4 | Import granic: drugi import kończy się błędem unikalności, brak jednostki powoduje `NullPointerException`, a operacja zapisu jest pod `GET`. Zmienić na `POST` i upsert. Zmienia kontrakt API. | test / kod | M | ⬜ |
+| P3-4 | Zrobione: import granic usunięty (, jego serwis i pliki GeoJSON z 2021). Miał błędy i nadpisałby granice z 2026, które wczytuje migracja (P4-1). | decyzja | M | ✅ |
 | P3-5 | Zrobione: `GET /distance` zwraca 0 zamiast `NaN` dla identycznych punktów, a współrzędne spoza zakresu dają `400`. | test | S | ✅ |
 | P3-6 | Zrobione (`NominatimServiceTest`): adres kontaktowy tylko z `NOMINATIM_EMAIL`, bez ustawienia nic nie jest wysyłane; wersja z manifestu; cache wyników na dobę; najwyżej jedno zapytanie na sekundę, a po 3 s czekania `429`. | test | S | ✅ |
 | P3-7 | Zrobione: `GET /v1/ulic/code/{tercCode}` zwraca ulice z jednego rocznika (domyślnie bieżącego, opcjonalnie `year`), a nie wszystkie wersje historyczne. | test | S | ✅ |

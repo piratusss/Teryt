@@ -25,7 +25,7 @@ There is no separate lint step. CI (`.github/workflows/ci.yml`) runs only `./mvn
 
 ## Repository gotchas
 
-- `src/main/resources/db/data/` and `src/main/resources/border/` hold SQL and GeoJSON files of up to ~60 MB. Exclude them (and `src/test/resources/db/testdata/`) from searches, and never read them whole.
+- `src/main/resources/db/data/` holds SQL files of up to ~60 MB. Exclude it (and `src/test/resources/db/testdata/`) from searches, and never read them whole.
 - `db/testdata` is not a full mirror of `db/data`: it has no 2024 TERC/SIMC/ULIC imports, so do not assume local query results match what integration tests see.
 
 ## Releases and docs

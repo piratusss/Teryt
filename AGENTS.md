@@ -67,7 +67,7 @@ Each feature module follows a vertical slice layout: `endpoint/` (controllers, D
 | `terc` | TERC units (voivodeships, districts, communes), hierarchy tree, temporal delta CSV import, pgvector embeddings, Hybrid Search RRF (`TercEmbeddingRepository`, `TercHybridMatch`) & reindex | `/v1/terc/**`, `/v2/terc/**`, `/v1/terc/csv/**`, `/api/admin/terc/reindex/**` |
 | `simc` | Cities & localities (temporal SCD2), sync/async CSV import | `/v1/simc/**`, `/v1/simc/csv/**` |
 | `ulic` | Streets (temporal SCD2), sync/async CSV import | `/v1/ulic/**`, `/v1/ulic/csv/**` |
-| `border` | Administrative polygons, PostGIS spatial queries (`locate`, `nearby`, `TercSpatialRepository`), GeoJSON import | `/v1/border/**`, `/v1/border/import` |
+| `border` | Administrative polygons, PostGIS spatial queries (`locate`, `nearby`, `TercSpatialRepository`); the borders come from a Flyway migration | `/v1/border/**` |
 | `ai` | Natural-language spatial assistant, `SpatialAiOrchestrator`, `TercSpatialTools` (`@Tool`), input/output guardrails, Spring AI MCP Server (`McpServerConfig`), static Leaflet demo (`ai-map.html`) | `POST /api/ai/query`, `/mcp`, `/ai-map.html` |
 | `search` | Cross-register search & trigram/unaccent autocomplete | `/v1/search/details`, `/v1/search/autocomplete` |
 | `verification` | PRG address import (`BuildingImportJobService`, `PrgAddressReader`) and building/address verification & free-text address parsing (`AddressParser`; example cases in `src/test/resources/address/address-parse-cases.json`) | `POST /v1/verify-address`, `POST /v1/verify-address/parse`, `/api/admin/buildings/import/**` |
