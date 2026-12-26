@@ -113,4 +113,7 @@ mcp:
     api-key: ${MCP_API_KEY:}
     api-key-header: ${MCP_API_KEY_HEADER:X-API-Key}
 
-
+prg:
+  import:
+    # Directory on the server with PRG address archives, see POST /api/admin/buildings/import
+    directory: ${PRG_IMPORT_DIR:./data}
