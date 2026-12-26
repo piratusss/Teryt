@@ -15,4 +15,7 @@ public class PostCodeResponse {
 
     protected String ulicCode;
 
+    /** Year of the register the entry comes from. */
+    protected Integer year;
+
 }

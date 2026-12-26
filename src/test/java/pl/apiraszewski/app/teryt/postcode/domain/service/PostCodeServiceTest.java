@@ -25,11 +25,10 @@ public class PostCodeServiceTest {
     // given
     String postCode = "12345";
     PostCodeProjection projection = mock(PostCodeProjection.class);
-    when(repository.findByIdPostCodeAndIdYear(postCode, Year.now())).thenReturn(Collections.singletonList(projection));
+    when(repository.findNewestByPostCode(postCode)).thenReturn(Collections.singletonList(projection));
 
     PostCodeDetails details = mock(PostCodeDetails.class);
     when(mapper.toPostCodeDetails(projection)).thenReturn(details);
-    when(repository.existsByIdYear(Year.now())).thenReturn(true);
 
     // when
     Set<PostCodeDetails> actual = underTest.getByPostCode(postCode, Optional.empty());

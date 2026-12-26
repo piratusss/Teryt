@@ -91,6 +91,7 @@ Projekt podzielony jest na spójne moduły domenowe:
 
 5. **PostCode (Kody Pocztowe)**
    - Powiązanie kodów Pocztowych Numerów Adresowych (PNA) z jednostkami TERC, miejscowościami i ulicami.
+   - Roczniki 2021 i 2026 (z adresów PRG). Bez parametru `year` każdy kod pochodzi z najnowszego rocznika, który go ma.
 
 6. **Verification (Weryfikacja Adresów)**
    - Walidacja istnienia adresu oraz numeru porządkowego budynku w oparciu o urzędowe adresy PRG (także w miejscowościach bez ulic). Wynik `null` oznacza, że adresów danego województwa jeszcze nie zaimportowano.
@@ -830,6 +831,7 @@ Key problems solved:
 
 5. **PostCode (Postal Codes)**
    - Mapping Polish Postal Code Numbers (PNA) to territorial units and streets.
+   - Data of 2021 and 2026 (from PRG addresses). Without `year`, each post code comes from the newest year that has it.
 
 6. **Verification (Address Verification)**
    - Verifies whether specific building house numbers exist for a given TERYT, SIMC, and ULIC combination, using official PRG addresses (also in localities without streets). `null` means that the addresses of that voivodeship have not been imported yet.

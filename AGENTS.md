@@ -71,7 +71,7 @@ Each feature module follows a vertical slice layout: `endpoint/` (controllers, D
 | `ai` | Natural-language spatial assistant, `SpatialAiOrchestrator`, `TercSpatialTools` (`@Tool`), input/output guardrails, Spring AI MCP Server (`McpServerConfig`), static Leaflet demo (`ai-map.html`) | `POST /api/ai/query`, `/mcp`, `/ai-map.html` |
 | `search` | Cross-register search & trigram/unaccent autocomplete | `/v1/search/details`, `/v1/search/autocomplete` |
 | `verification` | PRG address import (`BuildingImportJobService`, `PrgAddressReader`) and building/address verification & free-text address parsing (`AddressParser`; example cases in `src/test/resources/address/address-parse-cases.json`) | `POST /v1/verify-address`, `POST /v1/verify-address/parse`, `/api/admin/buildings/import/**` |
-| `postcode` | Polish postal codes lookup | `/v1/postcode/**` |
+| `postcode` | Polish postal codes lookup; without `year` each code comes from the newest year that has it (2026 has no addresses for some 2021 codes) | `/v1/postcode/**` |
 | `country` | Countries dictionary & search | `/v1/countries/**` |
 | `geocoding` | Nominatim HTTP client (Gson) & distance calculations | `/v1/geocoding/**` |
 | `common` | Shared `TerytCodeUtil`, `MunicipalityType`, async `ImportJobTracker` | — |

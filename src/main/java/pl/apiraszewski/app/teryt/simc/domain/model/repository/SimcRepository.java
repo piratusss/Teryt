@@ -60,6 +60,9 @@ public interface SimcRepository extends JpaRepository<SimcEntity, UUID> {
     @Query(value = "SELECT * FROM simc WHERE immutable_unaccent(lower(name)) IN (:names) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
     List<SimcEntity> findByNormalizedNames(@Param("names") Collection<String> names, @Param("year") int year);
 
+    @Query("SELECT s FROM simc s WHERE s.symbol IN :symbols AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
+    List<SimcEntity> findBySymbolsAndYear(@Param("symbols") Collection<String> symbols, @Param("year") Year year);
+
     @Query("SELECT s FROM simc s WHERE s.rm IN ('95', '98') AND concat(s.voivodeship, s.district) IN :districtCodes AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
     List<SimcEntity> findCityDistricts(@Param("districtCodes") Collection<String> districtCodes, @Param("year") Year year);
 }

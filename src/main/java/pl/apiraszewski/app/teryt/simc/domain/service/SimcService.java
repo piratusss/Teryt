@@ -18,6 +18,7 @@ import pl.apiraszewski.app.teryt.simc.domain.model.repository.SimcYearRepository
 import java.time.Year;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -95,6 +96,15 @@ public class SimcService {
   public Optional<SimcDetails> getBySimcCode(final String simcCode, final Optional<Year> year) {
     var bySymbolAndYear = repository.findBySymbolAndYear(simcCode, getYear(year));
     return bySymbolAndYear.map(SimcEntity::toSimcDetails);
+  }
+
+  /** Returns names of localities by their symbols. */
+  public Map<String, String> getNamesBySymbols(final Collection<String> symbols, final Optional<Year> year) {
+    if (symbols.isEmpty()) {
+      return Map.of();
+    }
+    return repository.findBySymbolsAndYear(symbols, getYear(year)).stream()
+        .collect(Collectors.toMap(SimcEntity::getSymbol, SimcEntity::getName, (first, second) -> first));
   }
 
   public List<SimcEntity> autocompleteByName(final String phrase, final Optional<Year> year, final int limit) {

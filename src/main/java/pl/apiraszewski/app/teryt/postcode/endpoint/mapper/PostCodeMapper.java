@@ -24,6 +24,7 @@ public interface PostCodeMapper {
     response.setTercCode(postCodeDetails.getTercCode());
     response.setSimcCode(postCodeDetails.getSimcCode());
     response.setUlicCode(postCodeDetails.getUlicCode());
+    response.setYear(postCodeDetails.getYear().getValue());
     return response;
   }
 

@@ -20,5 +20,6 @@ public class PostCodeDetailsResponse extends PostCodeResponse {
         this.simcCode = postCodeResponse.getSimcCode();
         this.tercCode = postCodeResponse.getTercCode();
         this.ulicCode = postCodeResponse.getUlicCode();
+        this.year = postCodeResponse.getYear();
     }
 }

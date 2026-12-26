@@ -15,6 +15,7 @@ import pl.apiraszewski.app.teryt.ulic.domain.model.repository.UlicYearRepository
 
 import java.time.Year;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -77,6 +78,15 @@ public class UlicService {
   public Optional<UlicDetails> getByUlicCode(String simcCode, String ulicCode, Optional<Year> year) {
     Optional<UlicEntity> bySymAndSymUl = repository.findBySymAndSymUlAndYear(simcCode, ulicCode, getYear(year));
     return bySymAndSymUl.map(UlicEntity::toUlicDetails);
+  }
+
+  /** Returns full street names by street codes, which mean the same name in every locality. */
+  public Map<String, String> getFullNamesByCodes(final Collection<String> codes, final Optional<Year> year) {
+    if (codes.isEmpty()) {
+      return Map.of();
+    }
+    return repository.findOneByEachCode(codes, getYear(year).getValue()).stream()
+        .collect(Collectors.toMap(UlicEntity::getSymUl, street -> street.toUlicDetails().getFullName()));
   }
 
   public List<UlicEntity> autocompleteByName(final String phrase, final Optional<Year> year, final int limit) {

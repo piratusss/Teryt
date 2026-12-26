@@ -121,7 +121,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P3-1 | Zrobione: testy importu SIMC i ULIC (`RegisterImportTestIT`: pierwszy import, różnice, powtórka, błędny plik, błąd przy commicie, starszy rocznik, cache) oraz parsera adresów (`address-parse-cases.json`, `AddressParserTestIT`). | JaCoCo | M | ✅ |
 | P3-2 | Zrobione: wspólny `RegisterCsvImporter` dla SIMC i ULIC; serwisy określają tylko kolumny, klucz i porównanie rekordów. | kod | M | ✅ |
 | P3-3 | Zrobione: ponowny import SIMC i ULIC wczytuje tylko rekordy zamknięte w poprzednim roku (`findByYearTo`), a nie całą tabelę. | kod | S | ✅ |
-| P3-4 | Zrobione: import granic usunięty (, jego serwis i pliki GeoJSON z 2021). Miał błędy i nadpisałby granice z 2026, które wczytuje migracja (P4-1). | decyzja | M | ✅ |
+| P3-4 | Zrobione: import granic usunięty (`GET /v1/border/import`, jego serwis i pliki GeoJSON z 2021). Miał błędy i nadpisałby granice z 2026, które wczytuje migracja (P4-1). | decyzja | M | ✅ |
 | P3-5 | Zrobione: `GET /distance` zwraca 0 zamiast `NaN` dla identycznych punktów, a współrzędne spoza zakresu dają `400`. | test | S | ✅ |
 | P3-6 | Zrobione (`NominatimServiceTest`): adres kontaktowy tylko z `NOMINATIM_EMAIL`, bez ustawienia nic nie jest wysyłane; wersja z manifestu; cache wyników na dobę; najwyżej jedno zapytanie na sekundę, a po 3 s czekania `429`. | test | S | ✅ |
 | P3-7 | Zrobione: `GET /v1/ulic/code/{tercCode}` zwraca ulice z jednego rocznika (domyślnie bieżącego, opcjonalnie `year`), a nie wszystkie wersje historyczne. | test | S | ✅ |
@@ -158,14 +158,14 @@ Uwagi:
 | P4-1 | Zrobione: migracja `V202612261242__Border_2026.sql` zastępuje granice z 2021 (16 województw, 314 powiatów, 2479 gmin). Omija importer, więc P3-4 nie było potrzebne. Dokładniejsze granice województw odrzucono: przy uproszczeniu 100 m zapytanie o województwa w promieniu 100 km trwało ok. 20 s, przy 800 m trwa 0,6 s. Archiwum PRG pozwala później dodać granicom historię, jak w TERC. | M | ✅ |
 | P4-2 | Zrobione: import adresów PRG w tle, `POST /api/admin/buildings/import` (ADR-009). Cały kraj: 8 645 675 adresów załadowanych, 175 odrzuconych (brak kodu SIMC), 8 min 39 s, tabela z indeksami 2,3 GB, sterta aplikacji do ok. 180 MB. Weryfikacja trwa ok. 20 ms. Z 600 losowych adresów zapisanych tekstem `/parse` potwierdził 583. | L | ✅ |
 | P4-2a | Zrobione: przy miejscowościach o tej samej nazwie i kodzie pocztowym `/parse` wybiera tę, w której PRG ma podany numer, o ile jest dokładnie jedna; rozpoznaje też numery z dwiema literami (`1EJ`). Z 600 losowych adresów potwierdza 599. Zostały drobne uwagi z recenzji importu: błąd bazy w trakcie `COPY` jest zgłaszany jako uszkodzony plik, `OutOfMemoryError` zostawia zadanie w stanie `IN_PROGRESS`, a za krótki `teryt` daje `false` zamiast `400`. | S | ✅ |
-| P4-3 | Kody pocztowe z PRG jako nowy rocznik 2026 obok 2021. Nie zastępować: 4741 z 24 866 kodów z 2021 nie występuje w PRG. | M | ⬜ |
+| P4-3 | Zrobione: migracja `V202612261600__Post_code_2026.sql` dodaje rocznik 2026 z adresów PRG (343 057 wpisów, 20 005 kodów) obok 2021. Bez podanego roku każdy kod pochodzi z najnowszego rocznika, który go ma, więc 4916 kodów, których nie ma w 2026, zwraca dane z 2021; odpowiedź podaje `year`. Odrzucono 0,1% adresów z kodem, który wygląda na pomyłkę (np. `30-020` zamiast `32-020`). Z 3000 losowych adresów `/parse` potwierdza 2987 (przed zmianą 2975), żaden nie wypadł gorzej. | M | ✅ |
 | P4-4 | Współrzędne i odmiana nazw miejscowości z PRNG. Przydatne też dla asystenta AI. | M | ⬜ |
 | P4-5 | Ludność i powierzchnia gmin z plików GUS i GUGiK, dostępne też jako narzędzie AI. | M | ⬜ |
 
 ## Gdzie wznowić prace (stan na 2026-12-26)
 
-- Zrobione: etapy 1 i 2, P3-1–P3-3, P3-5–P3-9, P3-11, P3-12, P4-1, P4-2 i P4-2a. Po P3-2 przechodzi wszystkie 539 testów.
-- Następne, do decyzji: **P3-4** (import granic: w repozytorium jest tylko plik z 2021, więc upsert nadpisałby granice z 2026) i **P4-3** (po dodaniu rocznika 2026 kodów pocztowych domyślne zapytanie nie znajdzie 4741 kodów, które ma tylko 2021).
+- Zrobione: etapy 1–3 (bez nagrania demo z P3-10) i P4-1–P4-3. Po P4-3 przechodzi wszystkie 539 testów.
+- Następne: **P4-4** i **P4-5**. Tematy czekające na decyzję: [DECYZJE.md](DECYZJE.md).
 - Zmiany z listy nie są jeszcze wydane; opisuje je sekcja `[Unreleased]` w `CHANGELOG.md`.
 
 ## Kolejność i zależności
@@ -175,9 +175,9 @@ Uwagi:
 3. ✅ **P2-1**, mała zmiana, która od razu porządkuje logi.
 4. ✅ **P2-2, P2-3 i P2-4** jako jedna przebudowa parsera, poprzedzona zestawem przykładowych adresów.
 5. Pozostałe zadania z etapu 2, potem etap 3. P3-2 dopiero po P3-1.
-6. Dane: ✅ **P3-9**, ✅ **P4-1**, **P4-2**, **P4-3**, a na końcu P4-4 i P4-5.
+6. Dane: ✅ **P3-9**, ✅ **P4-1**, ✅ **P4-2**, ✅ **P4-3**, a na końcu P4-4 i P4-5.
 
-Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Odrzucanie starszych roczników (P1-2), limit wyników (P1-4) i import granic przez `POST` (P3-4) zmieniają zachowanie API, więc trzeba je opisać w changelogu.
+Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Odrzucanie starszych roczników (P1-2), limit wyników (P1-4) i usunięcie importu granic (P3-4) zmieniają zachowanie API, więc trzeba je opisać w changelogu.
 
 ## Decyzje do podjęcia
 

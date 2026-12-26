@@ -43,6 +43,10 @@ public interface UlicRepository extends JpaRepository<UlicEntity, UUID> {
     @Query("SELECT u FROM ulic u WHERE u.sym = :sym AND u.symUl = :symUl AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
     Optional<UlicEntity> findBySymAndSymUlAndYear(@Param("sym") String sym, @Param("symUl") String symUl, @Param("year") Year year);
 
+    /** One street of each name: a street code means the same name in the whole country. */
+    @Query(value = "SELECT DISTINCT ON (sym_ul) * FROM ulic WHERE sym_ul IN (:codes) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year) ORDER BY sym_ul", nativeQuery = true)
+    List<UlicEntity> findOneByEachCode(@Param("codes") Collection<String> codes, @Param("year") int year);
+
     @Query(value = "SELECT * FROM ulic WHERE lower(ulic.name_1) LIKE lower('%' || :#{escape(#name)} || '%') AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
     Set<UlicEntity> searchByName(@Param("name") String name, @Param("year") int year);
 

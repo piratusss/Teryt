@@ -36,23 +36,25 @@ public class PostCodeService {
      * Retrieves a set of PostCodeDetails based on the given post code and an optional year.
      *
      * @param postCode The post code to search for.
-     * @param year     (Optional) The year to filter the results. If not provided, the current year is used.
+     * @param year     (Optional) The year to filter the results. If not provided, each post code comes from the newest year that has it.
      * @return A set of PostCodeDetails that match the given post code and year (if provided).
      */
     public Set<PostCodeDetails> getByPostCode(final String postCode, final Optional<Year> year) {
         if (postCode == null || StringUtils.isEmpty(postCode)) {
             return Collections.emptySet();
         }
-        List<PostCodeProjection> byIdPostCodeAndIdYear = repository.findByIdPostCodeAndIdYear(postCode, getYear(year));
-        Set<PostCodeDetails> collect = byIdPostCodeAndIdYear.stream().map(postCodeEntityMapper::toPostCodeDetails).collect(Collectors.toSet());
-        return collect;
+        year.ifPresent(this::requireYear);
+        List<PostCodeProjection> found = year.isPresent()
+            ? repository.findByIdPostCodeAndIdYear(postCode, year.get())
+            : repository.findNewestByPostCode(postCode);
+        return found.stream().map(postCodeEntityMapper::toPostCodeDetails).collect(Collectors.toSet());
     }
 
     /**
      * Retrieves a set of PostCodeDetails based on the given post code and an optional year.
      *
      * @param postCode The post code to search for.
-     * @param year     (Optional) The year to filter the results. If not provided, the current year is used.
+     * @param year     (Optional) The year to filter the results. If not provided, each post code comes from the newest year that has it.
      * @param pageable The page to return.
      * @return A page of PostCodeDetails that match the given post code and year (if provided).
      */
@@ -60,25 +62,16 @@ public class PostCodeService {
         if (postCode == null || StringUtils.isEmpty(postCode)) {
             return new SliceImpl<>(List.of(), pageable, false);
         }
-        return repository.searchByIdPostCodeAndIdYear(postCode, getYear(year), pageable).map(postCodeEntityMapper::toPostCodeDetails);
+        year.ifPresent(this::requireYear);
+        Slice<PostCodeProjection> found = year.isPresent()
+            ? repository.searchByIdPostCodeAndIdYear(postCode, year.get(), pageable)
+            : repository.searchNewestByPostCode(postCode, pageable);
+        return found.map(postCodeEntityMapper::toPostCodeDetails);
     }
 
-    private Year getYear(final Optional<Year> optionalYear) {
-        Year year = Year.now();
-        if (optionalYear.isPresent()) {
-            if (!repository.existsByIdYear(optionalYear.get())) {
-                throw new YearDataNotExistsException("Not found data in POSTCODE for year: " + optionalYear.get(), UUID.randomUUID());
-            } else {
-                year = optionalYear.get();
-            }
-        } else {
-            if (!repository.existsByIdYear(year)) {
-                List<Integer> allYearOrderByYear = repository.getAllYearOrderByYear();
-                if (allYearOrderByYear != null && !allYearOrderByYear.isEmpty()) {
-                    year = Year.of(allYearOrderByYear.get(allYearOrderByYear.size() - 1));
-                }
-            }
+    private void requireYear(final Year year) {
+        if (!repository.existsByIdYear(year)) {
+            throw new YearDataNotExistsException("Not found data in POSTCODE for year: " + year, UUID.randomUUID());
         }
-        return year;
     }
 }

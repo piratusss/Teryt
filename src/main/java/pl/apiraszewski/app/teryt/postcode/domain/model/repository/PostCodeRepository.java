@@ -24,9 +24,20 @@ public interface PostCodeRepository extends JpaRepository<PostCodeEntity, PostCo
             " order by p.id.postCode, p.id.tercCode, p.simcCode, p.ulicCode")
     Slice<PostCodeProjection> searchByIdPostCodeAndIdYear(String postCode, Year year, Pageable pageable);
 
-    boolean existsByIdYear(Year year);
+    /** Entries of the given post code from the newest year that has it. */
+    @Query("select p.id.tercCode as tercCode, p.id.postCode as postCode, p.id.year as year, p.simcCode as simcCode, p.ulicCode as  ulicCode " +
+            " from postCode p " +
+            " where p.id.postCode = :postCode and p.id.year = (select max(n.id.year) from postCode n where n.id.postCode = :postCode)")
+    List<PostCodeProjection> findNewestByPostCode(String postCode);
 
-    @Query(value = "SELECT distinct year FROM post_code order by year ASC", nativeQuery = true)
-    List<Integer> getAllYearOrderByYear();
+    /** Entries of the matching post codes, each from the newest year that has the code. */
+    @Query("select distinct p.id.tercCode as tercCode, p.id.postCode as postCode, p.id.year as year, p.simcCode as simcCode, p.ulicCode as  ulicCode " +
+            " from postCode p " +
+            " where p.id.postCode like %:#{escape(#postCode)}% escape :#{escapeCharacter()} " +
+            " and p.id.year = (select max(n.id.year) from postCode n where n.id.postCode = p.id.postCode) " +
+            " order by p.id.postCode, p.id.tercCode, p.simcCode, p.ulicCode")
+    Slice<PostCodeProjection> searchNewestByPostCode(String postCode, Pageable pageable);
+
+    boolean existsByIdYear(Year year);
 
 }
