@@ -12,6 +12,7 @@ import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.terc.domain.model.CommuneDetails;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
+import pl.apiraszewski.app.teryt.terc.domain.model.TercStatistics;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.CommuneProjection;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercYearRepository;
@@ -148,6 +149,11 @@ public class TercService {
       return byId.get().toTercDetails();
     }
     return null;
+  }
+
+  /** Finds the newest area and population of a unit. */
+  public Optional<TercStatistics> getStatistics(final TercCode tercCode) {
+    return repository.findNewestStatistics(tercCode.code());
   }
 
   /**

@@ -34,6 +34,7 @@ import pl.apiraszewski.app.teryt.terc.endpoint.model.CommuneDetailListResponse;
 import pl.apiraszewski.app.teryt.terc.endpoint.model.TercDetailResponse;
 import pl.apiraszewski.app.teryt.terc.endpoint.model.TercListResponse;
 import pl.apiraszewski.app.teryt.terc.endpoint.model.TercListWithPathResponse;
+import pl.apiraszewski.app.teryt.terc.endpoint.model.TercStatisticsResponse;
 import pl.apiraszewski.app.teryt.terc.endpoint.model.TercWithPathResponse;
 
 @RequiredArgsConstructor
@@ -317,6 +318,13 @@ public class TercController {
       }
       tercListResponse.getItems().add(tercResponse);
     }
+  }
+
+  @Operation(summary = "Retrieve area and population of a unit",
+             description = "Area from GUGiK, population from Statistics Poland (GUS). Works for voivodeships, districts and communes.")
+  @GetMapping("/{tercCode}/statistics")
+  public ResponseEntity<TercStatisticsResponse> getStatistics(@PathVariable String tercCode) {
+    return ResponseEntity.of(tercService.getStatistics(new TercCode(tercCode)).map(TercStatisticsResponse::of));
   }
 
 }

@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
+import pl.apiraszewski.app.teryt.terc.domain.model.TercStatistics;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.CommuneProjection;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
 
@@ -95,4 +96,11 @@ public interface TercRepository extends JpaRepository<TercEntity, UUID> {
             "  AND p.yearFrom <= :year AND (p.yearTo IS NULL OR p.yearTo >= :year) " +
             "ORDER BY p.name, t3.code, t2.code, p.category")
     List<CommuneProjection> findAllCommuneWithParent(@Param("code") String code, @Param("year") Year year);
+
+    /** Newest statistics of the unit; the code is padded to 7 characters. */
+    @Query(value = """
+        SELECT TRIM(terc_code) AS "tercCode", year AS "year", area_m2 AS "areaM2", population AS "population"
+        FROM terc_statistics WHERE terc_code = CAST(:code AS CHAR(7)) ORDER BY year DESC LIMIT 1
+        """, nativeQuery = true)
+    Optional<TercStatistics> findNewestStatistics(@Param("code") String code);
 }

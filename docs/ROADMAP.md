@@ -160,12 +160,12 @@ Uwagi:
 | P4-2a | Zrobione: przy miejscowościach o tej samej nazwie i kodzie pocztowym `/parse` wybiera tę, w której PRG ma podany numer, o ile jest dokładnie jedna; rozpoznaje też numery z dwiema literami (`1EJ`). Z 600 losowych adresów potwierdza 599. Poprawiono też uwagi z recenzji importu: błąd bazy w trakcie `COPY` nie jest już zgłaszany jako uszkodzony plik, `OutOfMemoryError` kończy zadanie statusem `FAILED`, a `teryt` musi mieć 6 lub 7 cyfr (inaczej `400`). | S | ✅ |
 | P4-3 | Zrobione: migracja `V202612261600__Post_code_2026.sql` dodaje rocznik 2026 z adresów PRG (343 057 wpisów, 20 005 kodów) obok 2021. Bez podanego roku każdy kod pochodzi z najnowszego rocznika, który go ma, więc 4916 kodów, których nie ma w 2026, zwraca dane z 2021; odpowiedź podaje `year`. Odrzucono 0,1% adresów z kodem, który wygląda na pomyłkę (np. `30-020` zamiast `32-020`). Z 3000 losowych adresów `/parse` potwierdza 2987 (przed zmianą 2975), żaden nie wypadł gorzej. | M | ✅ |
 | P4-4 | Zrobione: `GET /v1/simc/localities/{symbol}` zwraca współrzędne, dopełniacz i przymiotnik z PRNG (tabela `simc_geography`, 101 334 ze 101 865 miejscowości; nazwy i kody zgodne z SIMC). Punkt leży zwykle 180 m od środka adresów PRG. Dopełniacz jest zapisany jak w PRNG, najczęściej jako sama końcówka (`-mowa`). | M | ✅ |
-| P4-5 | Ludność i powierzchnia gmin z plików GUS i GUGiK, dostępne też jako narzędzie AI. | M | ⬜ |
+| P4-5 | Zrobione: `GET /v1/terc/{tercCode}/statistics` zwraca powierzchnię (GUGiK) i ludność (GUS) województw, powiatów i gmin (tabela `terc_statistics`, stan 2026). Zostaje udostępnienie ludności asystentowi AI: strażnik odpowiedzi zablokowałby siedmiocyfrową liczbę ludności, patrz [DECYZJE.md](DECYZJE.md). | M | 🔄 |
 
 ## Gdzie wznowić prace (stan na 2026-12-26)
 
-- Zrobione: etapy 1–3 (bez nagrania demo z P3-10) i P4-1–P4-4. Po P4-4 przechodzi wszystkie 548 testów.
-- Następne: **P4-5**. Tematy czekające na decyzję: [DECYZJE.md](DECYZJE.md).
+- Zrobione: etapy 1–4, bez nagrania demo (P3-10) i ludności w asystencie AI (P4-5). Po P4-5 przechodzą wszystkie 552 testy.
+- Dalsze kroki wymagają decyzji: [DECYZJE.md](DECYZJE.md).
 - Zmiany z listy nie są jeszcze wydane; opisuje je sekcja `[Unreleased]` w `CHANGELOG.md`.
 
 ## Kolejność i zależności
