@@ -34,3 +34,6 @@ build/
 
 ### Sonar ###
 .sonar/
+
+### Large source files (PRG) ###
+/data/
