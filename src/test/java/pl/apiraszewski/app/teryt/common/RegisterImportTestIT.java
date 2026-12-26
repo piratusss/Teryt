@@ -230,6 +230,53 @@ class RegisterImportTestIT extends BaseIT {
         + register.table + " WHERE " + key + " = '9000001'", String.class));
   }
 
+  /** The delta closes changed and removed records, adds new ones and leaves the others alone, also when repeated. */
+  @ParameterizedTest
+  @EnumSource(AsyncRegister.class)
+  @Transactional
+  void importWritesOnlyDifferences(AsyncRegister register) throws Exception {
+    int priorYear = jdbcTemplate.queryForObject("SELECT MAX(year) FROM " + register.table + "_year", Integer.class);
+    jdbcTemplate.update("DELETE FROM " + register.table);
+    String header = register.csv.lines().findFirst().orElseThrow() + "\n";
+    String row = register.csv.lines().skip(1).findFirst().orElseThrow() + "\n";
+    for (String symbol : List.of("9000001", "9000002", "9000003")) {
+      jdbcTemplate.update(register.insertSql.replace("2050)", priorYear + ")").replace("9000001", symbol));
+    }
+    String csv = header + row
+        + row.replace("9000001", "9000002").replace("Testow", "Zmienion")
+        + row.replace("9000001", "9000004");
+
+    for (int i = 0; i < 2; i++) {
+      importSync(register, csv);
+
+      String key = register == AsyncRegister.SIMC ? "symbol" : "sym";
+      assertEquals(List.of(
+          "9000001 " + priorYear + "-",
+          "9000002 " + priorYear + "-2049",
+          "9000002 2050-",
+          "9000003 " + priorYear + "-2049",
+          "9000004 2050-"
+      ), jdbcTemplate.queryForList("SELECT " + key + " || ' ' || year_from || '-' || COALESCE(year_to::text, '') FROM "
+          + register.table + " ORDER BY 1", String.class));
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(AsyncRegister.class)
+  @Transactional
+  void firstImportWritesAllRecords(AsyncRegister register) throws Exception {
+    jdbcTemplate.update("DELETE FROM " + register.table);
+    jdbcTemplate.update("DELETE FROM " + register.table + "_year");
+
+    importSync(register, "\uFEFF" + register.csv);
+    entityManager.flush();
+
+    assertEquals(1, count(register.table));
+    assertEquals("0201011", jdbcTemplate.queryForObject(
+        "SELECT code FROM " + register.table + " WHERE year_from = 2050 AND year_to IS NULL", String.class));
+    assertEquals(List.of(YEAR), jdbcTemplate.queryForList("SELECT year FROM " + register.table + "_year", Integer.class));
+  }
+
   private void importSync(AsyncRegister register, String csv) throws IOException {
     if (register == AsyncRegister.SIMC) {
       simcImportService.importSimc(new StringReader(csv));

@@ -118,7 +118,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 
 | ID | Zadanie | Dowód | Rozmiar | Status |
 |---|---|---|---|---|
-| P3-1 | Testy importu SIMC i ULIC (pierwszy import, delta, powtórka, błędny plik) oraz parsera adresów. Testy dla P1-1, P1-2 i P2-2–P2-4 powstają razem z poprawkami. Gotowe: błędny plik, błąd przy commicie, starszy rocznik i cache oraz parser adresów (`address-parse-cases.json`, `AddressParserTestIT`). | JaCoCo | M | 🔄 |
+| P3-1 | Zrobione: testy importu SIMC i ULIC (`RegisterImportTestIT`: pierwszy import, różnice, powtórka, błędny plik, błąd przy commicie, starszy rocznik, cache) oraz parsera adresów (`address-parse-cases.json`, `AddressParserTestIT`). | JaCoCo | M | ✅ |
 | P3-2 | Wspólny mechanizm importu dla SIMC i ULIC. Klasy są niemal identyczne, więc każdą poprawkę trzeba dziś robić dwa razy. Robić po P3-1. | kod | M | ⬜ |
 | P3-3 | Zrobione: ponowny import SIMC i ULIC wczytuje tylko rekordy zamknięte w poprzednim roku (`findByYearTo`), a nie całą tabelę. | kod | S | ✅ |
 | P3-4 | Import granic: drugi import kończy się błędem unikalności, brak jednostki powoduje `NullPointerException`, a operacja zapisu jest pod `GET`. Zmienić na `POST` i upsert. Zmienia kontrakt API. | test / kod | M | ⬜ |
