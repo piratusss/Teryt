@@ -1,23 +1,26 @@
 package pl.apiraszewski.app.teryt.verification.domain.service;
 
-import pl.apiraszewski.app.teryt.verification.domain.model.ParsedAddress;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
+import pl.apiraszewski.app.teryt.simc.domain.service.SimcService;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
 import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
 import pl.apiraszewski.app.teryt.ulic.domain.model.UlicDetails;
 import pl.apiraszewski.app.teryt.verification.domain.model.AddressParseResult;
-import pl.apiraszewski.app.teryt.verification.domain.model.entity.BuildingExistsProjection;
+import pl.apiraszewski.app.teryt.verification.domain.model.HouseNumber;
+import pl.apiraszewski.app.teryt.verification.domain.model.ParsedAddress;
 import pl.apiraszewski.app.teryt.verification.domain.model.repository.AddressVerificationRepository;
+import pl.apiraszewski.app.teryt.verification.domain.model.repository.BuildingImportRepository;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -28,29 +31,53 @@ public class AddressVerificationService {
   private final AddressVerificationRepository repository;
   private final AddressParser addressParser;
   private final TercService tercService;
+  private final SimcService simcService;
+  private final BuildingImportRepository buildingImportRepository;
 
   private static final int MAX_HOUSE_NUMBERS = 100;
+  private static final int VOIVODESHIP_CODE_LENGTH = 2;
+  private static final int COMMUNE_CODE_LENGTH = 6;
   private static final int MAX_RAW_ADDRESS_LENGTH = 500;
 
+  /**
+   * Checks house numbers against the official PRG addresses.
+   *
+   * @param teryt commune code, compared without its last digit: PRG and SIMC mark the parts of urban-rural communes differently
+   * @param simc  locality, or a district of a city that PRG treats as one locality
+   * @param ulic  street, blank for addresses without a street
+   * @return result per given house number, {@code null} when the addresses of the voivodeship were not imported
+   */
   public Map<String, Boolean> verifyAddressExists(String teryt, String simc, String ulic, @NotNull List<String> houseNumbers) {
     if (houseNumbers == null || houseNumbers.isEmpty() || houseNumbers.size() > MAX_HOUSE_NUMBERS) {
       throw new IllegalArgumentException("houseNumbers must contain between 1 and " + MAX_HOUSE_NUMBERS + " entries");
     }
 
-    List<BuildingExistsProjection> addressesExistenceResults = repository.verifyAddressExists(
-        teryt,
-        simc,
-        ulic,
-        houseNumbers
-    );
+    Optional<SimcEntity> place = simcService.findCurrentBySymbol(simc);
+    String voivodeship = prefix(place.map(SimcEntity::getCode).orElse(teryt), VOIVODESHIP_CODE_LENGTH);
+    boolean imported = buildingImportRepository.isImported(voivodeship);
+    Set<String> existing = imported && place.isPresent()
+        ? findExisting(teryt, place.get(), ulic, houseNumbers)
+        : Set.of();
 
-    Map<String, Boolean> results = houseNumbers.stream()
-        .distinct()
-        .collect(Collectors.toMap(Function.identity(), houseNo -> false, (existing, replacement) -> existing));
-
-    addressesExistenceResults.forEach(projection -> results.put(projection.getHouseNo(), projection.getExists()));
-
+    Map<String, Boolean> results = new LinkedHashMap<>();
+    houseNumbers.forEach(number -> results.put(number, imported ? existing.contains(HouseNumber.normalize(number)) : null));
     return results;
+  }
+
+  private Set<String> findExisting(String teryt, SimcEntity place, String ulic, List<String> houseNumbers) {
+    SimcEntity city = simcService.cityOf(place);
+    String commune = prefix(teryt, COMMUNE_CODE_LENGTH);
+    if (!commune.equals(prefix(place.getCode(), COMMUNE_CODE_LENGTH)) && !commune.equals(prefix(city.getCode(), COMMUNE_CODE_LENGTH))) {
+      return Set.of();
+    }
+    Set<String> normalized = houseNumbers.stream().map(HouseNumber::normalize).collect(Collectors.toSet());
+    return ulic == null || ulic.isBlank()
+        ? repository.findWithoutStreet(city.getSymbol(), normalized)
+        : repository.findOnStreet(city.getSymbol(), ulic, normalized);
+  }
+
+  private static String prefix(String code, int length) {
+    return code.substring(0, Math.min(length, code.length()));
   }
 
   /**
@@ -101,7 +128,8 @@ public class AddressVerificationService {
 
     // Building existence verification
     Boolean buildingExists = null;
-    if (tercCode != null && simcCode != null && houseNumber != null) {
+    boolean unknownStreet = street == null && parsed.streetType() != null;
+    if (tercCode != null && simcCode != null && houseNumber != null && !unknownStreet) {
       try {
         Map<String, Boolean> verifyResult = verifyAddressExists(tercCode, simcCode, ulicCode, List.of(houseNumber));
         buildingExists = verifyResult.getOrDefault(houseNumber, false);
@@ -116,7 +144,9 @@ public class AddressVerificationService {
     } else if (city == null) {
       status = "NOT_FOUND";
     } else {
-      status = street != null && houseNumber != null ? "SUCCESS" : "PARTIAL";
+      // a confirmed address without a street is complete: many localities have house numbers only
+      boolean complete = street != null ? houseNumber != null : Boolean.TRUE.equals(buildingExists);
+      status = complete ? "SUCCESS" : "PARTIAL";
     }
 
     return AddressParseResult.builder()

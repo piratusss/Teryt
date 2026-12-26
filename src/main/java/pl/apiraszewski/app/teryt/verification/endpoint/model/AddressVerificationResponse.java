@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 public class AddressVerificationResponse {
 
     private String houseNo;
-    private boolean exists;
+    /** {@code null} when the addresses of this voivodeship were not imported, so nothing was checked. */
+    private Boolean exists;
 
 }

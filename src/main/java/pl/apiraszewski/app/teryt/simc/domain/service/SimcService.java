@@ -32,6 +32,9 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class SimcService {
 
+  private static final Set<String> CITY_DISTRICT_KINDS = Set.of("95", "98");
+  private static final String CITY_KIND = "96";
+
   private final SimcRepository repository;
   private final SimcYearRepository simcYearRepository;
 
@@ -111,6 +114,24 @@ public class SimcService {
    */
   public List<SimcEntity> findCityDistricts(final Collection<String> districtCodes, final Optional<Year> year) {
     return repository.findCityDistricts(districtCodes, getYear(year));
+  }
+
+  /**
+   * Finds a locality in the current SIMC register by its symbol.
+   */
+  public Optional<SimcEntity> findCurrentBySymbol(final String symbol) {
+    return repository.findFirstBySymbolAndYearToIsNull(symbol);
+  }
+
+  /**
+   * Returns the city of a city district or delegation (rm 95 and 98), any other locality unchanged.
+   */
+  public SimcEntity cityOf(final SimcEntity place) {
+    if (!CITY_DISTRICT_KINDS.contains(place.getRm())) {
+      return place;
+    }
+    return repository.findFirstByVoivodeshipAndDistrictAndRmAndYearToIsNull(place.getVoivodeship(), place.getDistrict(), CITY_KIND)
+        .orElse(place);
   }
 
   private Set<SimcDetails> getConvertedCitySet(final Set<SimcEntity> cityEntities, final boolean basic) {

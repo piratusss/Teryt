@@ -38,6 +38,10 @@ public interface SimcRepository extends JpaRepository<SimcEntity, UUID> {
 
     Set<SimcEntity> findByCode(String code);
 
+    Optional<SimcEntity> findFirstBySymbolAndYearToIsNull(String symbol);
+
+    Optional<SimcEntity> findFirstByVoivodeshipAndDistrictAndRmAndYearToIsNull(String voivodeship, String district, String rm);
+
     @Query("SELECT s FROM simc s WHERE s.symbol = :symbol AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
     Optional<SimcEntity> findBySymbolAndYear(@Param("symbol") String symbol, @Param("year") Year year);
 
