@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 /**
  * Domain service for performing territorial and locality searches with resolved hierarchical paths.
@@ -153,22 +154,33 @@ public class SearchService {
     List<TercEntity> tercMatches = Collections.emptyList();
     if ("ALL".equals(searchType) || "TERC".equals(searchType)) {
       tercMatches = tercService.autocompleteByName(phrase.trim(), yearOptional, maxLimit);
-      for (TercEntity t : tercMatches) {
-        TercCode code = t.getCode();
-        codesToResolve.add(code.voivodeship());
-        code.district().ifPresent(codesToResolve::add);
-      }
     }
 
     List<SimcEntity> simcMatches = Collections.emptyList();
     if ("ALL".equals(searchType) || "SIMC".equals(searchType)) {
       simcMatches = simcService.autocompleteByName(phrase.trim(), yearOptional, maxLimit);
-      for (SimcEntity s : simcMatches) {
-        TercCode code = new TercCode(s.getCode());
-        codesToResolve.add(code.voivodeship());
-        code.district().ifPresent(codesToResolve::add);
-        codesToResolve.add(code);
-      }
+    }
+
+    List<UlicEntity> ulicMatches = Collections.emptyList();
+    if ("ALL".equals(searchType) || "ULIC".equals(searchType)) {
+      ulicMatches = ulicService.autocompleteByName(phrase.trim(), yearOptional, maxLimit);
+    }
+
+    int[] shares = shareLimit(maxLimit, tercMatches.size(), simcMatches.size(), ulicMatches.size());
+    tercMatches = tercMatches.subList(0, shares[0]);
+    simcMatches = simcMatches.subList(0, shares[1]);
+    ulicMatches = ulicMatches.subList(0, shares[2]);
+
+    for (TercEntity t : tercMatches) {
+      TercCode code = t.getCode();
+      codesToResolve.add(code.voivodeship());
+      code.district().ifPresent(codesToResolve::add);
+    }
+    for (SimcEntity s : simcMatches) {
+      TercCode code = new TercCode(s.getCode());
+      codesToResolve.add(code.voivodeship());
+      code.district().ifPresent(codesToResolve::add);
+      codesToResolve.add(code);
     }
 
     Map<String, String> namesMap = tercService.getNamesByTercCodes(codesToResolve, yearOptional);
@@ -203,26 +215,36 @@ public class SearchService {
           .build());
     }
 
-    if ("ALL".equals(searchType) || "ULIC".equals(searchType)) {
-      List<UlicEntity> ulicMatches = ulicService.autocompleteByName(phrase.trim(), yearOptional, maxLimit);
-      for (UlicEntity u : ulicMatches) {
-        String streetName = (u.getType() != null ? u.getType() + " " : "") + u.getName1() + (u.getName2() != null ? " " + u.getName2() : "");
-        items.add(AutocompleteItem.builder()
-            .id(u.getSymUl())
-            .type("STREET")
-            .label(streetName)
-            .sublabel("kod terc: " + u.getCode())
-            .tercCode(u.getCode())
-            .simcCode(u.getSym())
-            .ulicCode(u.getSymUl())
-            .build());
-      }
+    for (UlicEntity u : ulicMatches) {
+      String streetName = (u.getType() != null ? u.getType() + " " : "") + u.getName1() + (u.getName2() != null ? " " + u.getName2() : "");
+      items.add(AutocompleteItem.builder()
+          .id(u.getSymUl())
+          .type("STREET")
+          .label(streetName)
+          .sublabel("kod terc: " + u.getCode())
+          .tercCode(u.getCode())
+          .simcCode(u.getSym())
+          .ulicCode(u.getSymUl())
+          .build());
     }
 
-    if (items.size() > maxLimit) {
-      return items.subList(0, maxLimit);
-    }
     return items;
+  }
+
+  /**
+   * Splits the limit evenly between registers, so none of them can hide the others. Places that a register cannot fill
+   * go to the remaining ones.
+   */
+  private static int[] shareLimit(int limit, int... available) {
+    int[] shares = new int[available.length];
+    int left = Math.min(limit, IntStream.of(available).sum());
+    for (int i = 0; left > 0; i = (i + 1) % available.length) {
+      if (shares[i] < available[i]) {
+        shares[i]++;
+        left--;
+      }
+    }
+    return shares;
   }
 
   private String buildSublabel(String voi, String pow, String gmi) {

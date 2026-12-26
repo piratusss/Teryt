@@ -5,20 +5,27 @@ import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.apiraszewski.app.teryt.search.domain.model.SearchItem;
 import pl.apiraszewski.app.teryt.simc.domain.model.SimcDetails;
+import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
 import pl.apiraszewski.app.teryt.simc.domain.service.SimcService;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
+import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
 import pl.apiraszewski.app.teryt.terc.domain.model.enums.TercLevel;
 import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
+import pl.apiraszewski.app.teryt.ulic.domain.model.entity.UlicEntity;
 
 import java.time.Year;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -107,6 +114,55 @@ class SearchServiceTest {
     // Then
     assertThat(result).isNotNull();
     assertThat(result).isEmpty();
+  }
+
+  @ParameterizedTest(name = "limit {3}: {0} TERC, {1} SIMC, {2} ULIC")
+  @CsvSource({
+      "10, 10, 10, 10, 4, 3, 3",
+      "10, 1,  0,  10, 9, 1, 0",
+      "0,  10, 2,  10, 0, 8, 2",
+      "10, 10, 10, 2,  1, 1, 0",
+      "2,  1,  1,  10, 2, 1, 1"
+  })
+  void shouldShareAutocompleteLimitBetweenRegisters(int terc, int simc, int ulic, int limit, int units, int cities, int streets) {
+    when(tercService.autocompleteByName(eq("wa"), any(), eq(limit))).thenReturn(repeat(limit, terc, SearchServiceTest::unit));
+    when(simcService.autocompleteByName(eq("wa"), any(), eq(limit))).thenReturn(repeat(limit, simc, SearchServiceTest::city));
+    when(ulicService.autocompleteByName(eq("wa"), any(), eq(limit))).thenReturn(repeat(limit, ulic, SearchServiceTest::street));
+
+    var result = searchService.autocomplete("wa", Optional.empty(), limit, "ALL");
+
+    assertThat(result.stream().filter(item -> item.ulicCode() != null)).hasSize(streets);
+    assertThat(result.stream().filter(item -> item.simcCode() != null && item.ulicCode() == null)).hasSize(cities);
+    assertThat(result.stream().filter(item -> item.simcCode() == null)).hasSize(units);
+  }
+
+  private static <T> List<T> repeat(int limit, int count, Supplier<T> item) {
+    return Stream.generate(item).limit(Math.min(limit, count)).toList();
+  }
+
+  private static TercEntity unit() {
+    TercEntity unit = new TercEntity();
+    unit.setCode(new TercCode("1465011"));
+    unit.setName("Warszawa");
+    unit.setType(TercLevel.COMMUNE_AS_CAPITAL.getName());
+    return unit;
+  }
+
+  private static SimcEntity city() {
+    SimcEntity city = new SimcEntity();
+    city.setCode("1465011");
+    city.setSymbol("0918123");
+    city.setName("Warszawa");
+    return city;
+  }
+
+  private static UlicEntity street() {
+    UlicEntity street = new UlicEntity();
+    street.setCode("1465108");
+    street.setSym("0919810");
+    street.setSymUl("23418");
+    street.setName1("Warecka");
+    return street;
   }
 
   @Test
