@@ -30,6 +30,9 @@ public interface SimcRepository extends JpaRepository<SimcEntity, UUID> {
     @Query("SELECT s FROM simc s WHERE s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
     Set<SimcEntity> findActiveByYear(@Param("year") Year year);
 
+    @Query("SELECT s FROM simc s WHERE s.yearTo = :year")
+    List<SimcEntity> findByYearTo(@Param("year") Year year);
+
     @Query("SELECT s FROM simc s WHERE s.yearFrom = :year")
     Set<SimcEntity> findByYearFrom(@Param("year") Year year);
 

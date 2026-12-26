@@ -121,9 +121,7 @@ public class UlicImportService {
       ulicRepository.deleteAll(currentYearEntities);
 
       Year prevYear = Year.of(targetYear.getValue() - 1);
-      List<UlicEntity> closedEntities = ulicRepository.findAll().stream()
-          .filter(e -> Objects.equals(e.getYearTo(), prevYear))
-          .collect(Collectors.toList());
+      List<UlicEntity> closedEntities = ulicRepository.findByYearTo(prevYear);
       for (UlicEntity closed : closedEntities) {
         closed.setYearTo(null);
       }

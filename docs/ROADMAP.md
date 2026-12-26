@@ -120,7 +120,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 |---|---|---|---|---|
 | P3-1 | Testy importu SIMC i ULIC (pierwszy import, delta, powtórka, błędny plik) oraz parsera adresów. Testy dla P1-1, P1-2 i P2-2–P2-4 powstają razem z poprawkami. Gotowe: błędny plik, błąd przy commicie, starszy rocznik i cache oraz parser adresów (`address-parse-cases.json`, `AddressParserTestIT`). | JaCoCo | M | 🔄 |
 | P3-2 | Wspólny mechanizm importu dla SIMC i ULIC. Klasy są niemal identyczne, więc każdą poprawkę trzeba dziś robić dwa razy. Robić po P3-1. | kod | M | ⬜ |
-| P3-3 | Ponowny import wczytuje całą tabelę przez `findAll()` (`SimcImportService.java:116` i odpowiednik w ULIC). Dodać `findByYearTo`, jak w TERC. | kod | S | ⬜ |
+| P3-3 | Zrobione: ponowny import SIMC i ULIC wczytuje tylko rekordy zamknięte w poprzednim roku (`findByYearTo`), a nie całą tabelę. | kod | S | ✅ |
 | P3-4 | Import granic: drugi import kończy się błędem unikalności, brak jednostki powoduje `NullPointerException`, a operacja zapisu jest pod `GET`. Zmienić na `POST` i upsert. Zmienia kontrakt API. | test / kod | M | ⬜ |
 | P3-5 | `GET /distance` zwraca `NaN` dla części identycznych punktów (24 z 1000). Ograniczyć argument `acos` do [-1, 1], dodać walidację współrzędnych i brakujący `return` w `GeoCodingController.java:106`. | test | S | ⬜ |
 | P3-6 | Nominatim: domyślny e-mail to `contact@teryt.gov.pl`, czyli adres w cudzej domenie rządowej, a `User-Agent` podaje wersję 1.3.0. Wymagać konfiguracji, brać wersję z builda, dodać cache i limit zapytań. | kod | S | ⬜ |

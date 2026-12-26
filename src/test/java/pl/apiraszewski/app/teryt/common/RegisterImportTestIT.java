@@ -215,6 +215,29 @@ class RegisterImportTestIT extends BaseIT {
     assertEquals(List.of(priorYear + "-2049", "2050-"), jdbcTemplate.queryForList(versions, String.class, "90002"));
   }
 
+  @ParameterizedTest
+  @EnumSource(AsyncRegister.class)
+  @Transactional
+  void reimportOfTheSameYearReopensRecordsClosedByIt(AsyncRegister register) throws Exception {
+    Integer priorYear = jdbcTemplate.queryForObject("SELECT MAX(year) FROM " + register.table + "_year", Integer.class);
+    jdbcTemplate.update(register.insertSql.replace("2050)", priorYear + ")"));
+
+    importSync(register, register.csv.replace("Testow", "Zmienion"));
+    importSync(register, register.csv);
+
+    String key = register == AsyncRegister.SIMC ? "symbol" : "sym";
+    assertEquals(List.of(priorYear + "-"), jdbcTemplate.queryForList("SELECT year_from || '-' || COALESCE(year_to::text, '') FROM "
+        + register.table + " WHERE " + key + " = '9000001'", String.class));
+  }
+
+  private void importSync(AsyncRegister register, String csv) throws IOException {
+    if (register == AsyncRegister.SIMC) {
+      simcImportService.importSimc(new StringReader(csv));
+    } else {
+      ulicImportService.importUlic(new StringReader(csv));
+    }
+  }
+
   private ImportJobInfo importAsync(AsyncRegister register, String csv) throws Exception {
     UUID jobId = jobTracker.createJob(register.name()).getJobId();
     byte[] bytes = csv.getBytes(StandardCharsets.UTF_8);

@@ -122,9 +122,7 @@ public class SimcImportService {
       simcRepository.deleteAll(currentYearEntities);
 
       Year prevYear = Year.of(targetYear.getValue() - 1);
-      List<SimcEntity> closedEntities = simcRepository.findAll().stream()
-          .filter(e -> Objects.equals(e.getYearTo(), prevYear))
-          .collect(Collectors.toList());
+      List<SimcEntity> closedEntities = simcRepository.findByYearTo(prevYear);
       for (SimcEntity closed : closedEntities) {
         closed.setYearTo(null);
       }
