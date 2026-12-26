@@ -11,6 +11,7 @@ import pl.apiraszewski.app.teryt.border.endpoint.model.BorderResponse;
 import pl.apiraszewski.app.teryt.border.endpoint.model.BorderListResponse;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -45,6 +46,24 @@ class BorderControllerTestIT extends BaseIT {
     Assertions.assertNotNull(borderResponse);
     Assertions.assertNotNull(borderResponse.getProperties());
     Assertions.assertNotNull(borderResponse.getGeometry());
+  }
+
+  @Test
+  void borderGeometryShouldBeReturnedAsGeoJson() throws Exception {
+    mockMvc.perform(get("/v1/border/1815"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.geometry.type").value("Polygon"))
+        .andExpect(jsonPath("$.geometry.coordinates[0][0][0]").isNumber())
+        .andExpect(jsonPath("$.geometry.coordinates[0][0][1]").isNumber())
+        .andExpect(jsonPath("$.geometry.nodeType").doesNotExist());
+  }
+
+  @Test
+  void borderListGeometryShouldBeReturnedAsGeoJson() throws Exception {
+    mockMvc.perform(get("/v1/border/voivodeships/02/districts"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.features[0].geometry.type").isString())
+        .andExpect(jsonPath("$.features[0].geometry.coordinates[0][0]").isArray());
   }
 
   @Test()

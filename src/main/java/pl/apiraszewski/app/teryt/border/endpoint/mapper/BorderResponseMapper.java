@@ -42,7 +42,8 @@ public class BorderResponseMapper {
   public BorderResponse mapBorderToBorderListResponse(Border border) {
     BorderResponse borderResponse = new BorderResponse();
     JsonNode sourceObject = objectMapper.readTree(border.getGeometry());
-    borderResponse.setGeometry(sourceObject);
+    // Plain Map: Spring MVC writes responses with Jackson 3, which serializes a Jackson 2 JsonNode as a bean
+    borderResponse.setGeometry(objectMapper.convertValue(sourceObject, Map.class));
     TercDetails byTercCode = tercService.getByTercCode(border.getTercCode(), Optional.empty());
     String wojId = byTercCode != null ? byTercCode.code().voivodeshipPart().trim() : "";
     String powId = byTercCode != null ? byTercCode.code().districtPart().trim() : "";

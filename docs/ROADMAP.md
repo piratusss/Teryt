@@ -10,7 +10,7 @@ Stan na 2026-12-25, wersja 1.5.0, commit `45d36a7`. Dokument powstał po przegl�
 |---|---|---|---|
 | 0 | Przegląd i konfiguracja pracy z Claude Code | 3/3 | ✅ Zakończony |
 | 1 | Integralność danych i ochrona publicznego API | 4/4 | ✅ Zakończony |
-| 2 | Błędy funkcjonalne | 5/8 | 🔄 W toku |
+| 2 | Błędy funkcjonalne | 6/9 | 🔄 W toku |
 | 3 | Testy, wydajność i porządki | 1/12 | 🔄 W toku |
 | 4 | Nowe i aktualne dane | 0/5 | ⬜ Do zrobienia |
 
@@ -111,6 +111,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P2-6 | Po imporcie zostają nieaktualne cache: `tercTree` i `autocomplete` zawsze, a `simcCities` i `ulicStreets` przy imporcie asynchronicznym. Stare dane są widoczne do 10 minut. | kod | Zrobione: `AfterCommitCacheEvictor` czyści zależne cache po zatwierdzeniu transakcji. | S | ✅ |
 | P2-7 | Autouzupełnianie dla typu `ALL` pokazuje tylko TERC, gdy zapełni on limit (`SearchService.java:215`). Dla „wa”, „no” i „ko” nie było ani jednej miejscowości czy ulicy. | test | Dzielić limit między rejestry lub sortować wspólnie według trafności. | S | ⬜ |
 | P2-8 | Po przekroczeniu 45 s wywołanie LLM działa dalej i zużywa tokeny, mimo `cancel-running-future: true` (`SpatialAiOrchestrator.java:347`). `CompletableFuture.cancel` nie przerywa wątku. | test mechanizmu | Użyć `llmCallExecutor.submit(...)`, którego `Future` przerywa wątek, i ustawić limity czasu klienta HTTP. | S | ⬜ |
+| P2-9 | `/v1/border/**` zwracało w polu `geometry` opis obiektu `JsonNode` (`"array":false,...`) zamiast GeoJSON, więc mapa nie miała czego narysować. | test | Zrobione: `BorderResponseMapper` przekazuje geometrię jako `Map`, bo Spring MVC zapisuje odpowiedzi Jacksonem 3, a `JsonNode` pochodził z Jacksona 2. Testy treści odpowiedzi: `BorderControllerTestIT`. | S | ✅ |
 
 ## Etap 3: testy, wydajność i porządki
 
