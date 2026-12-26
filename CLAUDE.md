@@ -27,7 +27,6 @@ There is no separate lint step. CI (`.github/workflows/ci.yml`) runs only `./mvn
 
 - `src/main/resources/db/data/` and `src/main/resources/border/` hold SQL and GeoJSON files of up to ~60 MB. Exclude them (and `src/test/resources/db/testdata/`) from searches, and never read them whole.
 - `db/testdata` is not a full mirror of `db/data`: it has no 2024 TERC/SIMC/ULIC imports, so do not assume local query results match what integration tests see.
-- `cloudbuild.yaml` is out of date (JDK 17 image, `teryt-1.0.0.jar`); do not use it as a reference for the build.
 
 ## Releases and docs
 

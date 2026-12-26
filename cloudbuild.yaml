@@ -1,14 +1,6 @@
+# Builds the application image. The JDK and the Maven build are defined in the Dockerfile, tests run in GitHub Actions.
 steps:
-  - name: maven:3-openjdk-17
-    entrypoint: mvn
-    args: [ "--version" ]
-  - name: maven:3-openjdk-17
-    entrypoint: mvn
-    args: ["test"]
-  - name: maven:3-openjdk-17
-    entrypoint: mvn
-    args: ["package", "-Dmaven.test.skip=true"]
   - name: gcr.io/cloud-builders/docker
-    args: ["build", "-t", "europe-central2-docker.pkg.dev/$PROJECT_ID/docker/teryt", "--build-arg=JAR_FILE=target/teryt-1.0.0.jar", "."]
+    args: ["build", "-t", "europe-central2-docker.pkg.dev/$PROJECT_ID/docker/teryt", "."]
+timeout: 1800s
 images: ["europe-central2-docker.pkg.dev/$PROJECT_ID/docker/teryt"]
-# [END cloudbuild_maven]
