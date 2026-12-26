@@ -125,7 +125,7 @@ class SpatialAiOrchestratorTest {
     when(tercSpatialRepository.findUnitDetails("1465011", Year.now().getValue())).thenReturn(Optional.of(
         new TercUnitSpatialInfo(
             "1465011", "Warszawa", "gmina miejska", TercSpatialLevel.COMMUNE,
-            "mazowieckie", "Warszawa", 52.2297, 21.0122, 517.24
+            "mazowieckie", "Warszawa", 52.2297, 21.0122, 517.24, null
         )
     ));
 
@@ -140,6 +140,41 @@ class SpatialAiOrchestratorTest {
     assertTrue(result.answer().contains("52.229700"));
     assertTrue(result.latencyMs() >= 0);
     verifyNoInteractions(chatModel);
+  }
+
+  @Test
+  void finOpsFastPathShouldShowPopulation() {
+    when(tercYearRepository.existsById(any(Year.class))).thenReturn(true);
+    when(tercSpatialRepository.findUnitDetails("1465011", Year.now().getValue())).thenReturn(Optional.of(warszawaWithPopulation()));
+
+    SpatialAiQueryResult result = orchestrator.query("1465011");
+
+    assertTrue(result.answer().endsWith("Powierzchnia: 517.20 km². Ludność: 1 866 729."), result.answer());
+  }
+
+  @Test
+  void llmPathShouldAllowSevenDigitPopulationReturnedByTool() {
+    when(tercYearRepository.existsById(any(Year.class))).thenReturn(true);
+    when(tercSpatialRepository.findUnitDetails("1465011", Year.now().getValue())).thenReturn(Optional.of(warszawaWithPopulation()));
+    when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+    when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
+      ToolCallingChatOptions options = (ToolCallingChatOptions) invocation.<Prompt>getArgument(0).getOptions();
+      options.getToolCallbacks().stream()
+          .filter(cb -> cb.getToolDefinition().name().equals("getUnitDetails"))
+          .findFirst().orElseThrow()
+          .call("{\"tercCode\":\"1465011\"}");
+      return new ChatResponse(List.of(new Generation(new AssistantMessage("Warszawa (1465011) ma 1866729 mieszkańców."))));
+    });
+
+    SpatialAiQueryResult result = orchestrator.query("Ilu mieszkańców ma Warszawa?");
+
+    assertEquals("Warszawa (1465011) ma 1866729 mieszkańców.", result.answer());
+    assertEquals(List.of("1465011"), result.referencedTercCodes());
+  }
+
+  private static TercUnitSpatialInfo warszawaWithPopulation() {
+    return new TercUnitSpatialInfo("1465011", "Warszawa", "gmina miejska", TercSpatialLevel.COMMUNE,
+        "mazowieckie", "Warszawa", 52.2297, 21.0122, 517.2, 1_866_729);
   }
 
   @Test
@@ -342,7 +377,7 @@ class SpatialAiOrchestratorTest {
     when(tercSpatialRepository.findUnitDetails("1465011", Year.now().getValue())).thenReturn(Optional.of(
         new TercUnitSpatialInfo(
             "1465011", "Warszawa", "gmina miejska", TercSpatialLevel.COMMUNE,
-            "mazowieckie", "Warszawa", 52.2297, 21.0122, 517.24
+            "mazowieckie", "Warszawa", 52.2297, 21.0122, 517.24, null
         )
     ));
     when(tercSpatialRepository.findUnitDetails("9999999", Year.now().getValue())).thenReturn(Optional.empty());
@@ -452,7 +487,7 @@ class SpatialAiOrchestratorTest {
     when(tercSpatialRepository.findUnitDetails("1465011", Year.now().getValue())).thenReturn(Optional.of(
         new TercUnitSpatialInfo(
             "1465011", "Warszawa", "gmina miejska", TercSpatialLevel.COMMUNE,
-            "mazowieckie", "Warszawa", 52.2297, 21.0122, 517.24
+            "mazowieckie", "Warszawa", 52.2297, 21.0122, 517.24, null
         )
     ));
 
@@ -696,7 +731,7 @@ class SpatialAiOrchestratorTest {
     when(tercSpatialRepository.findUnitDetails("1465011", Year.now().getValue())).thenReturn(Optional.of(
         new TercUnitSpatialInfo(
             "1465011", "Warszawa", "gmina miejska", TercSpatialLevel.COMMUNE,
-            "mazowieckie", "Warszawa", 52.2297, 21.0122, 517.24
+            "mazowieckie", "Warszawa", 52.2297, 21.0122, 517.24, null
         )
     ));
     SpatialAiQueryResult fastPathResult = resilientOrchestrator.query("1465011");

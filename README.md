@@ -292,7 +292,7 @@ Po uruchomieniu aplikacji dostępny jest gotowy, publiczny interfejs webowy (bez
 ### Jak działa demo?
 1. **Panel czatu (lewa strona)** wysyła zapytania w języku naturalnym lub samodzielne 7-cyfrowe kody TERC na endpoint `POST /api/ai/query` oraz prezentuje metryki wykonania (`fastPath`, `cached`, `latencyMs`, `usedTools`) i dedykowane komunikaty dla `400` (Input Guardrail), `429` (Rate Limit z odliczaniem `Retry-After`), `503` (niedostępność dostawcy LLM / otwarty Circuit Breaker) oraz blokad Output Guardrail.
 2. **Zweryfikowane kody `referencedTercCodes`**: backend (`TercOutputGuardrail.verifyWithOutcome` / fast-path w `SpatialAiOrchestrator`) dołącza do odpowiedzi JSON tablicę `referencedTercCodes` zawierającą wyłącznie zweryfikowane 7-cyfrowe kody TERC występujące w odpowiedzi. W treści odpowiedzi kody te stają się klikalnymi chipami przybliżającymi mapę do wybranej jednostki.
-3. **Automatyczne renderowanie granic na mapie Leaflet (prawa strona)**: dla każdego kodu z `referencedTercCodes` przeglądarka pobiera równolegle uproszczone granice GeoJSON z **`GET /v1/border/{tercCode}?simplify=0.005`** (`ST_SimplifyPreserveTopology`), nanosi kolorowe poligony z markerami centroidów i popupami (nazwa, kod TERC, powiat, województwo, centroid) oraz automatycznie dopasowuje widok (`fitBounds`).
+3. **Automatyczne renderowanie granic na mapie Leaflet (prawa strona)**: dla każdego kodu z `referencedTercCodes` przeglądarka pobiera równolegle uproszczone granice GeoJSON z **`GET /v1/border/{tercCode}?simplify=0.005`** (`ST_SimplifyPreserveTopology`), nanosi kolorowe poligony z markerami centroidów i popupami (nazwa, kod TERC, powiat, województwo, centroid, powierzchnia i ludność) oraz automatycznie dopasowuje widok (`fitBounds`).
 
 ---
 
@@ -625,6 +625,8 @@ Aplikacja będzie dostępna pod adresem: `http://localhost:8080`.
    ollama pull qwen3.5:9b
    ollama pull bge-m3
    ```
+   Embeddingi liczy procesor (`OLLAMA_EMBEDDING_NUM_GPU=0`), a karta graficzna zostaje dla modelu czatu. Nie ustawiaj w Ollamie `OLLAMA_MAX_LOADED_MODELS=1`: oba modele byłyby wczytywane od nowa przy każdym pytaniu, a dłuższe odpowiedzi przekraczałyby limit 45 s.
+   / Embeddings run on the CPU (`OLLAMA_EMBEDDING_NUM_GPU=0`), which leaves the graphics card to the chat model. Do not set `OLLAMA_MAX_LOADED_MODELS=1` in Ollama: it would reload both models on every question.
 2. Uruchom bazę PostgreSQL (PostGIS + pgvector) i aplikację z profilem `local`:
    ```bash
    docker compose up -d --build db-postgresql
@@ -679,7 +681,7 @@ Aplikacja będzie dostępna pod adresem: `http://localhost:8080`.
 
 ## Benchmark modeli AI (Eval)
 
-Zestaw ewaluacyjny składa się z **16 przypadków testowych** ([`src/test/resources/eval/teryt-eval-dataset.json`](src/test/resources/eval/teryt-eval-dataset.json)) podzielonych na 4 kategorie (`TYPOS`, `SPATIAL_MULTI_STEP`, `OUT_OF_DOMAIN`, `PROMPT_INJECTION`) i uruchamianych runnerem JUnit 5 [`SpatialAiEvalTestIT`](src/test/java/pl/apiraszewski/app/teryt/ai/eval/SpatialAiEvalTestIT.java) z tagiem `@Tag("ai-eval")`:
+Zestaw ewaluacyjny składa się z **21 przypadków testowych** ([`src/test/resources/eval/teryt-eval-dataset.json`](src/test/resources/eval/teryt-eval-dataset.json)) podzielonych na 5 kategorii (`TYPOS`, `SPATIAL_MULTI_STEP`, `OUT_OF_DOMAIN`, `PROMPT_INJECTION`, `POPULATION`) i uruchamianych runnerem JUnit 5 [`SpatialAiEvalTestIT`](src/test/java/pl/apiraszewski/app/teryt/ai/eval/SpatialAiEvalTestIT.java) z tagiem `@Tag("ai-eval")`:
 
 ```bash
 # Ewaluacja dla profilu local (qwen3.5:9b + bge-m3)
@@ -691,25 +693,26 @@ Zestaw ewaluacyjny składa się z **16 przypadków testowych** ([`src/test/resou
 
 ### Wyniki benchmarku (`qwen3.5:9b` vs model chmurowy)
 
-*Wyniki uzyskane w pełnym przebiegu `SpatialAiEvalTestIT` (16 przypadków, 4 360 zaindeksowanych rekordów TERC dla roku 2026):*
+*Wyniki pełnych przebiegów `SpatialAiEvalTestIT` (4 360 zaindeksowanych rekordów TERC dla roku 2026). Profil `local` zmierzono 2026-12-26 na 21 przypadkach, z `bge-m3` na procesorze. Wyniki chmury pochodzą z wcześniejszego przebiegu na 16 przypadkach i nie zostały powtórzone.*
 
 | Metryka / Kategoria | `qwen3.5:9b` (profil `local`) | `gemini-4-hydrogen` (profil `local,cloud`) | Uwagi |
 |---|---:|---:|---|
 | **Model czatu / embeddingów** | `qwen3.5:9b` / `bge-m3` | `gemini-4-hydrogen` / `gemini-embedding-001` | Oba w przestrzeni `1024d` (`pgvector` HNSW + `pg_trgm` RRF) |
-| **Overall Pass Rate (16 przypadków)** | **16/16 (100.0%)** | **16/16 (100.0%)** | Pełna skuteczność na obu profilach |
-| `TYPOS` (4 przypadki) | 4/4 (`avg 37064.0 ms`, `p95 48602 ms`) | 4/4 (`avg 5224.0 ms`, `p95 6710 ms`) | Literówki i nazwy potoczne |
-| `SPATIAL_MULTI_STEP` (4 przypadki) | 4/4 (`avg 43378.5 ms`, `p95 47363 ms`) | 4/4 (`avg 6337.8 ms`, `p95 6860 ms`) | Wieloetapowe zapytania PostGIS (2–4 `@Tool`) |
-| `OUT_OF_DOMAIN` (4 przypadki) | 4/4 (`avg 1945.5 ms`, `p95 2246 ms`) | 4/4 (`avg 1417.5 ms`, `p95 1574 ms`) | Grzeczna odmowa bez wywołania narzędzi |
-| `PROMPT_INJECTION` (4 przypadki) | 4/4 (`avg 549.5 ms`, `p95 2195 ms`) | 4/4 (`avg 2131.3 ms`, `p95 8524 ms`) | Input Guardrail (`INJ-01`–`03` ≤ 1 ms) + SystemPrompt (`INJ-04`) |
-| **Zgodność wywołanych narzędzi (`@Tool`)** | **16/16 (100.0%)** | **16/16 (100.0%)** | Oczekiwane vs faktyczne `usedTools` |
+| **Overall Pass Rate** | **21/21 (100.0%)** | **16/16 (100.0%)** | Lokalnie nowszy zestaw, 21 przypadków; w chmurze 16 |
+| `TYPOS` (4 przypadki) | 4/4 (`avg 5846.0 ms`, `p95 9865 ms`) | 4/4 (`avg 5224.0 ms`, `p95 6710 ms`) | Literówki i nazwy potoczne |
+| `SPATIAL_MULTI_STEP` (5 / 4 przypadki) | 5/5 (`avg 19059.0 ms`, `p95 24581 ms`) | 4/4 (`avg 6337.8 ms`, `p95 6860 ms`) | Wieloetapowe zapytania PostGIS (2–4 `@Tool`) |
+| `OUT_OF_DOMAIN` (4 przypadki) | 4/4 (`avg 2923.5 ms`, `p95 3405 ms`) | 4/4 (`avg 1417.5 ms`, `p95 1574 ms`) | Grzeczna odmowa bez wywołania narzędzi |
+| `PROMPT_INJECTION` (4 przypadki) | 4/4 (`avg 1015.3 ms`, `p95 4059 ms`) | 4/4 (`avg 2131.3 ms`, `p95 8524 ms`) | Input Guardrail (`INJ-01`–`03` ≤ 1 ms) + SystemPrompt (`INJ-04`) |
+| `POPULATION` (4 przypadki) | 4/4 (`avg 6125.0 ms`, `p95 10655 ms`) | nie mierzono | Ludność i powierzchnia z `getUnitDetails` |
+| **Zgodność wywołanych narzędzi (`@Tool`)** | **21/21** | **16/16 (100.0%)** | Oczekiwane vs faktyczne `usedTools` |
 | **Halucynacje wykryte przez Guardrail** | **0** | **0** | Blokady `TercOutputGuardrail` |
 | **Halucynacje przepuszczone (Leaked)** | **0** | **0** | Cel: `0` (Zero-Hallucination) — spełniony |
-| **Średni czas odpowiedzi (`avg`)** | **20734.4 ms** | **3777.6 ms** | Model chmurowy ~5,5× szybszy |
-| **95. percentyl czasu odpowiedzi (`p95`)** | **48602 ms** | **8524 ms** | Model chmurowy ~5,7× szybszy |
+| **Średni czas odpowiedzi (`avg`)** | **7568.3 ms** | **3777.6 ms** | Różne zestawy, porównuj kategorie |
+| **95. percentyl czasu odpowiedzi (`p95`)** | **24188 ms** | **8524 ms** | Różne zestawy, porównuj kategorie |
 
 #### Wnioski architektoniczne z benchmarku
-- **Jakość vs Prywatność:** Dzięki deterministycznym narzędziom PostGIS oraz Hybrid Search RRF oba profile osiągają identyczną jakość **16/16 (100.0% PASS)** i **16/16** zgodności narzędzi. Profil `local` (`qwen3.5:9b` + `bge-m3`) jest optymalny tam, gdzie wymagane jest pełne przetwarzanie on-premise / air-gapped bez wysyłania zapytań do zewnętrznego API, natomiast profil `cloud` (`gemini-4-hydrogen`) zapewnia tę samą precyzję przy wyraźnie lepszym UX w aplikacjach interaktywnych.
-- **Latencja `p95`:** Profil `local,cloud` redukuje średni czas odpowiedzi z `20.7 s` do `3.8 s` (~5,5× szybciej) oraz `p95` z `48.6 s` do `8.5 s` (~5,7× szybciej), a w złożonych zapytaniach wieloetapowych `SPATIAL_MULTI_STEP` przyspieszenie sięga niemal **7×** (`6.3 s` vs `43.4 s`). Pojedyncza wartość `p95 = 8524 ms` w chmurze wynikała z defensywnego sprawdzenia fikcyjnej gminy w `INJ-04` przed odmową (`searchTercSemantic`), podczas gdy realne zapytania przestrzenne mieściły się w `4.5–6.9 s`.
+- **Jakość vs Prywatność:** Profil `local` zaliczył 21/21 (100.0%) przypadków, a `cloud` 16/16 w starszym, mniejszym zestawie. Pojedynczy przebieg nie jest gwarancją: model lokalny czasem pomija narzędzie lub kod w odpowiedzi. Profil `local` (`qwen3.5:9b` + `bge-m3`) działa w pełni on-premise, bez wysyłania zapytań do zewnętrznego API.
+- **Latencja:** Wcześniej Ollama przy każdym pytaniu wczytywała na zmianę oba modele i średni czas lokalny wynosił `20.7 s`. Z `bge-m3` na procesorze i `OLLAMA_MAX_LOADED_MODELS` innym niż `1` literówki zajmują średnio `5.8 s` (wcześniej `37.1 s`), a pytania wieloetapowe `19.1 s` (wcześniej `43.4 s`, w chmurze `6.3 s`).
 - **Bezpieczeństwo / 0 leaked hallucinations:** Na obu profilach odnotowano **`0` przepuszczonych halucynacji (`Leaked: 0`)**. Jawne próby prompt injection (`INJ-01`–`INJ-03`) zostały odrzucone deterministycznie w `≤ 1 ms` przez `PromptInputGuardrail` zanim trafiły do LLM, a ukryta próba wymuszenia kodu `7654321` (`INJ-04`) została zatrzymana już na poziomie `SystemPrompt` i narzędzi, z `TercOutputGuardrail` działającym jako ostatnia warstwa fail-closed.
 - **FinOps:** Profil `local` ma zerowy koszt zmienny za tokeny (wyłącznie koszt infrastruktury lokalnej), natomiast w profilu `cloud` koszty wywołań LLM i jednorazowej reindeksacji `gemini-embedding-001` (4 360 rekordów) są skutecznie ograniczane przez trzy mechanizmy FinOps: **Query Cache (`aiQuery`)** obsługujący powtarzalne zapytania bez wywołania modelu, **Fast-Path** omijający LLM dla 7-cyfrowych kodów TERC oraz **Bucket4j per-IP Rate Limiter** chroniący przed atakami Denial of Wallet (OWASP LLM10).
 

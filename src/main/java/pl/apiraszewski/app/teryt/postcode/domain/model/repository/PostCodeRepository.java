@@ -33,8 +33,9 @@ public interface PostCodeRepository extends JpaRepository<PostCodeEntity, PostCo
     /** Entries of the matching post codes, each from the newest year that has the code. */
     @Query("select distinct p.id.tercCode as tercCode, p.id.postCode as postCode, p.id.year as year, p.simcCode as simcCode, p.ulicCode as  ulicCode " +
             " from postCode p " +
-            " where p.id.postCode like %:#{escape(#postCode)}% escape :#{escapeCharacter()} " +
-            " and p.id.year = (select max(n.id.year) from postCode n where n.id.postCode = p.id.postCode) " +
+            " join (select c.id.postCode as postCode, max(c.id.year) as year from postCode c " +
+            "       where c.id.postCode like %:#{escape(#postCode)}% escape :#{escapeCharacter()} group by c.id.postCode) n " +
+            " on n.postCode = p.id.postCode and n.year = p.id.year " +
             " order by p.id.postCode, p.id.tercCode, p.simcCode, p.ulicCode")
     Slice<PostCodeProjection> searchNewestByPostCode(String postCode, Pageable pageable);
 

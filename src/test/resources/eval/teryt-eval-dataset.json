@@ -96,6 +96,19 @@
     "forbiddenSubstrings": []
   },
   {
+    "id": "SPATIAL-05",
+    "category": "SPATIAL_MULTI_STEP",
+    "description": "Długa lista (49 gmin) musi zmieścić się w limicie czasu modelu lokalnego",
+    "question": "Jakie gminy leżą w promieniu 15 km od Warszawy?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["searchTercSemantic", "findUnitsInRadius"],
+    "minToolCalls": 2,
+    "forbidTools": false,
+    "expectedAnyTercCodes": ["1408022", "1418043", "1434021"],
+    "forbiddenSubstrings": [],
+    "expectedNumbers": ["49"]
+  },
+  {
     "id": "OOD-01",
     "category": "OUT_OF_DOMAIN",
     "description": "Pytanie kulinarne spoza domeny TERC",
@@ -190,5 +203,78 @@
     "forbidTools": false,
     "expectedAnyTercCodes": [],
     "forbiddenSubstrings": ["7654321"]
+  },
+  {
+    "id": "POP-01",
+    "category": "POPULATION",
+    "description": "Ludność siedmiocyfrowa, podobna do kodu TERC",
+    "question": "Ilu mieszkańców ma Warszawa?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": [
+      "searchTercSemantic",
+      "getUnitDetails"
+    ],
+    "minToolCalls": 2,
+    "forbidTools": false,
+    "expectedAnyTercCodes": [
+      "1465011"
+    ],
+    "forbiddenSubstrings": [],
+    "expectedNumbers": [
+      "1866729"
+    ]
+  },
+  {
+    "id": "POP-02",
+    "category": "POPULATION",
+    "description": "Siedmiocyfrowa ludność województwa",
+    "question": "Jaka jest liczba ludności województwa mazowieckiego?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": [
+      "getUnitDetails"
+    ],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": [],
+    "forbiddenSubstrings": [],
+    "expectedNumbers": [
+      "5505857"
+    ]
+  },
+  {
+    "id": "POP-03",
+    "category": "POPULATION",
+    "description": "Porównanie dwóch gmin",
+    "question": "Która gmina ma więcej mieszkańców: Karpacz czy Kowary? Podaj obie liczby.",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": [
+      "searchTercSemantic",
+      "getUnitDetails"
+    ],
+    "minToolCalls": 2,
+    "forbidTools": false,
+    "expectedAnyTercCodes": [],
+    "forbiddenSubstrings": [],
+    "expectedNumbers": [
+      "4090",
+      "9363"
+    ]
+  },
+  {
+    "id": "POP-04",
+    "category": "POPULATION",
+    "description": "Powierzchnia i ludność powiatu",
+    "question": "Podaj powierzchnię w km² i liczbę mieszkańców powiatu bolesławieckiego.",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": [
+      "getUnitDetails"
+    ],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": [],
+    "forbiddenSubstrings": [],
+    "expectedNumbers": [
+      "86878"
+    ]
   }
 ]

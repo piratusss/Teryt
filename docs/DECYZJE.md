@@ -22,9 +22,7 @@ Zmiany są tylko w lokalnym `master`. Zmieniają API: `exists` może mieć warto
 
 Dane i endpoint są gotowe, ale asystent ich nie zna. `TercOutputGuardrail` blokuje każdą siedmiocyfrową liczbę, której nie zwróciło narzędzie jako kod TERC. Ludność Warszawy (`1866729`) i województw ma 7 cyfr, więc poprawna odpowiedź byłaby zablokowana.
 
-- **A (propozycja):** dodać ludność do `getUnitDetails` i dopuścić w odpowiedzi także dokładnie te liczby ludności, które narzędzie zwróciło w tym samym zapytaniu. Nie trafiałyby do `referencedTercCodes`. Osłabienie strażnika jest małe, ale wymaga zmiany ADR-003 i testów na żywym modelu.
-- B: podawać asystentowi ludność w tysiącach (`1866,7 tys.`). Strażnik zostaje bez zmian, liczba jest mniej dokładna.
-- C: zostawić ludność tylko w REST.
+**Decyzja (2026-12-26):** dodać ludność do `getUnitDetails` i dopuścić w odpowiedzi dokładnie te liczby ludności, które zwróciło narzędzie. Zrobione, opisane w ADR-003.
 
 ## 5. Warunki użycia danych GUS
 
@@ -36,5 +34,6 @@ Dane i endpoint są gotowe, ale asystent ich nie zna. `TercOutputGuardrail` blok
 
 Przy nagrywaniu demo pytania trwały 32–56 s, a z domyślnym `AI_LLM_TIMEOUT=45s` pierwsze trzy skończyły się błędem 503. Pomiar pokazał przyczynę: Ollama na tym komputerze trzyma w pamięci karty tylko jeden model. Wyszukiwanie wczytuje `bge-m3` (10 s), a potem trzeba ponownie wczytać `qwen3.5:9b` (19 s).
 
-- **A (propozycja):** w profilu `local` uruchamiać `bge-m3` na procesorze, żeby `qwen3.5:9b` zostawał na karcie. Do sprawdzenia: czas reindeksacji 4360 jednostek i czas zapytań.
-- B: podnieść limit lokalnie, np. `AI_LLM_TIMEOUT=120s`. Działa od razu, ale odpowiedzi dalej są wolne.
+**Decyzja (2026-12-26):** `bge-m3` na procesorze. Zrobione (`OLLAMA_EMBEDDING_NUM_GPU`, domyślnie `0` w profilu `local`).
+
+Samo to nie wystarczyło, bo w ustawieniach Windows było `OLLAMA_MAX_LOADED_MODELS=1`. Za zgodą zmienione na `2`. Powrót: ustawić zmienną użytkownika na `1` i uruchomić Ollamę ponownie.

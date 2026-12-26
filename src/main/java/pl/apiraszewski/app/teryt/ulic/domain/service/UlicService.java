@@ -85,7 +85,7 @@ public class UlicService {
     if (codes.isEmpty()) {
       return Map.of();
     }
-    return repository.findOneByEachCode(codes, getYear(year).getValue()).stream()
+    return repository.findOneByEachCode(codes.stream().distinct().toArray(String[]::new), getYear(year).getValue()).stream()
         .collect(Collectors.toMap(UlicEntity::getSymUl, street -> street.toUlicDetails().getFullName()));
   }
 

@@ -41,6 +41,8 @@ public class TercSpatialTools {
   public static final int SEMANTIC_TOP_K = 5;
   public static final double MAX_RADIUS_KM = 100.0;
   public static final int MAX_RESULTS_LIMIT = 50;
+  /** Units that the model should write out; the tool still returns up to {@link #MAX_RESULTS_LIMIT}. */
+  public static final int MAX_LISTED_UNITS = 20;
   public static final int MAX_QUERY_LENGTH = 500;
 
   private final EmbeddingModel embeddingModel;
@@ -94,11 +96,12 @@ public class TercSpatialTools {
   @Tool(
       name = "getUnitDetails",
       description = "Pobiera pełne, oficjalne dane jednostki TERC (kod TERC, nazwa, typ, szczebel administracyjny, powiat, województwo) "
-          + "oraz jej dane przestrzenne wyliczone przez PostGIS: współrzędne środka geometrycznego (centroidLat, centroidLon w WGS84) "
-          + "i powierzchnię w km² (areaKm2). Nie zwraca surowych geometrii WKB/GeoJSON."
+          + "oraz współrzędne środka geometrycznego (centroidLat, centroidLon w WGS84), powierzchnię w km² (areaKm2, dane GUGiK) "
+          + "i liczbę mieszkańców (population, dane GUS; null oznacza brak danych). Nie zwraca surowych geometrii WKB/GeoJSON."
   )
   public TercUnitDetailsDto getUnitDetails(
-      @ToolParam(description = "Kod TERC jednostki terytorialnej: 2 cyfry dla województwa (np. '14'), 4 cyfry dla powiatu (np. '1465', '0201'), 7 cyfr dla gminy (np. '1465011', '0201011').")
+      @ToolParam(description = "Kod TERC jednostki terytorialnej: 2 cyfry dla województwa (np. '14'), 4 cyfry dla powiatu (np. '1465', '0201'), 7 cyfr dla gminy (np. '1465011', '0201011')."
+          + " Kod musi pochodzić z wyniku searchTercSemantic lub od użytkownika, nigdy z pamięci ani z przykładu.")
       String tercCode
   ) {
     int year = resolveLatestYear();
@@ -113,7 +116,8 @@ public class TercSpatialTools {
         info.district(),
         info.centroidLat(),
         info.centroidLon(),
-        info.areaKm2()
+        info.areaKm2(),
+        info.population()
     );
   }
 
@@ -124,7 +128,8 @@ public class TercSpatialTools {
           + "Obowiązują twarde limity bezpieczeństwa: promień radiusKm musi być z przedziału (0, 100.0] km, a liczba wyników jest ograniczona do maksymalnie 50 (LIMIT 50)."
   )
   public TercUnitsInRadiusDto findUnitsInRadius(
-      @ToolParam(description = "Kod TERC jednostki referencyjnej (2 cyfry dla województwa, 4 dla powiatu, 7 dla gminy, np. '1465011').")
+      @ToolParam(description = "Kod TERC jednostki referencyjnej (2 cyfry dla województwa, 4 dla powiatu, 7 dla gminy, np. '1465011')."
+          + " Kod musi pochodzić z wyniku searchTercSemantic lub od użytkownika, nigdy z pamięci ani z przykładu.")
       String tercCode,
       @ToolParam(description = "Promień wyszukiwania w kilometrach — wartość dodatnia, maksymalnie 100.0 km.")
       double radiusKm
@@ -165,7 +170,8 @@ public class TercSpatialTools {
         radiusKm,
         MAX_RESULTS_LIMIT,
         units.size(),
-        units
+        units,
+        longListNote(units.size())
     );
   }
 
@@ -176,7 +182,8 @@ public class TercSpatialTools {
           + "sąsiednie gminy dla gminy). Zwraca lekką listę sąsiadów bez surowych geometrii."
   )
   public TercAdjacentUnitsDto findAdjacentUnits(
-      @ToolParam(description = "Kod TERC jednostki, dla której szukamy bezpośrednich sąsiadów tego samego szczebla (2, 4 lub 7 cyfr, np. '14', '1465', '0201011').")
+      @ToolParam(description = "Kod TERC jednostki, dla której szukamy bezpośrednich sąsiadów tego samego szczebla (2, 4 lub 7 cyfr, np. '14', '1465', '0201011')."
+          + " Kod musi pochodzić z wyniku searchTercSemantic lub od użytkownika, nigdy z pamięci ani z przykładu.")
       String tercCode
   ) {
     int year = resolveLatestYear();
@@ -210,6 +217,14 @@ public class TercSpatialTools {
         units.size(),
         units
     );
+  }
+
+  private static String longListNote(int count) {
+    if (count <= MAX_LISTED_UNITS) {
+      return null;
+    }
+    return "W odpowiedzi wymień TYLKO " + MAX_LISTED_UNITS + " pierwszych jednostek (najbliższych), każdą w jednej linii: nazwa (kod TERC), odległość. "
+        + "Napisz, że wszystkich jest " + (count == MAX_RESULTS_LIMIT ? "co najmniej " : "") + count + ". Nie wypisuj pozostałych.";
   }
 
   private void validateRadiusKm(double radiusKm) {

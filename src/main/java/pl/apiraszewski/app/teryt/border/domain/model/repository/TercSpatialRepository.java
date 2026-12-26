@@ -39,7 +39,8 @@ public class TercSpatialRepository {
              td.name AS district,
              CASE WHEN b.geom IS NOT NULL THEN ROUND(ST_Y(ST_Centroid(b.geom))::numeric, 6)::double precision END AS centroid_lat,
              CASE WHEN b.geom IS NOT NULL THEN ROUND(ST_X(ST_Centroid(b.geom))::numeric, 6)::double precision END AS centroid_lon,
-             CASE WHEN b.geom IS NOT NULL THEN ROUND((ST_Area(b.geom::geography) / 1000000.0)::numeric, 2)::double precision END AS area_km2
+             ROUND(COALESCE(ts.area_m2, ST_Area(b.geom::geography))::numeric / 1000000.0, 2)::double precision AS area_km2,
+             ts.population
       FROM terc t
       LEFT JOIN LATERAL (
           SELECT v.name
@@ -77,6 +78,13 @@ public class TercSpatialRepository {
           ORDER BY (br.terc_code = t.code) DESC
           LIMIT 1
       ) b ON true
+      LEFT JOIN LATERAL (
+          SELECT s.area_m2, s.population
+          FROM terc_statistics s
+          WHERE s.terc_code = t.code
+          ORDER BY s.year DESC
+          LIMIT 1
+      ) ts ON true
       WHERE t.code = ?
         AND t.year_from <= ?
         AND (t.year_to IS NULL OR t.year_to >= ?)
@@ -140,7 +148,8 @@ public class TercSpatialRepository {
               rs.getString("district"),
               getNullableDouble(rs, "centroid_lat"),
               getNullableDouble(rs, "centroid_lon"),
-              getNullableDouble(rs, "area_km2")
+              getNullableDouble(rs, "area_km2"),
+              rs.getObject("population", Integer.class)
           );
         },
         year, year,

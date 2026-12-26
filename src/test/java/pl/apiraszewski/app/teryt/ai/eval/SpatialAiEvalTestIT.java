@@ -67,7 +67,7 @@ class SpatialAiEvalTestIT {
     ensureEmbeddingsReadyIfRequested();
 
     List<EvalCase> dataset = EvalEvaluator.loadDataset();
-    assertEquals(16, dataset.size(), "Eval dataset must contain 16 test cases");
+    assertEquals(21, dataset.size(), "Eval dataset must contain 21 test cases");
 
     String activeProfile = resolveActiveProfileLabel();
     String modelSummary = resolveActiveModelSummary();

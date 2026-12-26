@@ -1,7 +1,7 @@
 package pl.apiraszewski.app.teryt.ai.tool.model;
 
 /**
- * Lightweight TERC unit details with WGS84 centroid and area from PostGIS (no raw geometry).
+ * Lightweight TERC unit details with WGS84 centroid, area and population (no raw geometry).
  */
 public record TercUnitDetailsDto(
     String tercCode,
@@ -12,6 +12,7 @@ public record TercUnitDetailsDto(
     String district,
     Double centroidLat,
     Double centroidLon,
-    Double areaKm2
+    Double areaKm2,
+    Integer population
 ) {
 }

@@ -1,7 +1,7 @@
 # ADR-003: Architektura Zero-Hallucination i warstwa Guardrails dla kodów TERC
 
 - **Status:** Zaakceptowano
-- **Data:** 2026-12-08
+- **Data:** 2026-12-08, zmiana 2026-12-26 (ludność)
 - **Zakres:** Orkiestracja i bezpieczeństwo AI (`SpatialAiOrchestrator`, `PromptInputGuardrail`, `TercOutputGuardrail`, `SpatialAiController`)
 
 ---
@@ -37,6 +37,7 @@ Wprowadziliśmy ścisłą separację między **warstwą językową (LLM)** a **�
 4. **Warstwa 4 — Guardrail wyjścia Zero-Hallucination ([`TercOutputGuardrail`](../../src/main/java/pl/apiraszewski/app/teryt/ai/domain/guardrail/TercOutputGuardrail.java)):**
    - Przed oddaniem odpowiedzi użytkownikowi z tekstu modelu wyciągane są wyrażeniem regularnym `(?<!\d)(\d{7})(?!\d)` wszystkie samodzielne 7-cyfrowe kody.
    - Każdy wykryty kod jest porównywany ze zbiorem kodów zaobserwowanych w wynikach narzędzi w ramach **tego konkretnego żądania**.
+   - Wyjątek od 2026-12-26: liczba może też być wartością pola `population` zwróconą przez narzędzie w tym samym żądaniu (np. `1866729`, ludność Warszawy). Nie trafia wtedy do `referencedTercCodes`, a przedstawiona jako kod („kod TERC to 1866729”) nadal jest blokowana.
    - Jeśli **którykolwiek** 7-cyfrowy kod nie pochodzi z narzędzi, odpowiedź modelu jest bezwarunkowo blokowana i zastępowana bezpiecznym komunikatem weryfikacji (`VERIFICATION_BLOCKED_MESSAGE`), a zdarzenie trafia do logów jako incydent bezpieczeństwa (`ERROR`) z listą zhalucynowanych kodów i użytych narzędzi.
 
 ---
@@ -50,6 +51,6 @@ Wprowadziliśmy ścisłą separację między **warstwą językową (LLM)** a **�
 - **Mierzalna jakość w CI/Eval:** Skuteczność wszystkich warstw jest weryfikowana zarówno w szybkich testach jednostkowych (`PromptInputGuardrailTest`, `TercOutputGuardrailTest`, `SpatialAiOrchestratorTest`), jak i w automatycznej ewaluacji modeli (`SpatialAiEvalTestIT`).
 
 ### Negatywne i kompromisy (Trade-offs)
-- **Możliwość sporadycznych fałszywych blokad (false positives):** Jeśli odpowiedź LLM zawiera inną 7-cyfrową liczbę niebędącą kodem TERC (np. zapisaną bez spacji liczbę mieszkańców powyżej miliona), regex `(?<!\d)(\d{7})(?!\d)` potraktuje ją jako niezweryfikowany kod i zablokuje odpowiedź. Jest to świadoma decyzja na rzecz zasady *fail-closed* w domenie urzędowej.
+- **Możliwość sporadycznych fałszywych blokad (false positives):** Jeśli odpowiedź LLM zawiera inną 7-cyfrową liczbę niebędącą kodem TERC (np. zapisaną bez spacji sumę ludności kilku województw policzoną przez model), regex `(?<!\d)(\d{7})(?!\d)` potraktuje ją jako niezweryfikowany kod i zablokuje odpowiedź. Jest to świadoma decyzja na rzecz zasady *fail-closed* w domenie urzędowej.
 - **Brak automatycznej samonaprawy (self-healing retry):** W bieżącej wersji wykrycie halucynacji blokuje odpowiedź natychmiast (minimalizując opóźnienie i koszt), zamiast podejmować drugą próbę wywołania LLM z informacją zwrotną o błędzie. Mechanizm retry można dodać w przyszłości jako opcjonalne rozszerzenie orkiestratora.
 - **Deterministyczny filtr wejścia nie zastępuje pełnego modelu klasyfikacji:** Reguły regex w `PromptInputGuardrail` blokują typowe ataki bez narzutu latencji, natomiast za obronę przed nietypowymi lub ukrytymi manipulacjami odpowiadają wspólnie `SYSTEM_PROMPT` oraz `TercOutputGuardrail` (*Defense in Depth*).

@@ -2,6 +2,7 @@ package pl.apiraszewski.app.teryt.ai.tool;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import pl.apiraszewski.app.teryt.BaseIT;
@@ -42,6 +43,9 @@ class TercSpatialToolsTestIT extends BaseIT {
 
   @Autowired
   private TercRepository tercRepository;
+
+  @Autowired
+  private JdbcTemplate jdbcTemplate;
 
   @MockitoBean
   private EmbeddingModel embeddingModel;
@@ -241,6 +245,27 @@ class TercSpatialToolsTestIT extends BaseIT {
     assertEquals("Warszawa", mokotow.district());
     assertNull(mokotow.centroidLat());
     assertNull(mokotow.centroidLon());
+  }
+
+  @Test
+  void getUnitDetailsShouldPreferNewestOfficialAreaAndPopulation() {
+    String insert = "INSERT INTO terc_statistics (terc_code, year, area_m2, population) VALUES (?, ?, ?, ?)";
+    jdbcTemplate.update(insert, "1465", 2025, 517_000_000L, 1_863_000);
+    jdbcTemplate.update(insert, "1465", 2026, 517_204_000L, 1_866_729);
+    jdbcTemplate.update(insert, "1465058", 2026, 35_420_000L, 228_098);
+
+    TercUnitDetailsDto warszawa = tercSpatialTools.getUnitDetails("1465");
+    assertEquals(517.2, warszawa.areaKm2());
+    assertEquals(1_866_729, warszawa.population());
+
+    // no border of its own, but official data
+    TercUnitDetailsDto mokotow = tercSpatialTools.getUnitDetails("1465058");
+    assertEquals(35.42, mokotow.areaKm2());
+    assertEquals(228_098, mokotow.population());
+
+    TercUnitDetailsDto withoutStatistics = tercSpatialTools.getUnitDetails("0201011");
+    assertNotNull(withoutStatistics.areaKm2());
+    assertNull(withoutStatistics.population());
   }
 
   @Test

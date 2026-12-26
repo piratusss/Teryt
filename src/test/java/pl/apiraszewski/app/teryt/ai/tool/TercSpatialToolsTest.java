@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -152,7 +153,7 @@ class TercSpatialToolsTest {
         "Warszawa",
         52.237049,
         21.017532,
-        517.24
+        517.24, 1_866_729
     );
     when(tercSpatialRepository.findUnitDetails("1465011", 2024)).thenReturn(Optional.of(info));
 
@@ -167,6 +168,7 @@ class TercSpatialToolsTest {
     assertEquals(52.237049, details.centroidLat());
     assertEquals(21.017532, details.centroidLon());
     assertEquals(517.24, details.areaKm2());
+    assertEquals(1_866_729, details.population());
   }
 
   @Test
@@ -213,7 +215,7 @@ class TercSpatialToolsTest {
     stubLatestYear(2024);
     TercUnitSpatialInfo source = new TercUnitSpatialInfo(
         "1465011", "Warszawa", "gmina miejska, miasto stołeczne", TercSpatialLevel.COMMUNE,
-        "mazowieckie", "Warszawa", 52.23, 21.01, 517.24
+        "mazowieckie", "Warszawa", 52.23, 21.01, 517.24, null
     );
     when(tercSpatialRepository.findUnitDetails("1465011", 2024)).thenReturn(Optional.of(source));
 
@@ -240,7 +242,22 @@ class TercSpatialToolsTest {
     assertEquals(50, result.maxLimit());
     assertEquals(50, result.count());
     assertEquals(50, result.units().size());
+    assertTrue(result.note().contains("TYLKO 20 pierwszych"), result.note());
+    assertTrue(result.note().contains("co najmniej 50"), result.note());
     verify(tercSpatialRepository).findUnitsInRadius("1465011", TercSpatialLevel.COMMUNE, 2024, 100_000.0, 50);
+  }
+
+  @Test
+  void findUnitsInRadiusShouldLimitTheAnswerOnlyForLongLists() {
+    stubLatestYear(2024);
+    when(tercSpatialRepository.findUnitDetails("0206011", 2024)).thenReturn(Optional.of(new TercUnitSpatialInfo(
+        "0206011", "Karpacz", "gmina miejska", TercSpatialLevel.COMMUNE, "dolnośląskie", "karkonoski", 50.77, 15.75, 37.99, null)));
+    TercNearbyUnitInfo unit = new TercNearbyUnitInfo("0206021", "Kowary", "gmina miejska", "dolnośląskie", "karkonoski", 0.0);
+    when(tercSpatialRepository.findUnitsInRadius("0206011", TercSpatialLevel.COMMUNE, 2024, 10_000.0, 50))
+        .thenReturn(java.util.Collections.nCopies(20, unit), java.util.Collections.nCopies(21, unit));
+
+    assertNull(tools.findUnitsInRadius("0206011", 10.0).note());
+    assertTrue(tools.findUnitsInRadius("0206011", 10.0).note().contains("wszystkich jest 21."));
   }
 
   @Test
@@ -248,7 +265,7 @@ class TercSpatialToolsTest {
     stubLatestYear(2024);
     TercUnitSpatialInfo dzielnica = new TercUnitSpatialInfo(
         "1465058", "Mokotów", "dzielnica", TercSpatialLevel.COMMUNE,
-        "mazowieckie", "Warszawa", null, null, null
+        "mazowieckie", "Warszawa", null, null, null, null
     );
     when(tercSpatialRepository.findUnitDetails("1465058", 2024)).thenReturn(Optional.of(dzielnica));
 
@@ -266,7 +283,7 @@ class TercSpatialToolsTest {
     stubLatestYear(2024);
     TercUnitSpatialInfo mazowieckie = new TercUnitSpatialInfo(
         "14", "MAZOWIECKIE", "województwo", TercSpatialLevel.VOIVODESHIP,
-        "mazowieckie", null, 52.35, 21.05, 35558.0
+        "mazowieckie", null, 52.35, 21.05, 35558.0, null
     );
     when(tercSpatialRepository.findUnitDetails("14     ", 2024)).thenReturn(Optional.of(mazowieckie));
 
@@ -292,7 +309,7 @@ class TercSpatialToolsTest {
     stubLatestYear(2024);
     TercUnitSpatialInfo dzielnica = new TercUnitSpatialInfo(
         "1465058", "Mokotów", "dzielnica", TercSpatialLevel.COMMUNE,
-        "mazowieckie", "Warszawa", null, null, null
+        "mazowieckie", "Warszawa", null, null, null, null
     );
     when(tercSpatialRepository.findUnitDetails("1465058", 2024)).thenReturn(Optional.of(dzielnica));
 

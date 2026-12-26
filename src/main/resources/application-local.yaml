@@ -46,3 +46,7 @@ spring:
       embedding:
         model: ${OLLAMA_EMBEDDING_MODEL:bge-m3}
 
+ollama:
+  # 0 = embeddings on the processor, so the chat model stays on the graphics card; empty = Ollama decides.
+  # Ollama must be allowed to keep both models loaded (OLLAMA_MAX_LOADED_MODELS other than 1).
+  embedding-num-gpu: ${OLLAMA_EMBEDDING_NUM_GPU:0}

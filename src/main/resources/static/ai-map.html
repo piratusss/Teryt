@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TERYT Spatial AI — Interaktywna Mapa TERC</title>
+  <link rel="icon" href="data:," />
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -794,6 +795,7 @@
       let isQueryInFlight = false;
       let borderRenderToken = 0;
       const borderCache = new Map(); // tercCode -> BorderResponse JSON
+      const statisticsCache = new Map();
 
       // Initialize Leaflet Map centered on Poland
       const map = L.map('map', {
@@ -804,7 +806,7 @@
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 18,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> | Dane: GUS, GUGiK'
       }).addTo(map);
 
       const bordersLayerGroup = L.featureGroup().addTo(map);
@@ -1052,7 +1054,32 @@
         setMapStatus('Polska · Brak zaznaczonych jednostek', false, false);
       }
 
-      function buildPopupHtml(properties, fallbackCode) {
+      // Area and population are an extra: a failed request only leaves them out of the popup
+      async function fetchStatistics(tercCode) {
+        if (!statisticsCache.has(tercCode)) {
+          const response = await fetch(`/v1/terc/${encodeURIComponent(tercCode)}/statistics`, {
+            headers: { 'Accept': 'application/json' }
+          });
+          if (!response.ok && response.status !== 404) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          statisticsCache.set(tercCode, response.ok ? await response.json() : null);
+        }
+        return statisticsCache.get(tercCode);
+      }
+
+      function bindUnitPopup(target, properties, code) {
+        target.bindPopup(buildPopupHtml(properties, code));
+        target.on('popupopen', async (event) => {
+          try {
+            event.popup.setContent(buildPopupHtml(properties, code, await fetchStatistics(code)));
+          } catch (_) {
+            // the popup already shows the basic data
+          }
+        });
+      }
+
+      function buildPopupHtml(properties, fallbackCode, statistics = null) {
         const name = properties.tercName || `Jednostka ${fallbackCode}`;
         const code = properties.tercCode || fallbackCode;
         const parts = [];
@@ -1064,6 +1091,12 @@
         }
         if (properties.centroid && Number.isFinite(properties.centroid.lat) && Number.isFinite(properties.centroid.lon)) {
           parts.push(`Centroid: ${properties.centroid.lat.toFixed(5)}, ${properties.centroid.lon.toFixed(5)}`);
+        }
+        if (statistics && Number.isFinite(statistics.areaKm2)) {
+          parts.push(`Powierzchnia: <strong>${statistics.areaKm2.toLocaleString('pl-PL')} km²</strong>`);
+        }
+        if (statistics && Number.isFinite(statistics.population)) {
+          parts.push(`Ludność: <strong>${statistics.population.toLocaleString('pl-PL')}</strong>`);
         }
         return `
           <div class="popup-title">${escapeHtml(name)}</div>
@@ -1125,7 +1158,7 @@
           const geoJsonLayer = L.geoJSON(feature, {
             style: () => baseStyle,
             onEachFeature: (_feat, layer) => {
-              layer.bindPopup(buildPopupHtml(props, code));
+              bindUnitPopup(layer, props, code);
               layer.on('mouseover', () => {
                 layer.setStyle({ weight: 4, fillOpacity: 0.4 });
                 if (layer.bringToFront) layer.bringToFront();
@@ -1159,9 +1192,8 @@
               popupAnchor: [0, -10]
             });
 
-            const marker = L.marker(markerLatLng, { icon: markerIcon })
-              .bindPopup(buildPopupHtml(props, code))
-              .addTo(markersLayerGroup);
+            const marker = L.marker(markerLatLng, { icon: markerIcon }).addTo(markersLayerGroup);
+            bindUnitPopup(marker, props, code);
 
             markerByTercCode.set(code, { marker, layer: geoJsonLayer });
           }

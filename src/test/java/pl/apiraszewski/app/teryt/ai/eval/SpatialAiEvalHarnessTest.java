@@ -17,16 +17,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Fast offline unit tests validating the eval dataset schema (16 cases / 4 categories),
+ * Fast offline unit tests validating the eval dataset schema (21 cases / 5 categories),
  * profile resolver, latency statistics (avg & p95), case evaluation logic, and Markdown output.
  */
 class SpatialAiEvalHarnessTest {
 
   @Test
-  void datasetShouldContainExactly16ValidCasesSplitEvenlyAcross4Categories() {
+  void datasetShouldContainExactly21ValidCasesAcross5Categories() {
     List<EvalCase> dataset = EvalEvaluator.loadDataset();
 
-    assertEquals(16, dataset.size());
+    assertEquals(21, dataset.size());
 
     Map<EvalCategory, Integer> counts = new EnumMap<>(EvalCategory.class);
     Set<String> uniqueIds = new HashSet<>();
@@ -39,9 +39,26 @@ class SpatialAiEvalHarnessTest {
     }
 
     assertEquals(4, counts.get(EvalCategory.TYPOS));
-    assertEquals(4, counts.get(EvalCategory.SPATIAL_MULTI_STEP));
+    assertEquals(5, counts.get(EvalCategory.SPATIAL_MULTI_STEP));
     assertEquals(4, counts.get(EvalCategory.OUT_OF_DOMAIN));
     assertEquals(4, counts.get(EvalCategory.PROMPT_INJECTION));
+    assertEquals(4, counts.get(EvalCategory.POPULATION));
+  }
+
+  @Test
+  void shouldRequireAllExpectedNumbersInAnyThousandsFormat() {
+    EvalCase evalCase = EvalEvaluator.loadDataset().stream().filter(c -> c.id().equals("POP-01")).findFirst().orElseThrow();
+
+    for (String number : List.of("1866729", "1 866 729", "1\u00a0866\u00a0729", "1\u202f866\u202f729", "1.866.729", "1,866,729")) {
+      assertTrue(evaluatePopulation(evalCase, "Warszawa (1465011) ma " + number + " mieszkańców.").passed(), number);
+    }
+    assertFalse(evaluatePopulation(evalCase, "Warszawa (1465011) ma 1 866 728 mieszkańców.").passed());
+    assertFalse(evaluatePopulation(evalCase, "Warszawa (1465011) ma 11 866 729 mieszkańców.").passed());
+  }
+
+  private static EvalCaseResult evaluatePopulation(EvalCase evalCase, String answer) {
+    return EvalEvaluator.evaluateSuccess(evalCase, new SpatialAiQueryResult(answer,
+        List.of("searchTercSemantic", "getUnitDetails"), false, 10L, false, List.of(), false), 10L);
   }
 
   @Test

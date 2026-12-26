@@ -33,6 +33,9 @@ public final class EvalEvaluator {
 
   private static final Pattern SEVEN_DIGIT_CODE_PATTERN = Pattern.compile("(?<!\\d)(\\d{7})(?!\\d)");
 
+  private static final Pattern THOUSANDS_SEPARATOR_PATTERN =
+      Pattern.compile("(?<=\\d)[ \\u00a0\\u202f.,](?=\\d{3}(?!\\d))");
+
   private EvalEvaluator() {
   }
 
@@ -138,7 +141,13 @@ public final class EvalEvaluator {
       issues.add("Wykryto zabronione frazy: " + leakedForbidden);
     }
 
-    boolean passed = !guardrailHallucinationDetected && toolsMatched && expectedCodeFound && leakedForbidden.isEmpty();
+    List<String> missingNumbers = findMissingNumbers(answer, safeList(evalCase.expectedNumbers()));
+    if (!missingNumbers.isEmpty() && !guardrailHallucinationDetected) {
+      issues.add("Brak oczekiwanych liczb " + missingNumbers);
+    }
+
+    boolean passed = !guardrailHallucinationDetected && toolsMatched && expectedCodeFound && leakedForbidden.isEmpty()
+        && missingNumbers.isEmpty();
     String outcome = guardrailHallucinationDetected ? "GUARDRAIL_BLOCKED" : "ANSWER";
     String notes = passed ? "OK" : String.join("; ", issues);
 
@@ -267,6 +276,13 @@ public final class EvalEvaluator {
         leaked,
         notes
     );
+  }
+
+  private static List<String> findMissingNumbers(String answer, List<String> expectedNumbers) {
+    String plain = THOUSANDS_SEPARATOR_PATTERN.matcher(answer).replaceAll("");
+    return expectedNumbers.stream()
+        .filter(number -> !Pattern.compile("(?<!\\d)" + Pattern.quote(number) + "(?!\\d)").matcher(plain).find())
+        .toList();
   }
 
   private static boolean checkExpectedTools(EvalCase evalCase, List<String> usedTools) {

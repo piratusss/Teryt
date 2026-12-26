@@ -34,6 +34,18 @@ public class TercOutputGuardrail {
   private static final Pattern SEVEN_DIGIT_CODE_PATTERN =
       Pattern.compile("(?<!\\d)(\\d{7})(?!\\d)");
 
+  private static final Pattern TOOL_JSON_POPULATION_PATTERN =
+      Pattern.compile("\"population\"\\s*:\\s*(\\d+)");
+
+  /** Text right before a number that presents it as a code, e.g. "kod TERC gminy to ". */
+  private static final Pattern PRESENTED_AS_CODE_PATTERN = Pattern.compile(
+      "\\bkod\\p{L}*\\b(?![^\\d\\n]*(?:ludno|mieszka|populac))[^\\d\\n]*$",
+      Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+  /** The system prompt tells the model to write codes as "Name (code)", so a number alone in brackets is a code. */
+  private static final Pattern OPENING_BRACKET_BEFORE = Pattern.compile("[(\\[][*_`\\s]*$");
+  private static final Pattern CLOSING_BRACKET_AFTER = Pattern.compile("^[*_`\\s]*[)\\]]");
+
   private final SpatialAiMetrics spatialAiMetrics;
 
   public TercOutputGuardrail() {
@@ -60,6 +72,17 @@ public class TercOutputGuardrail {
       codes.add(matcher.group(1));
     }
     return codes;
+  }
+
+  /**
+   * Extracts numbers of inhabitants from JSON {@code population} fields emitted by {@code TercSpatialTools}.
+   */
+  public Set<String> extractPopulationsFromToolOutput(String toolOutput) {
+    Set<String> populations = new LinkedHashSet<>();
+    if (toolOutput != null) {
+      TOOL_JSON_POPULATION_PATTERN.matcher(toolOutput).results().forEach(match -> populations.add(match.group(1)));
+    }
+    return populations;
   }
 
   /**
@@ -96,21 +119,35 @@ public class TercOutputGuardrail {
       Set<String> observedTercCodes,
       List<String> usedTools
   ) {
+    return verifyWithOutcome(modelAnswer, observedTercCodes, Set.of(), usedTools);
+  }
+
+  /**
+   * As above, but a 7-digit number may also be one of {@code observedPopulations}, unless the answer presents it
+   * as a code. Populations are never reported as verified TERC codes.
+   */
+  public VerificationResult verifyWithOutcome(
+      String modelAnswer,
+      Set<String> observedTercCodes,
+      Set<String> observedPopulations,
+      List<String> usedTools
+  ) {
     if (modelAnswer == null || modelAnswer.isBlank()) {
       log.warn("OUTPUT GUARDRAIL: LLM returned an empty response. usedTools={}", usedTools);
       return new VerificationResult(EMPTY_MODEL_RESPONSE_MESSAGE, false, List.of());
     }
 
-    Set<String> citedCodes = extractSevenDigitCodes(modelAnswer);
-    if (citedCodes.isEmpty()) {
-      return new VerificationResult(modelAnswer.trim(), true, List.of());
-    }
-
     Set<String> allowed = observedTercCodes == null ? Set.of() : observedTercCodes;
+    Set<String> verifiedCodes = new LinkedHashSet<>();
     Set<String> hallucinatedCodes = new LinkedHashSet<>();
-    for (String code : citedCodes) {
-      if (!allowed.contains(code)) {
-        hallucinatedCodes.add(code);
+    Matcher matcher = SEVEN_DIGIT_CODE_PATTERN.matcher(modelAnswer);
+    while (matcher.find()) {
+      String number = matcher.group(1);
+      if (allowed.contains(number)) {
+        verifiedCodes.add(number);
+      } else if (!observedPopulations.contains(number)
+          || isPresentedAsCode(modelAnswer.substring(0, matcher.start()), modelAnswer.substring(matcher.end()))) {
+        hallucinatedCodes.add(number);
       }
     }
 
@@ -125,7 +162,12 @@ public class TercOutputGuardrail {
       return new VerificationResult(VERIFICATION_BLOCKED_MESSAGE, false, List.of());
     }
 
-    return new VerificationResult(modelAnswer.trim(), true, List.copyOf(citedCodes));
+    return new VerificationResult(modelAnswer.trim(), true, List.copyOf(verifiedCodes));
+  }
+
+  private static boolean isPresentedAsCode(String before, String after) {
+    return PRESENTED_AS_CODE_PATTERN.matcher(before).find()
+        || (OPENING_BRACKET_BEFORE.matcher(before).find() && CLOSING_BRACKET_AFTER.matcher(after).find());
   }
 
   /**
