@@ -37,7 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -344,7 +344,8 @@ public class SpatialAiOrchestrator {
   private ChatResponse executeWithTimeout(Supplier<ChatResponse> supplier) {
     try {
       return timeLimiter.executeFutureSupplier(
-          () -> CompletableFuture.supplyAsync(supplier, llmCallExecutor)
+          // cancelling a CompletableFuture would not interrupt the thread, so the LLM call would run on and use tokens
+          () -> llmCallExecutor.submit((Callable<ChatResponse>) supplier::get)
       );
     } catch (TimeoutException ex) {
       throw new LlmTimeoutException(

@@ -1,6 +1,11 @@
 spring:
   application:
     name: teryt
+  http:
+    clients:
+      # Safety net for hung connections to Ollama. AI queries stop earlier (ai.resilience.timeout), embedding batches may take minutes.
+      connect-timeout: ${AI_HTTP_CONNECT_TIMEOUT:5s}
+      read-timeout: ${AI_HTTP_READ_TIMEOUT:5m}
   jpa:
     open-in-view: false
   ai:

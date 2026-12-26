@@ -110,7 +110,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P2-5 | Tabela `buildings` była pusta, a API odpowiadało `buildingExists=false`, choć nic nie sprawdziło. | test | Zrobione razem z P4-2: weryfikacja działa na adresach PRG, a bez zaimportowanego województwa zwraca `null` (`AddressVerificationTestIT`). | S | ✅ |
 | P2-6 | Po imporcie zostają nieaktualne cache: `tercTree` i `autocomplete` zawsze, a `simcCities` i `ulicStreets` przy imporcie asynchronicznym. Stare dane są widoczne do 10 minut. | kod | Zrobione: `AfterCommitCacheEvictor` czyści zależne cache po zatwierdzeniu transakcji. | S | ✅ |
 | P2-7 | Autouzupełnianie dla typu `ALL` pokazywało tylko TERC, gdy zapełnił on limit. | test | Zrobione (`SearchServiceTest`): limit jest dzielony równo między TERC, SIMC i ULIC, a wolne miejsca przechodzą na pozostałe rejestry. | S | ✅ |
-| P2-8 | Po przekroczeniu 45 s wywołanie LLM działa dalej i zużywa tokeny, mimo `cancel-running-future: true` (`SpatialAiOrchestrator.java:347`). `CompletableFuture.cancel` nie przerywa wątku. | test mechanizmu | Użyć `llmCallExecutor.submit(...)`, którego `Future` przerywa wątek, i ustawić limity czasu klienta HTTP. | S | ⬜ |
+| P2-8 | Po przekroczeniu 45 s wywołanie LLM działało dalej i zużywało tokeny, bo `CompletableFuture.cancel` nie przerywa wątku. | test | Zrobione (`SpatialAiOrchestratorTest`): `ExecutorService.submit` przerywa wątek wywołania. Limity klienta HTTP: 45 s dla chmury (`AI_LLM_TIMEOUT`), 5 min dla Ollamy (`AI_HTTP_READ_TIMEOUT`), bo indeksowanie dużych partii trwa dłużej. | S | ✅ |
 | P2-9 | `/v1/border/**` zwracało w polu `geometry` opis obiektu `JsonNode` (`"array":false,...`) zamiast GeoJSON, więc mapa nie miała czego narysować. | test | Zrobione: `BorderResponseMapper` przekazuje geometrię jako `Map`, bo Spring MVC zapisuje odpowiedzi Jacksonem 3, a `JsonNode` pochodził z Jacksona 2. Testy treści odpowiedzi: `BorderControllerTestIT`. | S | ✅ |
 | P2-10 | Import ULIC z CSV uznawał niezmienione ulice za zmienione: migracje zapisują brak drugiej nazwy jako pusty tekst, a importer jako `NULL`. Dla rocznika 2026 chciał zapisać 521 536 rekordów zamiast 22 524 i zapełniłby historię fałszywymi zmianami. | test | Zrobione: `UlicImportService` traktuje obie wartości tak samo. Pełny import 2026 daje te same liczby rekordów co migracja SQL. Test: `RegisterImportTestIT`. | S | ✅ |
 
@@ -165,7 +165,7 @@ Uwagi:
 ## Gdzie wznowić prace (stan na 2026-12-26)
 
 - Zrobione: cały etap 1, P2-1–P2-6, P2-9, P2-10, P3-9, P3-11, P4-1 i P4-2. Po P4-2 przechodzi wszystkie 491 testów.
-- Następne: **P2-7** (autouzupełnianie `ALL`), potem **P2-8** (przerywanie wywołań LLM).
+- Następne: etap 3, zaczynając od P3-3 i P3-5–P3-7.
 - Zmiany z listy nie są jeszcze wydane; opisuje je sekcja `[Unreleased]` w `CHANGELOG.md`.
 
 ## Kolejność i zależności

@@ -48,7 +48,9 @@ import java.time.Duration;
 import java.time.Year;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -586,6 +588,27 @@ class SpatialAiOrchestratorTest {
         () -> timeoutOrchestrator.query("Jakie gminy leżą w pobliżu Gdańska?")
     );
     assertEquals(CircuitBreaker.State.OPEN, cb.getState());
+  }
+
+  @Test
+  void timedOutLlmCallShouldBeInterruptedSoItStopsUsingTokens() throws InterruptedException {
+    SpatialAiOrchestrator timeoutOrchestrator = newOrchestrator(
+        CircuitBreaker.ofDefaults(AiResilienceConfig.SPATIAL_AI_LLM_INSTANCE), Duration.ofMillis(100), true, null);
+    CountDownLatch interrupted = new CountDownLatch(1);
+
+    when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+    when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
+      try {
+        Thread.sleep(5_000L);
+      } catch (InterruptedException e) {
+        interrupted.countDown();
+        throw new IllegalStateException(e);
+      }
+      return new ChatResponse(List.of(new Generation(new AssistantMessage("Too late"))));
+    });
+
+    assertThrows(AiServiceUnavailableException.class, () -> timeoutOrchestrator.query("Jakie gminy leżą obok Sopotu?"));
+    assertTrue(interrupted.await(2, TimeUnit.SECONDS), "LLM call kept running after the timeout");
   }
 
   @Test

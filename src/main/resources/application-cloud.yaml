@@ -18,6 +18,7 @@ spring:
       base-url: ${AI_CLOUD_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
       api-key: ${AI_CLOUD_API_KEY}
       chat:
+        timeout: ${AI_LLM_TIMEOUT:45s}
         options:
           model: ${AI_CLOUD_CHAT_MODEL:gemini-4-hydrogen}
           temperature: 0.0
