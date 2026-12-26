@@ -129,7 +129,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P3-9 | Zrobione: migracje `V202612261230__Simc_2026.sql` i `V202612261235__Ulic_2026.sql` ładują pliki CSV SIMC i ULIC z 2026-11-25 i zapisują tylko różnice. Nowsze pliki: eTERYT (etap 4). | kod | M | ✅ |
 | P3-10 | Porządki: `cloudbuild.yaml` (JDK 17, `teryt-1.0.0.jar`) zaktualizować lub usunąć; wymusić JDK 25 przez `maven-enforcer-plugin`, żeby błąd był czytelny; dodać brakujący plik `docs/assets/ai-map-demo.gif`, do którego odsyła README. | build | S | ⬜ |
 | P3-11 | Zrobione: niestabilny `TercEmbeddingIndexerTestIT` ujawnił też błąd w aplikacji. Domyślne `hnsw.ef_search = 40` gubiło najlepsze trafienie w 3–6,5% zapytań na prawdziwych embeddingach `bge-m3`; po zmianie na 200 w żadnym z 1000 (ok. 2 ms więcej na zapytanie). Wektory testowe zastąpiono gęstymi, a test sprawdza też trafność względem dokładnego wyniku. | pomiar | S | ✅ |
-| P3-12 | Limit na adres IP nie chroni przed wieloma adresami naraz (np. botnet albo zmiana adresu w ramach własnej sieci IPv6). Dodać globalny dzienny limit wywołań LLM i liczyć IPv6 według prefiksu /64. | kod | S | ⬜ |
+| P3-12 | Zrobione: dzienny limit wywołań LLM dla wszystkich klientów razem (`AI_LLM_CALLS_PER_DAY`, domyślnie 1000, `0` wyłącza); cache i fast-path działają dalej. Klienci IPv6 liczeni według prefiksu /64. Licznik jest w pamięci, więc zeruje go restart, a każda instancja liczy osobno. | test | S | ✅ |
 
 ## Etap 4: nowe i aktualne dane
 

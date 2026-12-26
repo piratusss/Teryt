@@ -23,12 +23,15 @@ import pl.apiraszewski.app.teryt.ai.domain.guardrail.TercOutputGuardrail;
 import pl.apiraszewski.app.teryt.ai.domain.model.SpatialAiQueryResult;
 import pl.apiraszewski.app.teryt.ai.tool.TercSpatialTools;
 import pl.apiraszewski.app.teryt.ai.tool.model.TercUnitDetailsDto;
+import pl.apiraszewski.app.teryt.infrastructure.config.AiRateLimitProperties;
 import pl.apiraszewski.app.teryt.infrastructure.config.AiResilienceConfig;
 import pl.apiraszewski.app.teryt.infrastructure.config.AiResilienceProperties;
 import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.AiServiceUnavailableException;
 import pl.apiraszewski.app.teryt.infrastructure.exception.PromptGuardrailException;
+import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
 import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
+import pl.apiraszewski.app.teryt.infrastructure.ratelimit.LlmDailyLimit;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -97,6 +100,7 @@ public class SpatialAiOrchestrator {
   private final TimeLimiter timeLimiter;
   private final AiResilienceProperties resilienceProperties;
   private final ExecutorService llmCallExecutor;
+  private final LlmDailyLimit llmDailyLimit;
   private final List<ToolCallback> baseToolCallbacks;
 
   public SpatialAiOrchestrator(
@@ -135,7 +139,8 @@ public class SpatialAiOrchestrator {
         TimeLimiter.ofDefaults(AiResilienceConfig.SPATIAL_AI_LLM_INSTANCE),
         new AiResilienceProperties(),
         Executors.newVirtualThreadPerTaskExecutor(),
-        null
+        null,
+        new LlmDailyLimit(new AiRateLimitProperties())
     );
   }
 
@@ -151,7 +156,8 @@ public class SpatialAiOrchestrator {
       @Qualifier("spatialAiLlmTimeLimiter") TimeLimiter timeLimiter,
       AiResilienceProperties resilienceProperties,
       @Qualifier(AiResilienceConfig.LLM_EXECUTOR_BEAN) ExecutorService llmCallExecutor,
-      @Nullable @Qualifier(AiResilienceConfig.FALLBACK_CHAT_MODEL_BEAN) ChatModel fallbackChatModel
+      @Nullable @Qualifier(AiResilienceConfig.FALLBACK_CHAT_MODEL_BEAN) ChatModel fallbackChatModel,
+      LlmDailyLimit llmDailyLimit
   ) {
     this.chatClient = chatClientBuilder
         .defaultSystem(SYSTEM_PROMPT)
@@ -168,6 +174,7 @@ public class SpatialAiOrchestrator {
     this.timeLimiter = Objects.requireNonNull(timeLimiter, "timeLimiter must not be null");
     this.resilienceProperties = Objects.requireNonNull(resilienceProperties, "resilienceProperties must not be null");
     this.llmCallExecutor = Objects.requireNonNull(llmCallExecutor, "llmCallExecutor must not be null");
+    this.llmDailyLimit = Objects.requireNonNull(llmDailyLimit, "llmDailyLimit must not be null");
     this.baseToolCallbacks = List.of(ToolCallbacks.from(tercSpatialTools));
   }
 
@@ -247,6 +254,13 @@ public class SpatialAiOrchestrator {
   }
 
   private SpatialAiQueryResult executeLlmPath(String validatedQuestion, String cacheKey, long startNanos) {
+    try {
+      llmDailyLimit.acquire();
+    } catch (RateLimitExceededException ex) {
+      spatialAiMetrics.recordGuardrailBlock(SpatialAiMetrics.LAYER_RATE_LIMIT);
+      spatialAiMetrics.recordRequest(SpatialAiMetrics.OUTCOME_RATE_LIMITED, SpatialAiMetrics.PATH_LLM);
+      throw ex;
+    }
     ToolExecutionAudit audit = new ToolExecutionAudit();
     ToolCallback[] primaryCallbacks = createAuditingCallbacks(audit);
 

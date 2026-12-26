@@ -14,7 +14,10 @@ import pl.apiraszewski.app.teryt.infrastructure.config.AiRateLimitProperties;
 import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
 import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.Objects;
 
 /**
@@ -82,15 +85,28 @@ public class AiRateLimitInterceptor implements HandlerInterceptor {
 
   /**
    * Returns the client address as established by the web server. Forwarded headers must not be read here: the server
-   * already applies them, but only for connections from {@code server.tomcat.remoteip.internal-proxies}.
+   * already applies them, but only for connections from {@code server.tomcat.remoteip.internal-proxies}. An IPv6 client can
+   * use any address of its /64 network, so the whole network counts as one client.
    */
   public String resolveClientIp(HttpServletRequest request) {
     String remoteAddr = request.getRemoteAddr();
     if (remoteAddr != null && !remoteAddr.isBlank()) {
-      return truncateKey(remoteAddr.trim());
+      return truncateKey(ipv6Network(remoteAddr.trim()));
     }
 
     return "unknown";
+  }
+
+  private static String ipv6Network(String address) {
+    if (!address.contains(":")) {
+      return address;
+    }
+    try {
+      byte[] bytes = InetAddress.ofLiteral(address).getAddress();
+      return bytes.length == 16 ? HexFormat.ofDelimiter(":").formatHex(bytes, 0, 8) + "::/64" : InetAddress.getByAddress(bytes).getHostAddress();
+    } catch (IllegalArgumentException | UnknownHostException e) {
+      return address;
+    }
   }
 
   public void clearBuckets() {

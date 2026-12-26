@@ -78,6 +78,24 @@ class AiRateLimitInterceptorTest {
   }
 
   @Test
+  void shouldCountIpv6AddressesOfOneNetworkTogether() {
+    AiRateLimitInterceptor interceptor = new AiRateLimitInterceptor(defaultProperties(10, 1));
+
+    assertTrue(interceptor.preHandle(postFrom("2001:db8:1:2:aaaa:0:0:1"), new MockHttpServletResponse(), new Object()));
+    assertThrows(RateLimitExceededException.class,
+        () -> interceptor.preHandle(postFrom("2001:db8:1:2::ffff"), new MockHttpServletResponse(), new Object()));
+    assertTrue(interceptor.preHandle(postFrom("2001:db8:1:3::1"), new MockHttpServletResponse(), new Object()));
+    assertTrue(interceptor.preHandle(postFrom("::ffff:198.51.100.1"), new MockHttpServletResponse(), new Object()));
+    assertTrue(interceptor.preHandle(postFrom("::ffff:198.51.100.2"), new MockHttpServletResponse(), new Object()));
+  }
+
+  private static MockHttpServletRequest postFrom(String address) {
+    MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/ai/query");
+    request.setRemoteAddr(address);
+    return request;
+  }
+
+  @Test
   void shouldIgnoreNonPostMethodsAndRespectDisabledFlag() {
     AiRateLimitInterceptor interceptor = new AiRateLimitInterceptor(defaultProperties(1, 1));
 

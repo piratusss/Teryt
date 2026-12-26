@@ -33,12 +33,15 @@ import pl.apiraszewski.app.teryt.ai.tool.TercSpatialTools;
 import pl.apiraszewski.app.teryt.border.domain.model.TercSpatialLevel;
 import pl.apiraszewski.app.teryt.border.domain.model.TercUnitSpatialInfo;
 import pl.apiraszewski.app.teryt.border.domain.model.repository.TercSpatialRepository;
+import pl.apiraszewski.app.teryt.infrastructure.config.AiRateLimitProperties;
 import pl.apiraszewski.app.teryt.infrastructure.config.AiResilienceConfig;
 import pl.apiraszewski.app.teryt.infrastructure.config.AiResilienceProperties;
 import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.AiServiceUnavailableException;
 import pl.apiraszewski.app.teryt.infrastructure.exception.PromptGuardrailException;
+import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
 import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
+import pl.apiraszewski.app.teryt.infrastructure.ratelimit.LlmDailyLimit;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercHybridMatch;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercEmbeddingRepository;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
@@ -87,6 +90,7 @@ class SpatialAiOrchestratorTest {
   @Mock
   private TercYearRepository tercYearRepository;
 
+  private final AiRateLimitProperties rateLimitProperties = new AiRateLimitProperties();
   private CacheManager cacheManager;
   private SimpleMeterRegistry meterRegistry;
   private SpatialAiMetrics spatialAiMetrics;
@@ -612,6 +616,29 @@ class SpatialAiOrchestratorTest {
   }
 
   @Test
+  void dailyLimitShouldStopLlmCallsButNotFastPathOrCache() {
+    rateLimitProperties.setLlmCallsPerDay(1);
+    SpatialAiOrchestrator limited = newOrchestrator(
+        CircuitBreaker.ofDefaults(AiResilienceConfig.SPATIAL_AI_LLM_INSTANCE), Duration.ofSeconds(5), true, null);
+    when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+    when(chatModel.call(any(Prompt.class)))
+        .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("Gdańsk leży nad morzem.")))));
+    when(tercYearRepository.existsById(any(Year.class))).thenReturn(true);
+
+    limited.query("Gdzie leży Gdańsk?");
+    RateLimitExceededException ex =
+        assertThrows(RateLimitExceededException.class, () -> limited.query("Gdzie leży Sopot?"));
+
+    assertTrue(ex.getRetryAfterSeconds() > 3600);
+    verify(chatModel, times(1)).call(any(Prompt.class));
+    assertTrue(limited.query("Gdzie leży Gdańsk?").cached());
+    assertTrue(limited.query("1465011").fastPath());
+    assertEquals(1.0, counterValue(SpatialAiMetrics.METRIC_REQUESTS,
+        SpatialAiMetrics.TAG_OUTCOME, SpatialAiMetrics.OUTCOME_RATE_LIMITED,
+        SpatialAiMetrics.TAG_PATH, SpatialAiMetrics.PATH_LLM));
+  }
+
+  @Test
   void fastPathAndQueryCacheShouldWorkEvenWhenCircuitBreakerIsOpen() {
     CircuitBreaker cb = CircuitBreaker.of(
         AiResilienceConfig.SPATIAL_AI_LLM_INSTANCE,
@@ -771,7 +798,8 @@ class SpatialAiOrchestratorTest {
         timeLimiter,
         props,
         Executors.newVirtualThreadPerTaskExecutor(),
-        fallbackChatModel
+        fallbackChatModel,
+        new LlmDailyLimit(rateLimitProperties)
     );
   }
 

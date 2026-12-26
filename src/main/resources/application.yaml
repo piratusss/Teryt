@@ -98,6 +98,8 @@ ai:
     burst: ${AI_RATE_LIMIT_BURST:15}
     bucket-ttl: ${AI_RATE_LIMIT_BUCKET_TTL:15m}
     max-buckets: ${AI_RATE_LIMIT_MAX_BUCKETS:10000}
+    # LLM calls per day for all clients together, 0 = no limit
+    llm-calls-per-day: ${AI_LLM_CALLS_PER_DAY:1000}
   resilience:
     fallback-enabled: ${AI_RESILIENCE_FALLBACK_ENABLED:true}
     ollama-fallback-enabled: ${AI_RESILIENCE_OLLAMA_FALLBACK_ENABLED:false}

@@ -32,4 +32,8 @@ public class AiRateLimitProperties {
 
   @Min(1)
   private long maxBuckets = 10_000L;
+
+  /** LLM calls per day for all clients together, 0 turns the limit off. */
+  @Min(0)
+  private long llmCallsPerDay = 1_000L;
 }
