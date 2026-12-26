@@ -11,6 +11,7 @@ import org.springframework.cache.annotation.Cacheable;
 import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
 import pl.apiraszewski.app.teryt.simc.domain.model.SimcDetails;
+import pl.apiraszewski.app.teryt.simc.domain.model.SimcLocality;
 import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
 import pl.apiraszewski.app.teryt.simc.domain.model.repository.SimcRepository;
 import pl.apiraszewski.app.teryt.simc.domain.model.repository.SimcYearRepository;
@@ -96,6 +97,11 @@ public class SimcService {
   public Optional<SimcDetails> getBySimcCode(final String simcCode, final Optional<Year> year) {
     var bySymbolAndYear = repository.findBySymbolAndYear(simcCode, getYear(year));
     return bySymbolAndYear.map(SimcEntity::toSimcDetails);
+  }
+
+  /** Finds a current locality with its location and inflection. */
+  public Optional<SimcLocality> getLocality(final String symbol) {
+    return repository.findLocality(symbol);
   }
 
   /** Returns names of localities by their symbols. */

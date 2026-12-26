@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import pl.apiraszewski.app.teryt.simc.endpoint.model.SimcListResponse;
+import pl.apiraszewski.app.teryt.simc.endpoint.model.SimcLocalityResponse;
 import pl.apiraszewski.app.teryt.simc.domain.model.SimcDetails;
 import pl.apiraszewski.app.teryt.simc.domain.service.SimcService;
 
@@ -176,6 +177,14 @@ public class SimcController {
         SearchPaging.of(page, limit));
     return ResponseEntity.ok().header(SearchPaging.HAS_NEXT_HEADER, String.valueOf(cities.hasNext())).body(SIMC_MAPPER.toSimcListResponse(cities.getContent()));
 
+  }
+
+  @Operation(summary = "Retrieve a locality with its coordinates and inflection",
+             description = "Coordinates and inflection come from the National Register of Geographical Names (PRNG) and are null when it does not have the locality.")
+  @GetMapping("/localities/{symbol}")
+  public ResponseEntity<SimcLocalityResponse> getLocality(
+      @Parameter(description = "SIMC symbol", example = "0918123") @PathVariable String symbol) {
+    return ResponseEntity.of(simcService.getLocality(symbol).map(SIMC_MAPPER::toSimcLocalityResponse));
   }
 
   private Year getQueryYear(Integer year) {

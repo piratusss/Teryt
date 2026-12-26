@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import pl.apiraszewski.app.teryt.simc.domain.model.SimcLocality;
 import pl.apiraszewski.app.teryt.simc.domain.model.entity.SimcEntity;
 
 import java.time.Year;
@@ -59,6 +60,14 @@ public interface SimcRepository extends JpaRepository<SimcEntity, UUID> {
 
     @Query(value = "SELECT * FROM simc WHERE immutable_unaccent(lower(name)) IN (:names) AND year_from <= :year AND (year_to IS NULL OR year_to >= :year)", nativeQuery = true)
     List<SimcEntity> findByNormalizedNames(@Param("names") Collection<String> names, @Param("year") int year);
+
+    @Query(value = """
+        SELECT s.symbol AS "symbol", s.name AS "name", s.code AS "tercCode", g.latitude AS "latitude", g.longitude AS "longitude",
+               g.genitive AS "genitive", g.adjective AS "adjective"
+        FROM simc s LEFT JOIN simc_geography g ON g.symbol = s.symbol
+        WHERE s.symbol = :symbol AND s.year_to IS NULL
+        """, nativeQuery = true)
+    Optional<SimcLocality> findLocality(@Param("symbol") String symbol);
 
     @Query("SELECT s FROM simc s WHERE s.symbol IN :symbols AND s.yearFrom <= :year AND (s.yearTo IS NULL OR s.yearTo >= :year)")
     List<SimcEntity> findBySymbolsAndYear(@Param("symbols") Collection<String> symbols, @Param("year") Year year);

@@ -1,18 +1,23 @@
 package pl.apiraszewski.app.teryt.simc.endpoint;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import pl.apiraszewski.app.teryt.BaseIT;
 import pl.apiraszewski.app.teryt.simc.endpoint.model.SimcListResponse;
 
 public class SimcControllerTestIT extends BaseIT {
+
+  @Autowired
+  private JdbcTemplate jdbcTemplate;
 
   @Autowired
   private MockMvc mockMvc;
@@ -90,6 +95,32 @@ public class SimcControllerTestIT extends BaseIT {
     Assertions.assertNotNull(simcListResponse);
     Assertions.assertNotNull(simcListResponse.getItems());
     Assertions.assertTrue(simcListResponse.getItems().isEmpty());
+  }
+
+  @Test
+  void localityHasLocationAndInflection() throws Exception {
+    jdbcTemplate.update("INSERT INTO simc_geography (symbol, longitude, latitude, genitive, adjective) VALUES ('0191856', 15.7, 51.27, '-wia', 'tomisławski')");
+
+    mockMvc.perform(get("/v1/simc/localities/0191856")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.symbol").value("0191856"))
+        .andExpect(jsonPath("$.name").value("Tomisław"))
+        .andExpect(jsonPath("$.tercCode").value("0201052"))
+        .andExpect(jsonPath("$.latitude").value(51.27))
+        .andExpect(jsonPath("$.longitude").value(15.7))
+        .andExpect(jsonPath("$.genitive").value("-wia"))
+        .andExpect(jsonPath("$.adjective").value("tomisławski"));
+  }
+
+  @Test
+  void localityWithoutLocationHasOnlyRegisterData() throws Exception {
+    mockMvc.perform(get("/v1/simc/localities/0191856")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Tomisław"))
+        .andExpect(jsonPath("$.latitude").doesNotExist());
+  }
+
+  @Test
+  void unknownLocalityIsNotFound() throws Exception {
+    mockMvc.perform(get("/v1/simc/localities/9999999")).andExpect(status().isNotFound());
   }
 
 }

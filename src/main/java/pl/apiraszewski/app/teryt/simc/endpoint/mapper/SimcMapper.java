@@ -6,7 +6,9 @@ import org.mapstruct.factory.Mappers;
 import pl.apiraszewski.app.teryt.search.endpoint.model.SearchResponse;
 import pl.apiraszewski.app.teryt.simc.domain.enums.SimcLevel;
 import pl.apiraszewski.app.teryt.simc.domain.model.SimcDetails;
+import pl.apiraszewski.app.teryt.simc.domain.model.SimcLocality;
 import pl.apiraszewski.app.teryt.simc.endpoint.model.SimcListResponse;
+import pl.apiraszewski.app.teryt.simc.endpoint.model.SimcLocalityResponse;
 import pl.apiraszewski.app.teryt.simc.endpoint.model.SimcResponse;
 
 import java.util.Collection;
@@ -23,6 +25,8 @@ public interface SimcMapper {
         .symbol(simcDetails.symbol())
         .tercCode(simcDetails.code()).build();
   }
+
+  SimcLocalityResponse toSimcLocalityResponse(SimcLocality locality);
 
   default SimcListResponse toSimcListResponse(Collection<SimcDetails> simcDetails) {
     return SimcListResponse.builder().items(simcDetails.stream()
