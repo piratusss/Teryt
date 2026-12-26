@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
@@ -112,6 +113,72 @@ class AddressVerificationTestIT extends BaseIT {
     assertThat(result.simcCode()).isEqualTo("0191856");
     assertThat(result.buildingExists()).isNull();
     assertThat(result.status()).isEqualTo("PARTIAL");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {
+      "Nieistniejąca 5, Tomisław",
+      "Tomisław 5, Bolesławiec",
+      "Tomisław 5, Nieistniejąca",
+      "Tomisław 5 7",
+      "Probiercza 5, Tomisław"
+  })
+  void parseDoesNotCheckAddressWithUnrecognisedWords(String rawAddress) {
+    for (String[] street : new String[][]{{"99901", "Jana"}, {"99902", "Adama"}}) {
+      jdbcTemplate.update("""
+          INSERT INTO ulic (id, code, voivodeship, district, community, category, sym, sym_ul, type, name_1, name_2, year_from)
+          VALUES (gen_random_uuid(), '0201052', '02', '01', '05', '2', '0191856', ?, 'ul.', 'Probiercza', ?, 2021)
+          """, street[0], street[1]);
+    }
+
+    AddressParseResult result = service.parseAndVerifyAddress(rawAddress);
+
+    assertThat(result.buildingExists()).isNull();
+    assertThat(result.status()).isIn("PARTIAL", "AMBIGUOUS");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {
+      "Tomisław 5, 59-999 Bolesławiec",
+      "Tomisław nr 5, 59-999 Tomisław",
+      "59-999 Tomisław 5",
+      "Tomisław 5, gmina Warta Bolesławiecka, powiat bolesławiecki, woj. dolnośląskie"
+  })
+  void parseConfirmsVillageAddressWithPostTownOrHigherUnits(String rawAddress) {
+    jdbcTemplate.update("INSERT INTO post_code (post_code, terc_code, simc_code, year) VALUES ('59-999', '0201052', '0191856', 2021)");
+
+    AddressParseResult result = service.parseAndVerifyAddress(rawAddress);
+
+    assertThat(result.simcCode()).isEqualTo("0191856");
+    assertThat(result.buildingExists()).isTrue();
+    assertThat(result.status()).isEqualTo("SUCCESS");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+      "'ul. Polna 7 A, Bolesławiec',     7A,     , true",
+      "'ul. Polna 7 a Bolesławiec',      7a,     , true",
+      "'ul. Polna 10 A, Bolesławiec',    10A,    , false",
+      "'ul. Polna 7 a / 3, Bolesławiec', 7a,     3, true",
+      "'ul. Polna 7a m 3, Bolesławiec',  7a,     3, true",
+      "'ul. Polna 99 w Bolesławiec',     99,     , false"
+  })
+  void parseJoinsNumberWithSeparateLetter(String rawAddress, String houseNumber, String flat, boolean exists) {
+    AddressParseResult result = service.parseAndVerifyAddress(rawAddress);
+
+    assertThat(result.houseNumber()).isEqualTo(houseNumber);
+    assertThat(result.apartmentNumber()).isEqualTo(flat);
+    assertThat(result.buildingExists()).isEqualTo(exists);
+  }
+
+  @Test
+  void localityPartWithoutOwnAddressesIsNotChecked() {
+    // Kluków is a part of Tomisław and PRG lists its buildings under Tomisław
+    assertThat(service.verifyAddressExists("0201052", "1063586", null, List.of("5"))).containsEntry("5", null);
+
+    jdbcTemplate.update("UPDATE buildings SET simc = '1063586' WHERE simc = '0191856'");
+    assertThat(service.verifyAddressExists("0201052", "1063586", null, List.of("5"))).containsEntry("5", true);
+    assertThat(service.verifyAddressExists("0201052", "1063586", null, List.of("6"))).containsEntry("6", false);
   }
 
   @ParameterizedTest(name = "{0}")

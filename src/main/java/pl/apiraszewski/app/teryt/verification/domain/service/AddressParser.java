@@ -52,6 +52,9 @@ class AddressParser {
 
   private static final Pattern POSTAL_CODE = Pattern.compile("\\b(\\d{2}-\\d{3})\\b");
   private static final Pattern SPACED_SLASH = Pattern.compile("(\\d[A-Za-z]?)\\s*/\\s*(\\d)");
+  /** "12 A" is the building 12A, but "7 m 3" is a flat, "5 A. Mickiewicza" a patron and "5 w" a preposition. */
+  private static final Pattern SPACED_LETTER = Pattern.compile(
+      "(?<![\\p{L}\\d])((?:\\d+[A-Za-z]?[/-])?\\d+)[ \\t]+(?![mM][ \\t]*\\d)([A-Za-z&&[^iouwz]])(?![\\p{L}\\p{Nd}.])");
   private static final Pattern APARTMENT = Pattern.compile(
       "(?i)\\b(\\d+[a-z]?(?:/\\d+[a-z]?)?)\\s*(?:m|lok)\\b?\\.?\\s*(\\d+[a-z]?)\\b");
   private static final Pattern HOUSE_NUMBER = Pattern.compile("\\d+[A-Za-z]?(?:[/-]\\d+[A-Za-z]?)?");
@@ -81,6 +84,7 @@ class AddressParser {
       postalCode = postalMatcher.group(1);
       text = text.substring(0, postalMatcher.start()) + " , " + text.substring(postalMatcher.end());
     }
+    text = SPACED_LETTER.matcher(text).replaceAll("$1$2");
     text = SPACED_SLASH.matcher(text).replaceAll("$1/$2");
     Matcher apartmentMatcher = APARTMENT.matcher(text);
     if (apartmentMatcher.find()) {
@@ -94,11 +98,12 @@ class AddressParser {
 
     List<Candidate> best = bestCandidates(tokens, postalCode);
     if (best.isEmpty()) {
-      return result.houseNumber(findHouseNumber(tokens, null, null)).build();
+      return result.houseNumber(textAt(tokens, findHouseNumber(tokens, null, null))).build();
     }
 
     Candidate first = best.getFirst();
-    result.houseNumber(findHouseNumber(tokens, first.span(), first.street()));
+    int houseNumber = findHouseNumber(tokens, first.span(), first.street());
+    result.houseNumber(textAt(tokens, houseNumber));
     if (best.stream().map(c -> c.city().getSymbol()).distinct().count() > 1) {
       boolean sameName = best.stream().map(c -> normalize(c.city().getName())).distinct().count() == 1;
       return result.ambiguous(true).cityName(sameName ? first.city().getName() : null).build();
@@ -110,9 +115,37 @@ class AddressParser {
         result.ambiguous(true);
       } else {
         result.street(first.street().street()).streetType(first.street().street().getType());
+        return result.build();
       }
     }
-    return result.build();
+    return result.unrecognisedWords(hasUnrecognisedWords(tokens, first, houseNumber)).build();
+  }
+
+  /** True when words remain besides the locality, the house number, higher units and the post town. */
+  private static boolean hasUnrecognisedWords(List<Token> tokens, Candidate candidate, int houseNumber) {
+    boolean higherUnit = false;
+    for (int i = 0; i < tokens.size(); i++) {
+      Token token = tokens.get(i);
+      if (i > 0 && tokens.get(i - 1).segment() != token.segment()) {
+        higherUnit = false;
+      }
+      if (candidate.span().contains(i) || i == houseNumber) {
+        higherUnit = false;
+        continue;
+      }
+      if (HIGHER_UNIT_WORDS.contains(token.normalized())) {
+        higherUnit = true;
+      }
+      boolean unitName = higherUnit && token.streetType() == null && !token.isHouseNumber();
+      if (!unitName && !candidate.isInPostTown(tokens, i)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static String textAt(List<Token> tokens, int index) {
+    return index < 0 ? null : tokens.get(index).text();
   }
 
   private List<Candidate> bestCandidates(List<Token> tokens, String postalCode) {
@@ -148,7 +181,13 @@ class AddressParser {
             - (city.getSymbol().equals(city.getSymbolPod()) ? 0 : LOCALITY_PART_PENALTY)
             - (streetPosition ? STREET_POSITION_PENALTY : 0)
             - (isHouseNumberAt(tokens, span.end(), span.segment()) ? NUMBER_AFTER_NAME_PENALTY : 0);
-        candidates.add(new Candidate(city, span, street, score));
+        // "Tomisław 5, 59-720 Raciborowice": the post office may be in another locality or repeat the same name
+        boolean ownPostalCode = postalScore == POSTAL_CODE_LOCALITY_SCORE && isHouseNumberAt(tokens, span.end(), span.segment());
+        List<Span> postTowns = spans.stream()
+            .filter(other -> other.name().equals(span.name())
+                || (ownPostalCode && citiesByName.containsKey(other.name()) && other.isWholeSegment(tokens)))
+            .toList();
+        candidates.add(new Candidate(city, span, street, score, postTowns));
       }
     }
     int bestScore = candidates.stream().mapToInt(Candidate::score).max().orElse(0);
@@ -273,19 +312,19 @@ class AddressParser {
     return hasDigit(word) ? registerWord.equals(word) : registerWord.startsWith(word);
   }
 
-  /** The number right after the street, otherwise the last number that is not a part of any name. */
-  private static String findHouseNumber(List<Token> tokens, Span city, StreetMatch street) {
+  /** Index of the number right after the street, otherwise of the last number that is not a part of any name. */
+  private static int findHouseNumber(List<Token> tokens, Span city, StreetMatch street) {
     if (street != null && isHouseNumberAt(tokens, street.end(), tokens.get(street.start()).segment())) {
-      return tokens.get(street.end()).text();
+      return street.end();
     }
     for (int i = tokens.size() - 1; i >= 0; i--) {
       boolean used = (city != null && city.contains(i)) || (street != null && i >= street.start() && i < street.end());
       boolean startsStreetName = i > 0 && tokens.get(i - 1).streetType() != null;
       if (tokens.get(i).isHouseNumber() && !used && !startsStreetName) {
-        return tokens.get(i).text();
+        return i;
       }
     }
-    return null;
+    return -1;
   }
 
   private static boolean isStreetOrHigherUnitName(List<Token> tokens, Span span) {
@@ -375,6 +414,11 @@ class AddressParser {
       return index >= start && index < end;
     }
 
+    boolean isWholeSegment(List<Token> tokens) {
+      return (start == 0 || tokens.get(start - 1).segment() != segment)
+          && (end == tokens.size() || tokens.get(end).segment() != segment);
+    }
+
     int length() {
       return end - start;
     }
@@ -391,6 +435,9 @@ class AddressParser {
     }
   }
 
-  private record Candidate(SimcEntity city, Span span, StreetMatch street, int score) {
+  private record Candidate(SimcEntity city, Span span, StreetMatch street, int score, List<Span> postTowns) {
+    boolean isInPostTown(List<Token> tokens, int index) {
+      return tokens.get(index).streetType() == null && postTowns.stream().anyMatch(town -> town.contains(index));
+    }
   }
 }

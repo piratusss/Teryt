@@ -10,6 +10,8 @@ import pl.apiraszewski.app.teryt.ulic.domain.model.UlicDetails;
  * @param cityName  recognised locality name; set also when several localities share it and {@code city} is null
  * @param street    matched street, or null when unknown or ambiguous
  * @param ambiguous true when the text fits several localities or streets equally well
+ * @param unrecognisedWords true when no single street was found and some words are not a part of any other component, so the
+ *                          text may name a street missing in the register
  */
 @Builder
 public record ParsedAddress(
@@ -20,6 +22,7 @@ public record ParsedAddress(
     String streetType,
     String houseNumber,
     String apartmentNumber,
-    boolean ambiguous
+    boolean ambiguous,
+    boolean unrecognisedWords
 ) {
 }

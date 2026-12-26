@@ -12,9 +12,9 @@ Weryfikacja adresów korzystała z pustej tabeli `buildings`, więc zawsze odpow
 
 1. **Import w aplikacji, w tle.** Administrator kopiuje archiwum do `prg.import.directory` i wywołuje `POST /api/admin/buildings/import`. Plik jest za duży na upload (limit 150 MB).
 2. **Strumieniowo.** StAX czyta plik wprost z archiwum, `COPY` zapisuje do tabeli tymczasowej, a jeden `INSERT ... SELECT` do `buildings`.
-3. **Transakcja na województwo.** Błąd, uszkodzony plik, brak załadowanych adresów lub ponad 1% odrzuconych cofa zmiany i zostawia poprzednie dane.
+3. **Transakcja na województwo.** Błąd, uszkodzony plik, brak załadowanych adresów lub ponad 1% odrzuconych albo z ulicą nieznaną w ULIC cofa zmiany i zostawia poprzednie dane.
 4. **Kody z rejestrów GUS.** Gmina pochodzi z SIMC. Dzielnica z zapytania jest zamieniana na miasto dopiero przy weryfikacji.
-5. **`null` zamiast `false`, gdy nic nie sprawdzono**, czyli gdy adresy województwa nie zostały zaimportowane.
+5. **`null` zamiast `false`, gdy nic nie sprawdzono**, czyli gdy adresy województwa nie zostały zaimportowane, PRG nie ma adresów pod kodem części miejscowości albo tekst zawiera nierozpoznane słowa (np. ulicę bez „ul.”).
 
 ## Rozważone alternatywy
 

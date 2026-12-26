@@ -45,7 +45,8 @@ public class AddressVerificationService {
    * @param teryt commune code, compared without its last digit: PRG and SIMC mark the parts of urban-rural communes differently
    * @param simc  locality, or a district of a city that PRG treats as one locality
    * @param ulic  street, blank for addresses without a street
-   * @return result per given house number, {@code null} when the addresses of the voivodeship were not imported
+   * @return result per given house number, {@code null} when the addresses of the voivodeship were not
+   *     imported, or PRG has no addresses under the given part of a locality
    */
   public Map<String, Boolean> verifyAddressExists(String teryt, String simc, String ulic, @NotNull List<String> houseNumbers) {
     if (houseNumbers == null || houseNumbers.isEmpty() || houseNumbers.size() > MAX_HOUSE_NUMBERS) {
@@ -54,14 +55,22 @@ public class AddressVerificationService {
 
     Optional<SimcEntity> place = simcService.findCurrentBySymbol(simc);
     String voivodeship = prefix(place.map(SimcEntity::getCode).orElse(teryt), VOIVODESHIP_CODE_LENGTH);
-    boolean imported = buildingImportRepository.isImported(voivodeship);
-    Set<String> existing = imported && place.isPresent()
+    boolean checkable = buildingImportRepository.isImported(voivodeship)
+        && (place.isEmpty() || !isPartWithoutAddresses(simcService.cityOf(place.get())));
+    Set<String> existing = checkable && place.isPresent()
         ? findExisting(teryt, place.get(), ulic, houseNumbers)
         : Set.of();
 
     Map<String, Boolean> results = new LinkedHashMap<>();
-    houseNumbers.forEach(number -> results.put(number, imported ? existing.contains(HouseNumber.normalize(number)) : null));
+    for (String number : houseNumbers) {
+      results.put(number, checkable ? existing.contains(HouseNumber.normalize(number)) : null);
+    }
     return results;
+  }
+
+  /** PRG lists buildings of many parts of localities (hamlets, estates) under the main locality only. */
+  private boolean isPartWithoutAddresses(SimcEntity place) {
+    return !place.getSymbol().equals(place.getSymbolPod()) && !repository.hasAddresses(place.getSymbol());
   }
 
   private Set<String> findExisting(String teryt, SimcEntity place, String ulic, List<String> houseNumbers) {
@@ -129,8 +138,7 @@ public class AddressVerificationService {
 
     // Building existence verification
     Boolean buildingExists = null;
-    boolean unknownStreet = street == null && parsed.streetType() != null;
-    if (tercCode != null && simcCode != null && houseNumber != null && !unknownStreet) {
+    if (tercCode != null && simcCode != null && houseNumber != null && !parsed.unrecognisedWords()) {
       try {
         // "7/3" can be a building number or flat 3 in building 7, so the flat is assumed only when there is no building 7/3
         String[] parts = apartmentNumber == null ? houseNumber.split("/") : new String[0];

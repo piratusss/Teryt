@@ -100,11 +100,22 @@ public class BuildingImportRepository {
         """);
   }
 
-  public void saveReport(String voivodeship, String sourceFile, int loaded, int rejected) {
+  /** Counts loaded addresses on streets, and those of them whose street has no code in the ULIC register. */
+  public StreetCount countStreets(String voivodeship) {
+    return jdbcTemplate.queryForObject("""
+        SELECT count(*) AS on_street, count(*) FILTER (WHERE ulic IS NULL) AS unknown
+        FROM buildings WHERE voivodeship = ? AND street IS NOT NULL
+        """, (row, index) -> new StreetCount(row.getInt("on_street"), row.getInt("unknown")), voivodeship);
+  }
+
+  public record StreetCount(int onStreet, int unknown) {
+  }
+
+  public void saveReport(String voivodeship, String sourceFile, int loaded, int rejected, int unknownStreet) {
     jdbcTemplate.update("""
-        INSERT INTO building_import (voivodeship, source_file, imported_at, loaded, rejected)
-        VALUES (?, ?, localtimestamp, ?, ?)
-        """, voivodeship, sourceFile, loaded, rejected);
+        INSERT INTO building_import (voivodeship, source_file, imported_at, loaded, rejected, unknown_street)
+        VALUES (?, ?, localtimestamp, ?, ?, ?)
+        """, voivodeship, sourceFile, loaded, rejected, unknownStreet);
     jdbcTemplate.update("""
         INSERT INTO building_import_rejection (voivodeship, prg_id, reason, simc, place, street, house_no)
         SELECT ?, prg_id, reason, left(simc, 20), left(place, 100), left(street, 205), left(house_no, 50)
@@ -121,7 +132,7 @@ public class BuildingImportRepository {
     return jdbcTemplate.query("SELECT * FROM building_import ORDER BY voivodeship", (row, index) -> {
       String voivodeship = row.getString("voivodeship");
       return new BuildingImportReport(voivodeship, row.getString("source_file"), row.getTimestamp("imported_at").toLocalDateTime(),
-          row.getInt("loaded"), row.getInt("rejected"), findRejections(voivodeship));
+          row.getInt("loaded"), row.getInt("rejected"), row.getInt("unknown_street"), findRejections(voivodeship));
     });
   }
 

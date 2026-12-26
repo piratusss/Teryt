@@ -57,7 +57,7 @@ class BuildingImportJobServiceTest {
     writeArchive(directory.resolve(FILE));
     writeArchive(root.resolve("outside.zip"));
     lenient().when(importService.importVoivodeship(any(), any(), any())).thenAnswer(call ->
-        new BuildingImportReport(call.getArgument(0), FILE, LocalDateTime.now(), 10, 1, List.of()));
+        new BuildingImportReport(call.getArgument(0), FILE, LocalDateTime.now(), 10, 1, 0, List.of()));
   }
 
   @Test

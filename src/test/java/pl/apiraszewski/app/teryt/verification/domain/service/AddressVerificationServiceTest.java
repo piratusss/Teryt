@@ -44,6 +44,7 @@ class AddressVerificationServiceTest {
     SimcEntity place = new SimcEntity();
     place.setCode("0201011");
     place.setSymbol("0987654");
+    place.setSymbolPod("0987654");
     when(simcService.findCurrentBySymbol("0987654")).thenReturn(Optional.of(place));
     when(simcService.cityOf(place)).thenReturn(place);
     when(buildingImportRepository.isImported("02")).thenReturn(true);

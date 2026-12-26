@@ -127,6 +127,22 @@ class BuildingImportServiceTestIT extends BaseIT {
   }
 
   @Test
+  void keepsOldDataWhenStreetsDoNotMatchRegister() throws IOException {
+    importFile(testFile());
+    byte[] unknownStreets = replace(replace(testFile(), ">17011<", ">99998<"), ">17366<", ">99999<");
+
+    assertThatThrownBy(() -> importFile(unknownStreets))
+        .isInstanceOf(BuildingImportException.class).hasMessageContaining("street");
+    assertThat(countBuildings()).isEqualTo(5);
+    assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM buildings WHERE ulic = '17011'", Integer.class)).isPositive();
+  }
+
+  @Test
+  void reportsAddressesWithUnknownStreet() throws IOException {
+    assertThat(importFile(testFile()).unknownStreet()).isEqualTo(1);
+  }
+
+  @Test
   void keepsOldDataWhenFileIsTruncated() throws IOException {
     importFile(testFile());
     byte[] gml = testFile();

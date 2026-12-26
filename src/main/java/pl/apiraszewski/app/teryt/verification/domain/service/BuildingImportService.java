@@ -7,6 +7,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import pl.apiraszewski.app.teryt.infrastructure.exception.BuildingImportException;
 import pl.apiraszewski.app.teryt.verification.domain.model.BuildingImportReport;
 import pl.apiraszewski.app.teryt.verification.domain.model.repository.BuildingImportRepository;
+import pl.apiraszewski.app.teryt.verification.domain.model.repository.BuildingImportRepository.StreetCount;
 
 import javax.xml.stream.XMLStreamException;
 import java.io.InputStream;
@@ -20,7 +21,7 @@ import java.util.List;
 @Slf4j
 public class BuildingImportService {
 
-  /** A higher share of rejected addresses means that the file does not fit the loaded registers. */
+  /** A higher share of rejected addresses, or of addresses with an unknown street, means that the file does not fit the loaded registers. */
   static final double MAX_REJECTED_RATIO = 0.01;
   /** Below this size a few rejected addresses would exceed the ratio, so only "nothing loaded" is checked. */
   private static final int MIN_ADDRESSES_FOR_RATIO = 1000;
@@ -48,8 +49,15 @@ public class BuildingImportService {
         throw new BuildingImportException("Voivodeship %s: %d of %d addresses rejected, previous data kept"
             .formatted(voivodeship, rejected, read));
       }
-      repository.saveReport(voivodeship, sourceFile, loaded, rejected);
-      log.info("PRG import of voivodeship {}: {} addresses loaded, {} rejected", voivodeship, loaded, rejected);
+      StreetCount streets = repository.countStreets(voivodeship);
+      boolean noneKnown = streets.onStreet() > 0 && streets.unknown() == streets.onStreet();
+      if (noneKnown || (streets.onStreet() >= MIN_ADDRESSES_FOR_RATIO && streets.unknown() > streets.onStreet() * MAX_REJECTED_RATIO)) {
+        throw new BuildingImportException("Voivodeship %s: %d of %d addresses have a street unknown to ULIC, previous data kept"
+            .formatted(voivodeship, streets.unknown(), streets.onStreet()));
+      }
+      repository.saveReport(voivodeship, sourceFile, loaded, rejected, streets.unknown());
+      log.info("PRG import of voivodeship {}: {} addresses loaded, {} rejected, {} with an unknown street",
+          voivodeship, loaded, rejected, streets.unknown());
       return repository.findReports().stream()
           .filter(report -> report.voivodeship().equals(voivodeship))
           .findFirst()

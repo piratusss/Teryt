@@ -7,6 +7,7 @@ import java.util.UUID;
 /**
  * Result of the latest PRG address import of one voivodeship.
  *
+ * @param unknownStreet loaded addresses whose street has no code in the ULIC register, so they cannot be confirmed
  * @param rejections rejected addresses, at most 1000; {@code rejected} holds their full number
  */
 public record BuildingImportReport(
@@ -15,6 +16,7 @@ public record BuildingImportReport(
     LocalDateTime importedAt,
     int loaded,
     int rejected,
+    int unknownStreet,
     List<Rejection> rejections
 ) {
 

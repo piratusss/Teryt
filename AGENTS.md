@@ -113,7 +113,7 @@ Never violate these rules — CI will fail:
    - Filled only by `POST /api/admin/buildings/import` from an archive in `prg.import.directory` (`data/`, git-ignored), never by Flyway. Each voivodeship is replaced in one transaction; `building_import` records what was loaded.
    - `teryt` comes from SIMC, because PRG marks parts of urban-rural communes with `3` instead of `4`/`5`. Addresses of Warszawa, Kraków, Łódź, Poznań and Wrocław belong to the city, so map districts with `SimcService.cityOf`.
    - An address without a street is `ulic IS NULL AND street IS NULL`; `ulic IS NULL` alone can be a street without a valid code. Compare numbers through `HouseNumber.normalize`.
-   - No import for a voivodeship means `null` (not checked), never `false`. See ADR-009.
+   - No import for a voivodeship, a locality part without own addresses, or unrecognised words in `/parse` mean `null` (not checked), never `false` or `true`. See ADR-009.
 7. **Flyway Migration Split:**
    - Schema migrations: `src/main/resources/db/migration/` (version format `VYYYYMMDDHHMM__Description.sql`).
    - Prod/local seed data: `src/main/resources/db/data/`.
