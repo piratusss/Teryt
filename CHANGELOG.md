@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Dodano / Added
+- **Dane SIMC i ULIC 2026 / SIMC and ULIC 2026 data**: migracje `V202612261230__Simc_2026.sql` i `V202612261235__Ulic_2026.sql` wczytują urzędowe pliki z 2026-11-25 (101 865 miejscowości, 310 526 ulic) i zapisują tylko różnice względem poprzedniego rocznika. / Migrations `V202612261230__Simc_2026.sql` and `V202612261235__Ulic_2026.sql` load the official files of 2026-11-25 (101,865 localities, 310,526 streets) and store only the differences from the previous year.
+- **Granice 2026 / 2026 borders**: migracja `V202612261242__Border_2026.sql` zastępuje granice z 2021 aktualnymi z PRG (16 województw, 314 powiatów, 2479 gmin), zgodnymi z TERC 2026. / Migration `V202612261242__Border_2026.sql` replaces the 2021 borders with current ones from PRG (16 voivodeships, 314 districts, 2479 communes), matching TERC 2026.
+
 ### Zmieniono / Changed
 - **Limit wyników wyszukiwania / Search result limit**: `/v1/terc/search`, `/v1/terc/search/details`, `/v1/simc/search`, `/v1/postcode/search/{postCode}` i `/v1/search/details` zwracają domyślnie najwyżej 500 pozycji (`limit` 1–1000, `page` od 0; w `/v1/search/details` osobno dla TERC i SIMC). Nagłówek `X-Has-Next` informuje o następnej stronie. / These endpoints now return at most 500 items by default (`limit` 1–1000, `page` from 0; per register in `/v1/search/details`). The `X-Has-Next` header tells whether another page exists.
 - **Starsze roczniki / Older years**: import rocznika starszego niż najnowszy w bazie jest odrzucany (`409 Conflict`, a w trybie asynchronicznym status `FAILED`). / Importing a year older than the newest imported one is rejected (`409 Conflict`, or job status `FAILED` for async imports).
