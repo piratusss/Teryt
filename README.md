@@ -289,7 +289,7 @@ Po uruchomieniu aplikacji dostępny jest gotowy, publiczny interfejs webowy (bez
 
 ![Spatial AI Map Demo](docs/assets/ai-map-demo.gif)
 
-[Nagranie MP4 w Full HD](docs/assets/ai-map-demo.mp4). Model działał lokalnie (Ollama, `qwen3.5:9b`), a oczekiwanie na jego odpowiedź (ok. 40 s) jest przyspieszone. / [Full HD MP4 recording](docs/assets/ai-map-demo.mp4). The model ran locally and the wait for its answer (about 40 s) is sped up.
+[Nagranie MP4 w Full HD](docs/assets/ai-map-demo.mp4). Model działał lokalnie (Ollama, `qwen3.5:9b`), a oczekiwanie na jego odpowiedzi (4–30 s) jest przyspieszone. / [Full HD MP4 recording](docs/assets/ai-map-demo.mp4). The model ran locally and the wait for its answers (4–30 s) is sped up.
 
 ### Jak działa demo?
 1. **Panel czatu (lewa strona)** wysyła zapytania w języku naturalnym lub samodzielne 7-cyfrowe kody TERC na endpoint `POST /api/ai/query` oraz prezentuje metryki wykonania (`fastPath`, `cached`, `latencyMs`, `usedTools`) i dedykowane komunikaty dla `400` (Input Guardrail), `429` (Rate Limit z odliczaniem `Retry-After`), `503` (niedostępność dostawcy LLM / otwarty Circuit Breaker) oraz blokad Output Guardrail.
