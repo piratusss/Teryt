@@ -113,4 +113,19 @@ class AddressVerificationTestIT extends BaseIT {
     assertThat(result.buildingExists()).isNull();
     assertThat(result.status()).isEqualTo("PARTIAL");
   }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+      "'ul. Polna 7a/3, Bolesławiec',  7a,    3, true",
+      "'ul. Polna 10/12, Bolesławiec', 10/12, ,  true",
+      "'ul. Polna 99/3, Bolesławiec',  99/3,  ,  false",
+      "'Tomisław 5/2',                 5,     2, true"
+  })
+  void parseTreatsNumberAfterSlashAsFlatOnlyWhenBuildingIsUnknown(String rawAddress, String houseNumber, String flat, boolean exists) {
+    AddressParseResult result = service.parseAndVerifyAddress(rawAddress);
+
+    assertThat(result.houseNumber()).isEqualTo(houseNumber);
+    assertThat(result.apartmentNumber()).isEqualTo(flat);
+    assertThat(result.buildingExists()).isEqualTo(exists);
+  }
 }

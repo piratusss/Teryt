@@ -105,6 +105,7 @@ public class AddressVerificationService {
     String simcCode = city != null ? city.getSymbol() : null;
     String ulicCode = street != null ? street.getSymUl() : null;
     String houseNumber = parsed.houseNumber();
+    String apartmentNumber = parsed.apartmentNumber();
 
     String voivodeship = null;
     String district = null;
@@ -131,8 +132,16 @@ public class AddressVerificationService {
     boolean unknownStreet = street == null && parsed.streetType() != null;
     if (tercCode != null && simcCode != null && houseNumber != null && !unknownStreet) {
       try {
-        Map<String, Boolean> verifyResult = verifyAddressExists(tercCode, simcCode, ulicCode, List.of(houseNumber));
-        buildingExists = verifyResult.getOrDefault(houseNumber, false);
+        // "7/3" can be a building number or flat 3 in building 7, so the flat is assumed only when there is no building 7/3
+        String[] parts = apartmentNumber == null ? houseNumber.split("/") : new String[0];
+        List<String> candidates = parts.length == 2 ? List.of(houseNumber, parts[0]) : List.of(houseNumber);
+        Map<String, Boolean> verifyResult = verifyAddressExists(tercCode, simcCode, ulicCode, candidates);
+        buildingExists = verifyResult.get(houseNumber);
+        if (Boolean.FALSE.equals(buildingExists) && parts.length == 2 && Boolean.TRUE.equals(verifyResult.get(parts[0]))) {
+          houseNumber = parts[0];
+          apartmentNumber = parts[1];
+          buildingExists = true;
+        }
       } catch (Exception e) {
         log.warn("Could not verify building existence: {}", e.getMessage());
       }
@@ -158,7 +167,7 @@ public class AddressVerificationService {
         .streetType(parsed.streetType())
         .ulicCode(ulicCode)
         .houseNumber(houseNumber)
-        .apartmentNumber(parsed.apartmentNumber())
+        .apartmentNumber(apartmentNumber)
         .tercCode(tercCode)
         .voivodeship(voivodeship)
         .district(district)
