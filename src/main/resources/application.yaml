@@ -118,6 +118,13 @@ mcp:
     api-key: ${MCP_API_KEY:}
     api-key-header: ${MCP_API_KEY_HEADER:X-API-Key}
 
+nominatim:
+  base-url: ${NOMINATIM_BASE_URL:https://nominatim.openstreetmap.org/}
+  # Contact address of whoever runs the application, sent to the Nominatim server. Nothing is sent when empty.
+  email: ${NOMINATIM_EMAIL:}
+  # How long a request may wait for its turn (one request per second), before it gets 429
+  max-wait: 3s
+
 prg:
   import:
     # Directory on the server with PRG address archives, see POST /api/admin/buildings/import

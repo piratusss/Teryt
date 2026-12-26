@@ -23,6 +23,7 @@ public class CacheConfig {
   public static final String CACHE_TERC_TREE = "tercTree";
   public static final String CACHE_AUTOCOMPLETE = "autocomplete";
   public static final String CACHE_AI_QUERY = "aiQuery";
+  public static final String CACHE_GEOCODING = "geocoding";
 
   public static final long AI_QUERY_CACHE_MAX_SIZE = 1_000L;
   public static final Duration AI_QUERY_CACHE_TTL = Duration.ofMinutes(15);
@@ -49,6 +50,15 @@ public class CacheConfig {
         Caffeine.newBuilder()
             .maximumSize(AI_QUERY_CACHE_MAX_SIZE)
             .expireAfterWrite(AI_QUERY_CACHE_TTL)
+            .recordStats()
+            .build()
+    );
+    // Nominatim asks its users to cache results; coordinates of an address rarely change
+    cacheManager.registerCustomCache(
+        CACHE_GEOCODING,
+        Caffeine.newBuilder()
+            .maximumSize(10_000)
+            .expireAfterWrite(Duration.ofDays(1))
             .recordStats()
             .build()
     );

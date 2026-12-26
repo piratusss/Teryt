@@ -175,10 +175,10 @@ public final class JsonNominatimClient implements NominatimClient {
      */
     public JsonNominatimClient(final String baseUrl, final HttpClient httpClient, final String email, final NominatimOptions defaults, final String userAgent) {
 
-        final String emailEncoded = URLEncoder.encode(email, StandardCharsets.UTF_8);
-        this.searchUrl = String.format("%s/search?format=jsonv2&email=%s", baseUrl.replaceAll("/$", ""), emailEncoded);
-        this.reverseUrl = String.format("%s/reverse?format=jsonv2&email=%s", baseUrl.replaceAll("/$", ""), emailEncoded);
-        this.lookupUrl = String.format("%s/lookup?format=json&email=%s", baseUrl.replaceAll("/$", ""), emailEncoded);
+        final String emailParameter = email == null || email.isBlank() ? "" : "&email=" + URLEncoder.encode(email, StandardCharsets.UTF_8);
+        this.searchUrl = String.format("%s/search?format=jsonv2%s", baseUrl.replaceAll("/$", ""), emailParameter);
+        this.reverseUrl = String.format("%s/reverse?format=jsonv2%s", baseUrl.replaceAll("/$", ""), emailParameter);
+        this.lookupUrl = String.format("%s/lookup?format=json%s", baseUrl.replaceAll("/$", ""), emailParameter);
 
         if (LOGGER.isDebugEnabled()) {
             LOGGER.debug("API search URL: {}", searchUrl);

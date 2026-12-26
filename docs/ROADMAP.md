@@ -123,7 +123,7 @@ Znaki `%` i `_` nie są zabezpieczane, a zapytanie nie ma `LIMIT`. Fraza `%%` w 
 | P3-3 | Zrobione: ponowny import SIMC i ULIC wczytuje tylko rekordy zamknięte w poprzednim roku (`findByYearTo`), a nie całą tabelę. | kod | S | ✅ |
 | P3-4 | Import granic: drugi import kończy się błędem unikalności, brak jednostki powoduje `NullPointerException`, a operacja zapisu jest pod `GET`. Zmienić na `POST` i upsert. Zmienia kontrakt API. | test / kod | M | ⬜ |
 | P3-5 | Zrobione: `GET /distance` zwraca 0 zamiast `NaN` dla identycznych punktów, a współrzędne spoza zakresu dają `400`. | test | S | ✅ |
-| P3-6 | Nominatim: domyślny e-mail to `contact@teryt.gov.pl`, czyli adres w cudzej domenie rządowej, a `User-Agent` podaje wersję 1.3.0. Wymagać konfiguracji, brać wersję z builda, dodać cache i limit zapytań. | kod | S | ⬜ |
+| P3-6 | Zrobione (`NominatimServiceTest`): adres kontaktowy tylko z `NOMINATIM_EMAIL`, bez ustawienia nic nie jest wysyłane; wersja z manifestu; cache wyników na dobę; najwyżej jedno zapytanie na sekundę, a po 3 s czekania `429`. | test | S | ✅ |
 | P3-7 | Zrobione: `GET /v1/ulic/code/{tercCode}` zwraca ulice z jednego rocznika (domyślnie bieżącego, opcjonalnie `year`), a nie wszystkie wersje historyczne. | test | S | ✅ |
 | P3-8 | `findNearby` liczy odległość na `geography`, a indeks GiST jest tylko na `geometry`. Potwierdzić przez `EXPLAIN ANALYZE`, potem dodać indeks lub wstępny filtr `ST_Expand`. | kod | S | ⬜ |
 | P3-9 | Zrobione: migracje `V202612261230__Simc_2026.sql` i `V202612261235__Ulic_2026.sql` ładują pliki CSV SIMC i ULIC z 2026-11-25 i zapisują tylko różnice. Nowsze pliki: eTERYT (etap 4). | kod | M | ✅ |

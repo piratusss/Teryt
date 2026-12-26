@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.geocoding.client.nominatim.service;
 
+import io.github.bucket4j.Bucket;
 import java.io.IOException;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -14,6 +15,7 @@ import pl.apiraszewski.app.teryt.geocoding.client.nominatim.client.NominatimClie
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.client.NominatimOptions;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.client.request.paramhelper.PolygonFormat;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.model.Address;
+import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
 
 /**
  * This class represents a service that interacts with the Nominatim API to perform address searches.
@@ -22,7 +24,7 @@ import pl.apiraszewski.app.teryt.geocoding.client.nominatim.model.Address;
  *
  * The NominatimService class uses the NominatimClient class to send requests to the Nominatim API and receive the search results.
  *
- * The email address used for the requests is configurable via property nominatim.email.
+ * The contact address sent with the requests is configurable via property nominatim.email. Nothing is sent when it is empty.
  *
  * The class is annotated with @Service, indicating that it is a Spring service component.
  *
@@ -35,8 +37,22 @@ import pl.apiraszewski.app.teryt.geocoding.client.nominatim.model.Address;
 @Slf4j
 public class NominatimService implements NominatimServiceInterface {
 
-  @Value("${nominatim.email:contact@teryt.gov.pl}")
-  private String emailAddress;
+  private final String baseUrl;
+  private final String emailAddress;
+  private final Duration maxWait;
+  /** The usage policy of the public server allows one request per second for the whole application. */
+  private final Bucket requests = Bucket.builder()
+      .addLimit(limit -> limit.capacity(1).refillGreedy(1, Duration.ofSeconds(1)))
+      .build();
+
+  public NominatimService(
+      @Value("${nominatim.base-url:https://nominatim.openstreetmap.org/}") String baseUrl,
+      @Value("${nominatim.email:}") String emailAddress,
+      @Value("${nominatim.max-wait:3s}") Duration maxWait) {
+    this.baseUrl = baseUrl;
+    this.emailAddress = emailAddress.trim();
+    this.maxWait = maxWait;
+  }
 
   private volatile NominatimClient nominatimClient;
 
@@ -56,8 +72,10 @@ public class NominatimService implements NominatimServiceInterface {
           NominatimOptions nominatimOptions = new NominatimOptions();
           nominatimOptions.setAcceptLanguage(Locale.forLanguageTag("pl-PL"));
           nominatimOptions.setPolygonFormat(PolygonFormat.GEO_JSON);
-          String userAgent = "Teryt-Application/1.3.0 (" + emailAddress + ")";
-          nominatimClient = new JsonNominatimClient(httpClient, emailAddress, nominatimOptions, userAgent);
+          String version = NominatimService.class.getPackage().getImplementationVersion();
+          String userAgent = "Teryt-Application/" + (version != null ? version : "dev")
+              + (emailAddress.isEmpty() ? "" : " (" + emailAddress + ")");
+          nominatimClient = new JsonNominatimClient(baseUrl, httpClient, emailAddress, nominatimOptions, userAgent);
         }
       }
     }
@@ -70,14 +88,29 @@ public class NominatimService implements NominatimServiceInterface {
    * @param address The address query to search for.
    * @return A list of Address objects representing the search results.
    * @throws RuntimeException If there is an error during the search process.
+   * @throws RateLimitExceededException When the request would wait too long for its turn.
    */
   @Override
   public List<Address> search(String address) {
+    waitForTurn();
     NominatimClient nominatimClient = getNominatimClient();
     try {
       return nominatimClient.search(address);
     } catch (IOException e) {
       throw new RuntimeException(e);
+    }
+  }
+
+  private void waitForTurn() {
+    boolean allowed;
+    try {
+      allowed = maxWait.isPositive() ? requests.asBlocking().tryConsume(1, maxWait) : requests.tryConsume(1);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      allowed = false;
+    }
+    if (!allowed) {
+      throw new RateLimitExceededException("Too many geocoding requests, try again later", 1);
     }
   }
 }

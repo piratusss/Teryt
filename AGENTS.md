@@ -171,6 +171,7 @@ Read ADRs `001`–`008` before modifying anything under `pl.apiraszewski.app.ter
 - **Caching (`CacheConfig`):**
   - Default Caffeine caches (`10_000` max entries, 10-minute write TTL): `voivodeships`, `tercDetails`, `voivodeshipsBorder`, `countries`, `simcCities`, `ulicStreets`, `tercTree`, `autocomplete`.
   - Custom Caffeine cache `aiQuery` (`1_000` max entries, 15-minute write TTL): verified FinOps AI query responses (evicted on TERC imports in `TercImportService`).
+  - Custom Caffeine cache `geocoding` (`10_000` max entries, 1-day write TTL): Nominatim results; `NominatimService` sends at most one request per second.
   - Register imports clear their dependent caches through `AfterCommitCacheEvictor`, not `@CacheEvict`, so readers cannot refill a cache with pre-commit data.
   - When adding/changing write or import flows, check if affected caches must be evicted.
 - **Error Handling (`AppExceptionHandler`):**

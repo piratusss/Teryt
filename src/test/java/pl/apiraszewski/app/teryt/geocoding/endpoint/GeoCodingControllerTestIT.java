@@ -58,6 +58,18 @@ class GeoCodingControllerTestIT extends BaseIT {
     mockMvc.perform(get("/v1/geocoding/distance?" + query)).andExpect(status().isBadRequest());
   }
 
+  @Test
+  void repeatedSearchDoesNotCallNominatimAgain() throws Exception {
+    Mockito.when(nominatimService.search(any())).thenReturn(List.of(Address.builder().build()));
+
+    for (int i = 0; i < 2; i++) {
+      mockMvc.perform(get("/v1/geocoding/general?address=Pamiętana")).andExpect(status().isOk());
+      mockMvc.perform(get("/v1/geocoding?city=Pamiętana&street=Leśna")).andExpect(status().isOk());
+    }
+
+    Mockito.verify(nominatimService, Mockito.times(2)).search(any());
+  }
+
   @Test()
    void testFindAddressGeneral() throws Exception {
     Mockito.when(nominatimService.search(any())).thenReturn(List.of(Address.builder().build(), Address.builder().build()));

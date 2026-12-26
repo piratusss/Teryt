@@ -6,10 +6,12 @@ import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.model.Address;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.service.NominatimServiceInterface;
 import pl.apiraszewski.app.teryt.geocoding.domain.model.GeoLocalization;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 
 @Service
 @Slf4j
@@ -24,6 +26,7 @@ public class GeoCodingService {
    * @param address The address to search for.
    * @return A list of GeoLocalization objects representing the geographic localizations found.
    */
+  @Cacheable(CacheConfig.CACHE_GEOCODING)
   public List<GeoLocalization> searchLocalization(String address) {
     List<Address> search = nominatimServiceInterface.search(address);
 
@@ -40,6 +43,7 @@ public class GeoCodingService {
    * @param city        The name of the city.
    * @return A list of GeoLocalization objects representing the geographic localizations found.
    */
+  @Cacheable(CacheConfig.CACHE_GEOCODING)
   public List<GeoLocalization> searchLocalization(String street, String houseNumber, String postCode, String city) {
     var search = nominatimServiceInterface.search(buildAddress(street, houseNumber, postCode, city));
     return getGeoLocalizations(search);
