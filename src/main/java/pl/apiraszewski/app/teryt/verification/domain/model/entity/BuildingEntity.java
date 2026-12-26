@@ -7,6 +7,10 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import pl.apiraszewski.app.teryt.verification.domain.model.HouseNumber;
+
+import java.time.LocalDate;
+import java.util.UUID;
 
 /**
  * The BuildingEntity class represents a building entity in the system.
@@ -64,4 +68,22 @@ public class BuildingEntity {
   @Column(name = "street")
   @Size(min = 0, max = 205)
   private String street;
+
+  /** Identifier of the address in PRG (lokalnyId). */
+  @NotNull
+  @Column(name = "prg_id")
+  private UUID prgId;
+
+  /** House number in the form used for comparisons, see {@link HouseNumber#normalize}. */
+  @NotNull
+  @Column(name = "house_no_norm")
+  @Size(max = 20)
+  private String houseNoNorm;
+
+  @Column(name = "post_code")
+  @Size(max = 6)
+  private String postCode;
+
+  @Column(name = "version_date")
+  private LocalDate versionDate;
 }
