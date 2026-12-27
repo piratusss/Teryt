@@ -12,6 +12,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
 import org.springframework.web.cors.CorsConfiguration;
@@ -27,12 +28,22 @@ import java.util.List;
 @EnableConfigurationProperties(McpSecurityProperties.class)
 public class WebSecurityConfig {
 
+  /** The demo pages keep their scripts and styles inline, load Leaflet from unpkg.com and map tiles from OpenStreetMap. */
+  static final String CONTENT_SECURITY_POLICY = "default-src 'self'; "
+      + "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+      + "style-src 'self' 'unsafe-inline' https://unpkg.com; "
+      + "img-src 'self' data: https://unpkg.com https://*.tile.openstreetmap.org; "
+      + "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
   // CSRF protection is disabled because this is a stateless REST API without cookie sessions
   @SuppressWarnings("java:S4502")
   @Bean
   public SecurityFilterChain filterChain(HttpSecurity http, McpSecurityProperties mcpSecurityProperties) throws Exception {
     return http
         .csrf(AbstractHttpConfigurer::disable)
+        .headers(headers -> headers
+            .contentSecurityPolicy(policy -> policy.policyDirectives(CONTENT_SECURITY_POLICY))
+            .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))
         .cors(cors -> cors.configurationSource(corsConfigurationSource()))
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .addFilterBefore(new McpApiKeyAuthenticationFilter(mcpSecurityProperties), BasicAuthenticationFilter.class)
