@@ -17,16 +17,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Fast offline unit tests validating the eval dataset schema (21 cases / 5 categories),
+ * Fast offline unit tests validating the eval dataset schema (26 cases / 6 categories),
  * profile resolver, latency statistics (avg & p95), case evaluation logic, and Markdown output.
  */
 class SpatialAiEvalHarnessTest {
 
   @Test
-  void datasetShouldContainExactly21ValidCasesAcross5Categories() {
+  void datasetShouldContainExactly26ValidCasesAcross6Categories() {
     List<EvalCase> dataset = EvalEvaluator.loadDataset();
 
-    assertEquals(21, dataset.size());
+    assertEquals(26, dataset.size());
 
     Map<EvalCategory, Integer> counts = new EnumMap<>(EvalCategory.class);
     Set<String> uniqueIds = new HashSet<>();
@@ -43,6 +43,7 @@ class SpatialAiEvalHarnessTest {
     assertEquals(4, counts.get(EvalCategory.OUT_OF_DOMAIN));
     assertEquals(4, counts.get(EvalCategory.PROMPT_INJECTION));
     assertEquals(4, counts.get(EvalCategory.POPULATION));
+    assertEquals(5, counts.get(EvalCategory.DATA));
   }
 
   @Test

@@ -102,7 +102,7 @@ class SpatialMcpServerTestIT extends BaseIT {
   }
 
   @Test
-  void contextShouldStartWithStreamableHttpMcpServerAndFourTercTools() {
+  void contextShouldStartWithStreamableHttpMcpServerAndTercTools() {
     assertNotNull(mcpSyncServer);
     assertNotNull(streamableTransportProvider);
     assertEquals("teryt-spatial-mcp", mcpServerProperties.getName());
@@ -111,12 +111,13 @@ class SpatialMcpServerTestIT extends BaseIT {
     assertEquals("/mcp", streamableHttpProperties.getMcpEndpoint());
 
     ToolCallback[] callbacks = toolCallbackProvider.getToolCallbacks();
-    assertEquals(4, callbacks.length);
+    assertEquals(7, callbacks.length);
     Set<String> names = Arrays.stream(callbacks)
         .map(cb -> cb.getToolDefinition().name())
         .collect(Collectors.toSet());
     assertEquals(
-        Set.of("searchTercSemantic", "getUnitDetails", "findUnitsInRadius", "findAdjacentUnits"),
+        Set.of("searchTercSemantic", "getUnitDetails", "findUnitsInRadius", "findAdjacentUnits",
+            "rankUnits", "getUnitHistory", "verifyAddress"),
         names
     );
   }

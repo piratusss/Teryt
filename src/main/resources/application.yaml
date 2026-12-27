@@ -38,9 +38,10 @@ spring:
           mcp-endpoint: /mcp
         instructions: >-
           Serwer MCP dla urzędowego rejestru TERYT/TERC i analiz przestrzennych PostGIS Polski.
-          Udostępnia 4 deterministyczne narzędzia bez surowych geometrii:
+          Udostępnia 7 deterministycznych narzędzi bez surowych geometrii:
           searchTercSemantic (TOP 5, maks. 500 znaków), getUnitDetails,
-          findUnitsInRadius (promień <= 100 km, LIMIT 50) oraz findAdjacentUnits (LIMIT 50).
+          findUnitsInRadius (promień <= 100 km, LIMIT 50), findAdjacentUnits (LIMIT 50),
+          rankUnits (maks. 20 jednostek), getUnitHistory oraz verifyAddress (adresy PRG).
         capabilities:
           tool: true
           resource: false
@@ -131,3 +132,8 @@ prg:
   import:
     # Directory on the server with PRG address archives, see POST /api/admin/buildings/import
     directory: ${PRG_IMPORT_DIR:./data}
+
+address-batch:
+  # Limits of POST /api/admin/addresses/verify. Results hold uploaded addresses, so they are deleted after the given time.
+  max-rows: ${ADDRESS_BATCH_MAX_ROWS:50000}
+  result-ttl: ${ADDRESS_BATCH_RESULT_TTL:1h}

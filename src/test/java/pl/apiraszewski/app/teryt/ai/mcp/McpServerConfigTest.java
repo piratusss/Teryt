@@ -7,6 +7,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
+import pl.apiraszewski.app.teryt.ai.tool.TercDataTools;
 import pl.apiraszewski.app.teryt.ai.tool.TercSpatialTools;
 import pl.apiraszewski.app.teryt.border.domain.model.repository.TercSpatialRepository;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercEmbeddingRepository;
@@ -40,7 +41,7 @@ class McpServerConfigTest {
   private TercYearRepository tercYearRepository;
 
   @Test
-  void shouldExposeAllFourDeterministicTercSpatialToolsViaToolCallbackProvider() {
+  void shouldExposeAllDeterministicToolsViaToolCallbackProvider() {
     TercSpatialTools tools = new TercSpatialTools(
         embeddingModel,
         tercEmbeddingRepository,
@@ -50,16 +51,17 @@ class McpServerConfigTest {
     );
 
     McpServerConfig config = new McpServerConfig();
-    ToolCallbackProvider provider = config.terytSpatialToolCallbackProvider(tools);
+    ToolCallbackProvider provider = config.terytSpatialToolCallbackProvider(tools, new TercDataTools(null, null, null));
 
     ToolCallback[] callbacks = provider.getToolCallbacks();
-    assertEquals(4, callbacks.length);
+    assertEquals(7, callbacks.length);
 
     Set<String> toolNames = Arrays.stream(callbacks)
         .map(cb -> cb.getToolDefinition().name())
         .collect(Collectors.toSet());
     assertEquals(
-        Set.of("searchTercSemantic", "getUnitDetails", "findUnitsInRadius", "findAdjacentUnits"),
+        Set.of("searchTercSemantic", "getUnitDetails", "findUnitsInRadius", "findAdjacentUnits",
+            "rankUnits", "getUnitHistory", "verifyAddress"),
         toolNames
     );
 

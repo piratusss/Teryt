@@ -834,7 +834,8 @@ class SpatialAiOrchestratorTest {
         props,
         Executors.newVirtualThreadPerTaskExecutor(),
         fallbackChatModel,
-        new LlmDailyLimit(rateLimitProperties)
+        new LlmDailyLimit(rateLimitProperties),
+        null
     );
   }
 

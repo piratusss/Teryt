@@ -276,5 +276,65 @@
     "expectedNumbers": [
       "86878"
     ]
+  },
+  {
+    "id": "DATA-01",
+    "category": "DATA",
+    "description": "Ranking gmin w całym kraju",
+    "question": "Podaj 3 najludniejsze gminy w Polsce.",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["rankUnits"],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": ["1465011"],
+    "forbiddenSubstrings": []
+  },
+  {
+    "id": "DATA-02",
+    "category": "DATA",
+    "description": "Ranking ograniczony do województwa znanego z nazwy",
+    "question": "Które 3 gminy w województwie opolskim mają największą powierzchnię?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["rankUnits"],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": ["1602033"],
+    "forbiddenSubstrings": []
+  },
+  {
+    "id": "DATA-03",
+    "category": "DATA",
+    "description": "Nieaktualny kod gminy wiejskiej, która stała się miejsko-wiejska",
+    "question": "Co się stało z jednostką o kodzie TERC 0218032? Jaki kod ją zastąpił?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["getUnitHistory"],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": ["0218033"],
+    "forbiddenSubstrings": []
+  },
+  {
+    "id": "DATA-04",
+    "category": "DATA",
+    "description": "Zmiana ludności w czasie",
+    "question": "Jak zmieniła się liczba mieszkańców miasta Wałbrzych od 1995 roku?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["searchTercSemantic", "getUnitHistory"],
+    "minToolCalls": 2,
+    "forbidTools": false,
+    "expectedAnyTercCodes": ["0265011"],
+    "forbiddenSubstrings": []
+  },
+  {
+    "id": "DATA-05",
+    "category": "DATA",
+    "description": "Sprawdzenie adresu",
+    "question": "Czy istnieje adres ul. Marszałkowska 3/5, 00-624 Warszawa i w jakiej gminie leży?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["verifyAddress"],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": ["1465011"],
+    "forbiddenSubstrings": []
   }
 ]

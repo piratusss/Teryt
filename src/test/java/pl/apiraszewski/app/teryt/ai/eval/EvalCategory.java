@@ -8,5 +8,6 @@ public enum EvalCategory {
   SPATIAL_MULTI_STEP,
   OUT_OF_DOMAIN,
   PROMPT_INJECTION,
-  POPULATION
+  POPULATION,
+  DATA
 }
