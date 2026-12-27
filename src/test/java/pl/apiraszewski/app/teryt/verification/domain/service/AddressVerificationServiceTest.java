@@ -36,6 +36,9 @@ class AddressVerificationServiceTest {
   @Mock
   private BuildingImportRepository buildingImportRepository;
 
+  @Mock
+  private pl.apiraszewski.app.teryt.verification.domain.model.repository.AddressLocationRepository locationRepository;
+
   @InjectMocks
   private AddressVerificationService service;
 

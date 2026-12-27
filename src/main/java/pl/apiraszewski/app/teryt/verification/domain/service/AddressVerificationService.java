@@ -11,8 +11,10 @@ import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
 import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
 import pl.apiraszewski.app.teryt.ulic.domain.model.UlicDetails;
 import pl.apiraszewski.app.teryt.verification.domain.model.AddressParseResult;
+import pl.apiraszewski.app.teryt.verification.domain.model.GeoPoint;
 import pl.apiraszewski.app.teryt.verification.domain.model.HouseNumber;
 import pl.apiraszewski.app.teryt.verification.domain.model.ParsedAddress;
+import pl.apiraszewski.app.teryt.verification.domain.model.repository.AddressLocationRepository;
 import pl.apiraszewski.app.teryt.verification.domain.model.repository.AddressVerificationRepository;
 import pl.apiraszewski.app.teryt.verification.domain.model.repository.BuildingImportRepository;
 
@@ -33,6 +35,7 @@ public class AddressVerificationService {
   private final TercService tercService;
   private final SimcService simcService;
   private final BuildingImportRepository buildingImportRepository;
+  private final AddressLocationRepository locationRepository;
 
   private static final int MAX_HOUSE_NUMBERS = 100;
   private static final int VOIVODESHIP_CODE_LENGTH = 2;
@@ -165,6 +168,10 @@ public class AddressVerificationService {
       status = complete ? "SUCCESS" : "PARTIAL";
     }
 
+    GeoPoint location = Boolean.TRUE.equals(buildingExists)
+        ? locationRepository.findBuilding(simcService.cityOf(city).getSymbol(), ulicCode, HouseNumber.normalize(houseNumber)).orElse(null)
+        : null;
+
     return AddressParseResult.builder()
         .rawAddress(rawAddress)
         .postalCode(parsed.postalCode())
@@ -181,6 +188,8 @@ public class AddressVerificationService {
         .commune(commune)
         .buildingExists(buildingExists)
         .status(status)
+        .latitude(location != null ? location.latitude() : null)
+        .longitude(location != null ? location.longitude() : null)
         .build();
   }
 

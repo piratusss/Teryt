@@ -21,6 +21,8 @@ public record AddressParseResult(
     String district,
     String commune,
     Boolean buildingExists,
-    String status
+    String status,
+    Double latitude,
+    Double longitude
 ) {
 }

@@ -28,4 +28,7 @@ public class AddressParseResponse {
   private String commune;
   private Boolean buildingExists;
   private String status;
+  /** Location of the building, only when {@code buildingExists} is true. */
+  private Double latitude;
+  private Double longitude;
 }
