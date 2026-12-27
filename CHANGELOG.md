@@ -13,6 +13,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Dodano / Added
+- **Strona demo / Demo page**: `/` sprawdza adresy, pokazuje jednostki, granice, rankingi i odpowiedzi asystenta, po polsku i angielsku. Gdy API nie działa, pokazuje przykłady z nagranych odpowiedzi (`scripts/record-demo.py`), wyraźnie oznaczone. / `/` checks addresses and shows units, borders, rankings and answers of the assistant, in Polish and English. When the API is off, it shows examples with recorded answers (`scripts/record-demo.py`), clearly marked.
+- **Synchronizacja danych / Data synchronisation**: `/api/admin/sync` sprawdza źródła GUS i GUGiK, pokazuje różnice i importuje rejestr po zatwierdzeniu. Import zmieniający ponad 5% rekordów wymaga `force=true`. Harmonogram: `SYNC_CRON` (domyślnie wyłączony). Opis: ADR-010. / `/api/admin/sync` checks the GUS and GUGiK sources, shows differences and imports a register after approval. An import that changes more than 5% of records needs `force=true`. Schedule: `SYNC_CRON` (off by default). See ADR-010.
+- **Aktualność danych / Data freshness**: `GET /v1/datasets` podaje źródło, datę, lata i liczbę rekordów każdego zbioru. / `GET /v1/datasets` gives the source, date, years and number of records of every data set.
+- **Historia kodów / History of codes**: `GET /v1/history/terc/{code}`, `/simc/{symbol}` i `/ulic/{symbol}?simc=` pokazują wersje, poprzedników i następców, a `/v1/history/changes` różnice między latami. / These endpoints show versions, predecessors and successors, and `/v1/history/changes` shows differences between years.
+- **Adres i współrzędne / Addresses and coordinates**: `GET /v1/address/reverse` znajduje gminę i najbliższe adresy, `GET /v1/address/geocode` współrzędne adresu, na danych PRG bez zewnętrznej usługi. `/v1/verify-address/parse` zwraca też współrzędne potwierdzonego budynku. / `GET /v1/address/reverse` finds the commune and nearest addresses and `GET /v1/address/geocode` the coordinates of an address, from PRG data without an external service. `/v1/verify-address/parse` also returns the coordinates of a confirmed building.
+- **Adresy z pliku CSV / Addresses from a CSV file**: `POST /api/admin/addresses/verify` sprawdza w tle do 50 000 adresów (tylko administrator). Wyniki są usuwane po godzinie. / `POST /api/admin/addresses/verify` checks up to 50,000 addresses in the background (administrator only). Results are deleted after an hour.
+- **Rankingi, ludność od 1995, NUTS / Rankings, population since 1995, NUTS**: `GET /v1/terc/ranking`, `/v1/terc/{code}/population` i `/v1/terc/{code}/nuts`. / New endpoints with data from the Local Data Bank of GUS and from Eurostat.
+- **Narzędzia AI i MCP / AI and MCP tools**: `rankUnits`, `getUnitHistory` i `verifyAddress`. Klienci MCP widzą teraz 7 narzędzi. / MCP clients now see 7 tools.
+- **Profil `demo` / `demo` profile**: dla serwera dostępnego z internetu, używany razem z innym (`local,demo`). Nie ma domyślnych haseł, wyłącza MCP i Flyway, włącza limit zapytań na IP dla `/v1` i `/v2` (`API_RATE_LIMIT_*`) i jedno wywołanie modelu naraz (`AI_MAX_CONCURRENT_LLM_CALLS`). / For a server available from the internet, used with another profile (`local,demo`). It has no default passwords, turns MCP and Flyway off, and turns on a per-IP limit for `/v1` and `/v2` (`API_RATE_LIMIT_*`) and one model call at a time (`AI_MAX_CONCURRENT_LLM_CALLS`).
+
+### Naprawiono / Fixed
+- `GET /v1/border/{tercCode}` zwraca `404` zamiast `500`, gdy jednostka lub granica nie istnieje. / Returns `404` instead of `500` when the unit or its border does not exist.
+
 ---
 
 ## [1.6.0] - 2026-12-26

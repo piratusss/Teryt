@@ -218,12 +218,14 @@ Szczegółowe uzasadnienie kluczowych decyzji projektowych w katalogu [`docs/adr
 - [ADR-006: Hybrid Search z Reciprocal Rank Fusion (RRF) łączący `pgvector` i `pg_trgm` w PostgreSQL](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md)
 - [ADR-007: Obserwowalność LLMOps i FinOps oparta o dedykowane metryki Prometheus oraz dashboard Grafana](docs/adr/007-llmops-observability-prometheus-grafana.md)
 - [ADR-008: Odporność warstwy AI — Resilience4j Circuit Breaker, Timeout i Graceful Degradation](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md)
+- [ADR-009: Import adresów PRG strumieniem w aplikacji](docs/adr/009-prg-address-import.md)
+- [ADR-010: Synchronizacja z urzędowymi źródłami po zatwierdzeniu przez administratora](docs/adr/010-data-synchronisation.md)
 
 ---
 
 ## Podłączenie klienta MCP (Claude Desktop / Cursor / Roo Code)
 
-Aplikacja uruchamia wbudowany serwer **Spring AI MCP Server** (`teryt-spatial-mcp`) z transportem **Streamable HTTP** (`spring.ai.mcp.server.protocol: STREAMABLE`) pod ścieżką **`http://localhost:8080/mcp`**. Udostępnia on dokładnie te same 4 deterministyczne narzędzia z [`TercSpatialTools`](src/main/java/pl/apiraszewski/app/teryt/ai/tool/TercSpatialTools.java) (`searchTercSemantic`, `getUnitDetails`, `findUnitsInRadius`, `findAdjacentUnits`) z pełnym zachowaniem limitów bezpieczeństwa (brak surowych geometrii, promień ≤ `100 km`, `LIMIT 50`, `TOP 5`, zapytanie ≤ `500` znaków).
+Aplikacja uruchamia wbudowany serwer **Spring AI MCP Server** (`teryt-spatial-mcp`) z transportem **Streamable HTTP** (`spring.ai.mcp.server.protocol: STREAMABLE`) pod ścieżką **`http://localhost:8080/mcp`**. Udostępnia on te same 7 deterministycznych narzędzi co asystent: z [`TercSpatialTools`](src/main/java/pl/apiraszewski/app/teryt/ai/tool/TercSpatialTools.java) (`searchTercSemantic`, `getUnitDetails`, `findUnitsInRadius`, `findAdjacentUnits`) i [`TercDataTools`](src/main/java/pl/apiraszewski/app/teryt/ai/tool/TercDataTools.java) (`rankUnits`, `getUnitHistory`, `verifyAddress`), z pełnym zachowaniem limitów bezpieczeństwa (brak surowych geometrii, promień ≤ `100 km`, `LIMIT 50`, `TOP 5`, zapytanie ≤ `500` znaków).
 
 ### Uwierzytelnianie endpointu `/mcp`
 
@@ -280,6 +282,14 @@ Dla wersji Claude Desktop obsługujących w pliku `claude_desktop_config.json` t
 ```
 
 ---
+
+## Strona demo
+
+**`http://localhost:8080/`** pokazuje całe API: sprawdzanie adresu, jednostki z historią i ludnością, adresy przy wskazanym punkcie, rankingi i asystenta. Pasek pod mapą zawiera dokładne zapytanie, odpowiedź JSON i polecenie `curl`.
+
+Bez działającego API ta sama strona pokazuje przykłady z nagranych odpowiedzi, więc można ją umieścić na zwykłym serwerze plików. Adres API wpisuje się wtedy w `<meta name="api-base">`. Nagrania odświeża `python scripts/record-demo.py http://localhost:8080`.
+
+Na serwerze dostępnym z internetu użyj profili `local,demo`. Wymagają `POSTGRESQL_DB_USER`, `POSTGRESQL_DB_PASSWORD` i `APP_ADMIN_PASSWORD`, a za reverse proxy także `TRUSTED_PROXIES`.
 
 ## Interaktywne Demo (Spatial AI + Mapa Leaflet)
 
@@ -592,6 +602,8 @@ Szczegółowe uzasadnienie architektury telemetrii i odporności znajduje się w
 |---|---|
 | Rejestry TERC, SIMC i ULIC, ludność | Główny Urząd Statystyczny (GUS), [stat.gov.pl](https://stat.gov.pl) |
 | Granice, adresy i kody pocztowe 2026 (PRG), współrzędne i odmiana nazw (PRNG), powierzchnia | Główny Urząd Geodezji i Kartografii (GUGiK), [geoportal.gov.pl](https://www.geoportal.gov.pl) |
+| Ludność od 1995 roku | GUS, [Bank Danych Lokalnych](https://bdl.stat.gov.pl) |
+| Jednostki statystyczne NUTS 2024 | [Eurostat](https://ec.europa.eu/eurostat/web/nuts), © Unia Europejska |
 | Podkład mapy w demo, geokodowanie (Nominatim) | © autorzy [OpenStreetMap](https://www.openstreetmap.org/copyright), licencja ODbL |
 
 Dane zostały przetworzone na potrzeby projektu (np. uproszczone granice, sumy ludności dla powiatów i województw). Licencja MIT dotyczy kodu, a nie danych. Kto używa danych GUS dalej, musi podać ich źródło.
@@ -774,6 +786,31 @@ Pobierz [archiwum PRG](https://opendata.geoportal.gov.pl/prg/adresy/PRG-punkty_a
 ```bash
 curl -X POST "http://localhost:8080/api/admin/buildings/import?file=PRG-punkty_adresowe.zip&voivodeships=16" -u admin:admin
 curl "http://localhost:8080/api/admin/buildings/import/status/{jobId}" -u admin:admin
+```
+
+#### Adres przy punkcie, współrzędne adresu, historia kodu, ranking i stan danych:
+```bash
+curl "http://localhost:8080/v1/address/reverse?lat=52.2297&lon=21.0122"
+curl -G "http://localhost:8080/v1/address/geocode" --data-urlencode "address=Rynek Główny 1, Kraków"
+curl "http://localhost:8080/v1/history/terc/0218032"
+curl "http://localhost:8080/v1/history/changes?register=TERC&from=2024&to=2026"
+curl "http://localhost:8080/v1/terc/ranking?level=COMMUNE&metric=DENSITY&limit=5"
+curl "http://localhost:8080/v1/terc/1261011/population"
+curl "http://localhost:8080/v1/datasets"
+```
+
+#### Synchronizacja ze źródłami GUS i GUGiK (wymaga uprawnień ADMIN):
+```bash
+curl -X POST "http://localhost:8080/api/admin/sync/check" -u admin:admin      # co jest nowsze, niczego nie zmienia
+curl "http://localhost:8080/api/admin/sync/ULIC/diff" -u admin:admin          # różnice i wersja pliku
+curl -X POST "http://localhost:8080/api/admin/sync/ULIC/import?version={version}" -u admin:admin
+```
+> Jeśli antywirus skanuje połączenia HTTPS, Java nie zaufa jego certyfikatowi i sprawdzenie zwróci `SSLHandshakeException`. W Windows pomaga `-Djavax.net.ssl.trustStoreType=Windows-ROOT`.
+
+#### Sprawdzenie adresów z pliku CSV (wymaga uprawnień ADMIN):
+```bash
+curl -X POST "http://localhost:8080/api/admin/addresses/verify" -u admin:admin -F "file=@adresy.csv" -F "column=adres"
+curl "http://localhost:8080/api/admin/addresses/verify/result/{jobId}" -u admin:admin -o wynik.csv
 ```
 
 #### Import pliku TERC CSV (wymaga uprawnień ADMIN):
@@ -1113,9 +1150,21 @@ Key problems solved:
 |---|---|
 | TERC, SIMC and ULIC registers, population | Statistics Poland (GUS), [stat.gov.pl](https://stat.gov.pl) |
 | Borders, addresses and 2026 post codes (PRG), coordinates and name inflection (PRNG), area | Head Office of Geodesy and Cartography (GUGiK), [geoportal.gov.pl](https://www.geoportal.gov.pl) |
+| Population since 1995 | GUS, [Local Data Bank](https://bdl.stat.gov.pl) |
+| NUTS 2024 statistical units | [Eurostat](https://ec.europa.eu/eurostat/web/nuts), © European Union |
 | Map tiles of the demo, geocoding (Nominatim) | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL licence |
 
 The data was processed for this project (e.g. simplified borders, population sums for districts and voivodeships). The MIT licence covers the code, not the data. Anyone who reuses the GUS data must name its source.
+
+---
+
+## Demo Page
+
+**`http://localhost:8080/`** shows the whole API: address checking, units with their history and population, addresses at a chosen point, rankings and the assistant. The bar below the map has the exact request, the JSON response and a `curl` command.
+
+Without a running API the same page shows examples with recorded answers, so it can be placed on any file server. Put the address of the API in `<meta name="api-base">`. Refresh the recordings with `python scripts/record-demo.py http://localhost:8080`.
+
+On a server available from the internet use the profiles `local,demo`. They need `POSTGRESQL_DB_USER`, `POSTGRESQL_DB_PASSWORD` and `APP_ADMIN_PASSWORD`, and behind a reverse proxy also `TRUSTED_PROXIES`.
 
 ---
 
@@ -1190,6 +1239,31 @@ Download the [PRG archive](https://opendata.geoportal.gov.pl/prg/adresy/PRG-punk
 ```bash
 curl -X POST "http://localhost:8080/api/admin/buildings/import?file=PRG-punkty_adresowe.zip&voivodeships=16" -u admin:admin
 curl "http://localhost:8080/api/admin/buildings/import/status/{jobId}" -u admin:admin
+```
+
+#### Address at a point, coordinates of an address, history of a code, ranking and data freshness:
+```bash
+curl "http://localhost:8080/v1/address/reverse?lat=52.2297&lon=21.0122"
+curl -G "http://localhost:8080/v1/address/geocode" --data-urlencode "address=Rynek Główny 1, Kraków"
+curl "http://localhost:8080/v1/history/terc/0218032"
+curl "http://localhost:8080/v1/history/changes?register=TERC&from=2024&to=2026"
+curl "http://localhost:8080/v1/terc/ranking?level=COMMUNE&metric=DENSITY&limit=5"
+curl "http://localhost:8080/v1/terc/1261011/population"
+curl "http://localhost:8080/v1/datasets"
+```
+
+#### Synchronisation with GUS and GUGiK sources (Requires ADMIN credentials):
+```bash
+curl -X POST "http://localhost:8080/api/admin/sync/check" -u admin:admin      # what is newer, changes nothing
+curl "http://localhost:8080/api/admin/sync/ULIC/diff" -u admin:admin          # differences and version of the file
+curl -X POST "http://localhost:8080/api/admin/sync/ULIC/import?version={version}" -u admin:admin
+```
+> If an antivirus scans HTTPS connections, Java does not trust its certificate and the check returns `SSLHandshakeException`. On Windows this helps: `-Djavax.net.ssl.trustStoreType=Windows-ROOT`.
+
+#### Check addresses from a CSV file (Requires ADMIN credentials):
+```bash
+curl -X POST "http://localhost:8080/api/admin/addresses/verify" -u admin:admin -F "file=@addresses.csv" -F "column=address"
+curl "http://localhost:8080/api/admin/addresses/verify/result/{jobId}" -u admin:admin -o result.csv
 ```
 
 #### Import TERC CSV file (Requires ADMIN credentials):

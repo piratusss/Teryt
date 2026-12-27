@@ -39,3 +39,38 @@ Przy nagrywaniu demo pytania trwały 32–56 s, a z domyślnym `AI_LLM_TIMEOUT=4
 **Decyzja (2026-12-26):** `bge-m3` na procesorze. Zrobione (`OLLAMA_EMBEDDING_NUM_GPU`, domyślnie `0` w profilu `local`).
 
 Samo to nie wystarczyło, bo w ustawieniach Windows było `OLLAMA_MAX_LOADED_MODELS=1`. Za zgodą zmienione na `2`. Powrót: ustawić zmienną użytkownika na `1` i uruchomić Ollamę ponownie.
+
+## 7. Gałąź `feature/1.7-data-and-ai`
+
+Nowe API, synchronizacja, narzędzia AI, dane i strona demo są na osobnej gałęzi, bez wypchnięcia. `master` się nie zmienił.
+
+- **Do decyzji:** przegląd, scalenie i wydanie 1.7.0. Numer wersji w plikach to nadal 1.6.0.
+- **Propozycja:** najpierw wydać 1.6.0 (punkt 2), potem scalić tę gałąź jako 1.7.0.
+
+## 8. Konto w usłudze TERYT ws1 (opcjonalne)
+
+Synchronizacja pobiera rejestry bez konta, przez formularz na stronie eTERYT. Działa, ale zmiana tej strony może ją przerwać. Oficjalna usługa jest stabilniejsza, tylko wymaga konta.
+
+- **Co zrobić:** wysłać zgłoszenie e-mailem według instrukcji na [api.stat.gov.pl/Home/TerytApi](https://api.stat.gov.pl/Home/TerytApi). Login i hasło podać aplikacji przez zmienne środowiskowe, nie w repozytorium.
+- **Propozycja:** założyć konto, jeśli synchronizacja ma działać na serwerze bez nadzoru.
+
+## 9. Klucz do Banku Danych Lokalnych (opcjonalny)
+
+Ludność 1995–2025 pobrano bez klucza. Darmowy klucz z [api.stat.gov.pl/Home/BdlApi](https://api.stat.gov.pl/Home/BdlApi) podnosi limity zapytań i przyda się dopiero przy pobieraniu kolejnych wskaźników.
+
+## 10. Automatyczne sprawdzanie źródeł
+
+Harmonogram jest wyłączony. Włącza go np. `SYNC_CRON="0 0 5 * * MON"` (poniedziałek, 5:00). Import zawsze wymaga zgody administratora.
+
+- **Do zrobienia w Twojej bazie:** GUS ma 662 zmiany w ULIC względem pliku z 2026-11-25 (652 nowe ulice, 10 usuniętych). Import wypróbowano tylko na kopii bazy.
+- Na tym komputerze Java nie ufa certyfikatowi antywirusa Norton. Aplikację trzeba uruchomić z `-Djavax.net.ssl.trustStoreType=Windows-ROOT`, inaczej sprawdzenie kończy się błędem `SSLHandshakeException`.
+
+## 11. Granice historyczne
+
+Archiwum PRG ma roczniki 2005–2025 (bez 2008), dzisiejszy plik ma 377 MB. Obecne granice zajmują w repozytorium 6,6 MB, więc każdy rocznik powiększyłby je na stałe o podobną wartość.
+
+- **Propozycja:** nie dodawać wszystkich lat. Jeśli granice historyczne są potrzebne, zacząć od jednego rocznika i trzymać je poza repozytorium, jak adresy PRG.
+
+## 12. Publikacja strony demo
+
+Strona działa lokalnie i w trybie nagranym. Nie została nigdzie opublikowana. Wdrożenie z projektu demo (serwer, HTTPS, GitHub Pages) czeka na decyzję, gdzie ma działać.

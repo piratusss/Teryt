@@ -162,9 +162,24 @@ Uwagi:
 | P4-4 | Zrobione: `GET /v1/simc/localities/{symbol}` zwraca współrzędne, dopełniacz i przymiotnik z PRNG (tabela `simc_geography`, 101 334 ze 101 865 miejscowości; nazwy i kody zgodne z SIMC). Punkt leży zwykle 180 m od środka adresów PRG. Dopełniacz jest zapisany jak w PRNG, najczęściej jako sama końcówka (`-mowa`). | M | ✅ |
 | P4-5 | Zrobione: `GET /v1/terc/{tercCode}/statistics` i narzędzie AI `getUnitDetails` zwracają powierzchnię (GUGiK) i ludność (GUS) województw, powiatów i gmin (tabela `terc_statistics`, stan 2026). Strażnik odpowiedzi dopuszcza liczby ludności zwrócone przez narzędzie (ADR-003). | M | ✅ |
 
-## Gdzie wznowić prace (stan na 2026-12-26)
+## Etap 5: nowe API, synchronizacja i strona demo (2026-12-27)
 
-- Zrobione: etapy 1–4. Po P4-5 przechodzi wszystkie 565 testów.
+| ID | Zadanie | Status |
+|---|---|---|
+| P5-1 | Źródła i daty danych: `GET /v1/datasets`. | ✅ |
+| P5-2 | Historia kodów i różnice między latami: `/v1/history/**`. | ✅ |
+| P5-3 | Adres przy współrzędnych i współrzędne adresu na danych PRG: `/v1/address/**`. | ✅ |
+| P5-4 | Sprawdzanie adresów z pliku CSV w tle, tylko administrator. | ✅ |
+| P5-5 | Rankingi, ludność 1995–2025 (127 140 wartości) i NUTS 2024. | ✅ |
+| P5-6 | Narzędzia AI i MCP: `rankUnits`, `getUnitHistory`, `verifyAddress`. | ✅ |
+| P5-7 | Synchronizacja z GUS i GUGiK po zatwierdzeniu (ADR-010). Sprawdzenie wszystkich źródeł trwa ok. 7 s, import ULIC ok. 90 s. | ✅ |
+| P5-8 | Strona demo na żywo i z nagrań, profil `demo`, limity dla publicznego API. | ✅ |
+| P5-9 | Granice historyczne: czeka na decyzję. | ⏸ |
+| P5-10 | Publikacja strony demo: czeka na decyzję. | ⏸ |
+
+## Gdzie wznowić prace (stan na 2026-12-27)
+
+- Zrobione: etapy 1–4 (w `master`) i etap 5 (na gałęzi `feature/1.7-data-and-ai`).
 - Dalsze kroki wymagają decyzji: [DECYZJE.md](DECYZJE.md).
 - Zmiany z listy opisuje sekcja `[1.6.0]` w `CHANGELOG.md`. Wersja jest przygotowana lokalnie, bez taga i bez wypchnięcia.
 
@@ -187,7 +202,7 @@ Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Odrzucanie stars
 
 ## Co działa dobrze
 
-- Dostęp LLM do bazy wyłącznie przez cztery parametryzowane narzędzia, z limitami obowiązującymi też dla MCP.
+- Dostęp LLM do bazy wyłącznie przez siedem parametryzowanych narzędzi, z limitami obowiązującymi też dla MCP.
 - Weryfikacja kodów TERC w odpowiedziach, osobna dla każdego żądania. Obejmuje kody 7-cyfrowe, zgodnie z ADR-003; kody powiatów i województw nie są sprawdzane.
 - Rozdzielone uprawnienia administratora i klienta MCP oraz stałoczasowe porównanie klucza.
 - Tekst odpowiedzi AI na stronie `ai-map.html` jest zabezpieczony przed wstrzyknięciem HTML.
