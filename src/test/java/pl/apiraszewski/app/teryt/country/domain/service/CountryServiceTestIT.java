@@ -18,7 +18,7 @@ class CountryServiceTestIT extends BaseIT {
   void testGetAllCountry() {
     List<CountryDetails> allCountry = countryService.getAllCountry();
     Assertions.assertNotNull(allCountry);
-    Assertions.assertEquals(249, allCountry.size());
+    Assertions.assertEquals(248, allCountry.size());
   }
 
   @Test

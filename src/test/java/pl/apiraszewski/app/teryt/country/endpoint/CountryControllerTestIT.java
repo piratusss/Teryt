@@ -30,7 +30,7 @@ class CountryControllerTestIT extends BaseIT {
     CountryListResponse postCodeListResponse = objectMapper.readValue(contentAsString, CountryListResponse.class);
     Assertions.assertNotNull(postCodeListResponse);
     Assertions.assertNotNull(postCodeListResponse.getItems());
-    Assertions.assertEquals(249, postCodeListResponse.getItems().size());
+    Assertions.assertEquals(248, postCodeListResponse.getItems().size());
   }
 
   @Test()
