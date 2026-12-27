@@ -74,7 +74,7 @@ class TercDataToolsTestIT extends BaseIT {
   @Test
   void guardrailKnowsAllSevenDigitNumbersOfResults() {
     jdbcTemplate.update("INSERT INTO terc_statistics (terc_code, year, area_m2, population) VALUES ('0201022', 2026, 289132120, 1866729)");
-    jdbcTemplate.update("INSERT INTO terc_population (terc_code, year, population) VALUES ('0201022', 1995, 1635112), ('0201022', 2025, 2866729)");
+    jdbcTemplate.update("INSERT INTO terc_population (terc_code, year, population) VALUES ('0201022', 1995, 1635112), ('0201022', 2025, 1866729)");
     TercOutputGuardrail guardrail = new TercOutputGuardrail();
 
     for (String[] call : List.of(

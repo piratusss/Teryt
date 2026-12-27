@@ -65,7 +65,8 @@ public class TercDataTools {
       name = "getUnitHistory",
       description = "Zwraca historię jednostki TERC: zmiany nazwy i typu od 2017 roku, jednostki, które zastąpiła lub które ją zastąpiły "
           + "(np. gdy wieś została miastem), oraz liczbę ludności od 1995 roku. Użyj go do pytań o zmiany w czasie, nieaktualne kody TERC "
-          + "i o to, jak zmieniła się liczba mieszkańców. certain=false oznacza powiązanie tylko po nazwie."
+          + "i o to, jak zmieniła się liczba mieszkańców. certain=false oznacza powiązanie tylko po nazwie. "
+          + "Miasto i obszar wiejski z tą samą nazwą to dwie części gminy miejsko-wiejskiej, a nie jej kolejne etapy."
   )
   public UnitHistoryDto getUnitHistory(
       @ToolParam(description = "Kod TERC (2, 4 lub 7 cyfr), także nieaktualny. Kod musi pochodzić z wyniku searchTercSemantic lub od użytkownika.")

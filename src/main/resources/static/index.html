@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teryt API: polskie adresy, jednostki i granice</title>
+  <meta name="description" content="Sprawdzanie polskich adresów, jednostki podziału terytorialnego, granice i asystent AI na danych GUS i GUGiK.">
+  <!-- Address of the API when the page is served from another server, e.g. GitHub Pages; empty means this server. -->
+  <meta name="api-base" content="">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%231a3f8f'/%3E%3Crect x='3' y='3' width='26' height='26' rx='3' fill='none' stroke='white' stroke-width='1.5'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-size='18' font-weight='bold' text-anchor='middle' fill='white'%3E7%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+    :root {
+      --enamel: #1a3f8f;
+      --enamel-deep: #12306f;
+      --ink: #1c2536;
+      --muted: #566176;
+      --field: #eaf0e4;
+      --line: #cbd4c6;
+      --road: #f3c63c;
+      --yes: #1d6b3f;
+      --no: #a3261b;
+      --unknown: #6b5310;
+      --plate-type: Bahnschrift, "DIN Alternate", "DIN 2014", "Roboto Condensed", "Arial Narrow", sans-serif;
+      --text-type: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #fff; font: 16px/1.5 var(--text-type); }
+    h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+    ul, ol { list-style: none; }
+    a { color: var(--enamel); }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .55; }
+    :focus-visible { outline: 3px solid var(--road); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
+    [hidden] { display: none !important; }
+
+    header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; padding: 14px 24px; }
+    h1 { font: 700 1.5rem/1.2 var(--plate-type); }
+    header p { flex: 1 1 320px; color: var(--muted); }
+    header nav { display: flex; gap: 18px; }
+    header button { border: 0; background: none; padding: 0; color: var(--enamel); text-decoration: underline; }
+
+    .workbench { display: grid; grid-template-columns: minmax(360px, 440px) 1fr; height: calc(100vh - 118px); min-height: 560px; border-block: 1px solid var(--line); }
+    .panel { display: flex; flex-direction: column; min-height: 0; background: var(--field); }
+    [role=tablist] { display: flex; }
+    [role=tab] { flex: 1; padding: 11px 4px; border: 0; border-bottom: 4px solid transparent; background: none; }
+    [role=tab][aria-selected=true] { border-color: var(--enamel); background: #fff; font-weight: 600; }
+    .scroll { flex: 1; overflow-y: auto; padding: 20px; }
+    #map { height: 100%; background: #dfe8ea; z-index: 0; }
+
+    form { display: flex; gap: 8px; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    input, select { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #7e8a80; border-radius: 4px; background: #fff; }
+    .primary { padding: 10px 18px; border: 0; border-radius: 4px; background: var(--enamel); color: #fff; font-weight: 600; }
+    .primary:hover:not(:disabled) { background: var(--enamel-deep); }
+    .examples { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 20px; }
+    .link { border: 0; padding: 2px 0; background: none; color: var(--enamel); text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+    .hint { color: var(--muted); }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+
+    /* The enamel address plate, as on Polish houses */
+    .plate { position: relative; margin: 4px 0 16px; padding: 22px 24px 18px; border-radius: 10px; background: var(--enamel); color: #fff; font-family: var(--plate-type); box-shadow: inset 0 -3px 0 var(--enamel-deep); }
+    .plate::before { content: ""; position: absolute; inset: 6px; border: 2px solid #fff; border-radius: 6px; pointer-events: none; }
+    .plate .number { display: block; font-size: 3.6rem; font-weight: 700; line-height: 1; overflow-wrap: anywhere; }
+    .plate .street { display: block; font-size: 1.45rem; line-height: 1.2; }
+    .plate .city { display: block; margin-top: 6px; }
+    .plate.unsure { background: #5d6675; box-shadow: none; }
+
+    .status { padding-left: 14px; border-left: 6px solid; margin-bottom: 18px; }
+    .status strong { display: block; }
+    .status.yes { border-color: var(--yes); } .status.yes strong { color: var(--yes); }
+    .status.no { border-color: var(--no); } .status.no strong { color: var(--no); }
+    .status.unknown { border-color: var(--road); } .status.unknown strong { color: var(--unknown); }
+
+    .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; margin-bottom: 18px; }
+    .facts dt { color: var(--muted); }
+    .title { font: 700 1.6rem/1.2 var(--plate-type); margin-bottom: 2px; }
+    .section { margin: 18px 0 6px; font-size: 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-weight: 600; } td, th { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .right { text-align: right; font-variant-numeric: tabular-nums; }
+    .suggestions { margin-top: 8px; }
+    .suggestions button { display: block; width: 100%; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); background: #fff; text-align: left; }
+    .suggestions button:hover { background: #f5f8f2; }
+    .suggestions small { display: block; color: var(--muted); }
+    .answer { white-space: pre-wrap; padding: 14px 16px; margin-bottom: 14px; border-radius: 4px; background: #fff; }
+    .code { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+
+    .request { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 46px; padding: 8px 24px; border-bottom: 1px solid var(--line); }
+    .request .path { flex: 1 1 300px; overflow-wrap: anywhere; }
+    .mode { padding: 1px 10px; border-radius: 3px; background: var(--yes); color: #fff; }
+    .mode.recorded { background: var(--road); color: var(--ink); }
+    pre { max-height: 340px; margin: 0; overflow: auto; padding: 16px 24px; background: #f4f6f3; }
+
+    .how { max-width: 1080px; margin: 0 auto; padding: 48px 24px 56px; }
+    .how h2 { margin-bottom: 10px; font: 700 1.9rem/1.2 var(--plate-type); }
+    .how > p { max-width: 68ch; }
+    .decisions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 28px 40px; margin: 28px 0 40px; }
+    .decisions h3 { margin-bottom: 4px; font-size: 1.05rem; }
+    footer { padding: 18px 24px; border-top: 1px solid var(--line); color: var(--muted); }
+
+    @media (max-width: 820px) {
+      header, .request { padding-inline: 16px; }
+      .workbench { grid-template-columns: 1fr; height: auto; }
+      .scroll { overflow: visible; padding: 16px; }
+      [role=tab] { font-size: .92rem; }
+      #map { height: 380px; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .plate { animation: hang .35s ease-out; transform-origin: 50% 0; }
+      @keyframes hang { from { transform: rotate(-1.6deg); } }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Teryt API</h1>
+  <p data-t="intro"></p>
+  <nav>
+    <a href="https://github.com/piratusss/Teryt">GitHub</a>
+    <a id="swagger" href="swagger-ui.html">Swagger</a>
+    <button type="button" id="language"></button>
+  </nav>
+</header>
+
+<main>
+  <div class="workbench">
+    <div class="panel">
+      <div role="tablist" id="tabs"></div>
+      <div class="scroll" role="tabpanel" id="panel" tabindex="-1">
+        <div id="controls"></div>
+        <div id="result" aria-live="polite"></div>
+      </div>
+    </div>
+    <div id="map" role="application"></div>
+  </div>
+
+  <div class="request">
+    <span class="mode" id="mode" hidden></span>
+    <span class="path code" id="path"></span>
+    <span id="outcome"></span>
+    <button type="button" class="link" id="showJson" aria-expanded="false" hidden>JSON</button>
+    <button type="button" class="link" id="copyCurl" hidden></button>
+  </div>
+  <pre class="code" id="json" tabindex="0" hidden></pre>
+
+  <section class="how">
+    <h2 data-t="howTitle"></h2>
+    <p data-t="howText"></p>
+    <div class="decisions" id="decisions"></div>
+    <h2 data-t="dataTitle"></h2>
+    <div id="datasets"></div>
+  </section>
+</main>
+<footer data-t="footer"></footer>
+
+<!-- Examples of every tab. scripts/record-demo.py reads them to record answers for the time when the API is not available. -->
+<script type="application/json" id="examples">
+{
+  "address": ["ul. Marszałkowska 3/5, 00-624 Warszawa", "ul. Marszałkowska 999, 00-624 Warszawa", "Rynek Główny 1, Kraków", "ul. Nieistniejąca 4, Kraków"],
+  "unit": ["1261011", "0218032", "0265011", "16"],
+  "point": ["52.2297,21.0122", "50.0617,19.9373", "54.3520,18.6466"],
+  "ranking": ["COMMUNE,POPULATION,true", "DISTRICT,AREA,true", "COMMUNE,DENSITY,true", "COMMUNE,POPULATION,false"],
+  "ai": ["Podaj 3 najludniejsze gminy w Polsce.", "Co się stało z jednostką o kodzie TERC 0218032?", "Jakie powiaty graniczą z powiatem tatrzańskim?", "Czy istnieje adres ul. Marszałkowska 3/5, 00-624 Warszawa?"]
+}
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+(function () {
+  'use strict';
+
+  const TEXTS = {
+    pl: {
+      intro: 'Sprawdza polskie adresy, pokazuje jednostki i ich granice oraz odpowiada na pytania. Dane pochodzą z GUS i GUGiK.',
+      language: 'English', address: 'Adres', unit: 'Jednostka', point: 'Mapa', ranking: 'Ranking', ai: 'Asystent',
+      addressLabel: 'Adres do sprawdzenia', check: 'Sprawdź', unitLabel: 'Gmina, powiat, miejscowość lub ulica', noMatches: 'Nic nie pasuje. Wpisz początek nazwy.',
+      pointHelp: 'Kliknij miejsce na mapie, żeby zobaczyć gminę i najbliższe adresy, albo wybierz przykład.',
+      level: 'Szczebel', metric: 'Miara', order: 'Kolejność', show: 'Pokaż ranking', aiLabel: 'Pytanie o jednostki, sąsiadów, ludność lub adres', ask: 'Zapytaj',
+      VOIVODESHIP: 'województwa', DISTRICT: 'powiaty', COMMUNE: 'gminy', POPULATION: 'ludność', AREA: 'powierzchnia', DENSITY: 'gęstość zaludnienia',
+      true: 'od największej', false: 'od najmniejszej', loading: 'Wczytuję…', thinking: 'Model lokalny szuka odpowiedzi. Zwykle trwa to 5–30 sekund.',
+      yes: 'Budynek istnieje', yesText: 'Ten numer jest w urzędowym rejestrze adresów.', no: 'Nie ma takiego budynku', noText: 'Ulica i miejscowość są znane, ale rejestr nie ma tego numeru.',
+      unknown: 'Nie sprawdzono', unknownText: 'Nie wszystkie części adresu udało się rozpoznać albo brakuje danych, więc nie wiadomo, czy budynek istnieje.',
+      commune: 'Gmina', district: 'Powiat', voivodeship: 'Województwo', terc: 'Kod TERC', simc: 'Kod SIMC', ulic: 'Kod ULIC', coordinates: 'Współrzędne',
+      population: 'Ludność', area: 'Powierzchnia', nearest: 'Najbliższe adresy', noAddresses: 'W tej okolicy nie ma adresów.', outside: 'Ten punkt leży poza granicami Polski.',
+      former: 'To nieaktualny kod.', replacedBy: 'Zastąpiły go:', replaced: 'Ta jednostka zastąpiła:', uncertain: 'prawdopodobnie', year: 'Rok', since: 'od', until: 'do', names: 'Nazwa i typ w czasie',
+      unitColumn: 'Jednostka', valuePOPULATION: 'Ludność', valueAREA: 'km²', valueDENSITY: 'os./km²', tools: 'Użyte narzędzia',
+      live: 'Na żywo', recorded: 'Nagrane', copy: 'Kopiuj curl', copied: 'Skopiowano', recordedOnly: 'API jest teraz wyłączone. Działają przykłady z nagranymi odpowiedziami.',
+      unavailable: 'API nie odpowiada. Spróbuj ponownie za chwilę.', notFound: 'Nie ma takiej jednostki.', wait: 'Za dużo zapytań. Spróbuj ponownie za {s} s.', busy: 'Asystent jest teraz niedostępny. Pozostałe zakładki działają.', failed: 'Zapytanie nie powiodło się (kod {s}).',
+      howTitle: 'Jak to działa', howText: 'Aplikacja w Javie 25 i Spring Boot 4 trzyma rejestry TERYT, granice i 8,6 mln adresów w PostgreSQL z PostGIS. Każda odpowiedź na tej stronie pochodzi z publicznego API, a pasek pod mapą pokazuje dokładne zapytanie.',
+      dataTitle: 'Skąd są dane', dataset: 'Zbiór', source: 'Źródło', state: 'Stan na', records: 'Rekordy',
+      footer: 'Dane: GUS (TERYT, Bank Danych Lokalnych), GUGiK (PRG, PRNG), Eurostat. Mapa: OpenStreetMap.',
+      decisions: [
+        ['Model nie pisze zapytań SQL', 'Asystent wybiera z siedmiu gotowych narzędzi, więc nie sięgnie po nic innego w bazie.', '001-tool-calling-vs-text-to-sql.md'],
+        ['Zmyślony kod nie przejdzie', 'Każdy kod TERC w odpowiedzi musi pochodzić z bazy. Inaczej odpowiedź jest blokowana.', '003-zero-hallucination-guardrails.md'],
+        ['„Nie wiem” to też odpowiedź', 'Gdy adresu nie dało się sprawdzić, API zwraca null, a nie „nie istnieje”.', '009-prg-address-import.md'],
+        ['Historia zamiast nadpisywania', 'Rejestry pamiętają każdą zmianę, więc stary kod prowadzi do nowej jednostki.', '010-data-synchronisation.md']]
+    },
+    en: {
+      intro: 'Checks Polish addresses, shows administrative units with their borders and answers questions. Data comes from Statistics Poland and GUGiK.',
+      language: 'Polski', address: 'Address', unit: 'Unit', point: 'Map', ranking: 'Ranking', ai: 'Assistant',
+      addressLabel: 'Address to check', check: 'Check', unitLabel: 'Commune, district, locality or street', noMatches: 'Nothing matches. Type the beginning of a name.',
+      pointHelp: 'Click a place on the map to see its commune and the nearest addresses, or choose an example.',
+      level: 'Level', metric: 'Measure', order: 'Order', show: 'Show ranking', aiLabel: 'Question about units, neighbours, population or an address', ask: 'Ask',
+      VOIVODESHIP: 'voivodeships', DISTRICT: 'districts', COMMUNE: 'communes', POPULATION: 'population', AREA: 'area', DENSITY: 'population density',
+      true: 'largest first', false: 'smallest first', loading: 'Loading…', thinking: 'The local model is looking for an answer. It usually takes 5–30 seconds.',
+      yes: 'The building exists', yesText: 'The official address register has this number.', no: 'There is no such building', noText: 'The street and town are known, but the register does not have this number.',
+      unknown: 'Not checked', unknownText: 'Some parts of the address were not recognised or data is missing, so it is not known whether the building exists.',
+      commune: 'Commune', district: 'District', voivodeship: 'Voivodeship', terc: 'TERC code', simc: 'SIMC code', ulic: 'ULIC code', coordinates: 'Coordinates',
+      population: 'Population', area: 'Area', nearest: 'Nearest addresses', noAddresses: 'There are no addresses nearby.', outside: 'This point is outside Poland.',
+      former: 'This code is no longer used.', replacedBy: 'Replaced by:', replaced: 'This unit replaced:', uncertain: 'probably', year: 'Year', since: 'since', until: 'until', names: 'Name and type over time',
+      unitColumn: 'Unit', valuePOPULATION: 'Population', valueAREA: 'km²', valueDENSITY: 'per km²', tools: 'Tools used',
+      live: 'Live', recorded: 'Recorded', copy: 'Copy curl', copied: 'Copied', recordedOnly: 'The API is off now. The examples show recorded answers.',
+      unavailable: 'The API does not respond. Try again in a moment.', notFound: 'There is no such unit.', wait: 'Too many requests. Try again in {s} s.', busy: 'The assistant is not available now. The other tabs work.', failed: 'The request failed (code {s}).',
+      howTitle: 'How it works', howText: 'A Java 25 and Spring Boot 4 application keeps the TERYT registers, borders and 8.6 million addresses in PostgreSQL with PostGIS. Every answer on this page comes from the public API, and the bar below the map shows the exact request.',
+      dataTitle: 'Where the data comes from', dataset: 'Data set', source: 'Source', state: 'As of', records: 'Records',
+      footer: 'Data: Statistics Poland (TERYT, Local Data Bank), GUGiK (PRG, PRNG), Eurostat. Map: OpenStreetMap.',
+      decisions: [
+        ['The model writes no SQL', 'The assistant chooses from seven ready tools, so it cannot reach anything else in the database.', '001-tool-calling-vs-text-to-sql.md'],
+        ['Made-up codes are stopped', 'Every TERC code in an answer has to come from the database. Otherwise the answer is blocked.', '003-zero-hallucination-guardrails.md'],
+        ['“Not known” is an answer too', 'When an address could not be checked, the API returns null instead of “does not exist”.', '009-prg-address-import.md'],
+        ['History instead of overwriting', 'The registers remember every change, so an old code leads to the new unit.', '010-data-synchronisation.md']]
+    }
+  };
+  const ADR_URL = 'https://github.com/piratusss/Teryt/blob/master/docs/adr/';
+  const TABS = ['address', 'unit', 'point', 'ranking', 'ai'];
+  const EXAMPLES = JSON.parse(document.getElementById('examples').textContent);
+  const API = document.querySelector('meta[name=api-base]').content.replace(/\/$/, '');
+  const LIVE_CHECK_MS = 3000;
+  const RANKING_LIMIT = 15;
+
+  const byId = (id) => document.getElementById(id);
+  const result = byId('result');
+  const controls = byId('controls');
+  let language = (navigator.language || 'pl').startsWith('pl') ? 'pl' : 'en';
+  let tab = 'address';
+  let current = '';
+  let live = false;
+  let recordings = null;
+  let shown = null;
+  let run = 0;
+
+  const t = (key, value) => String(TEXTS[language][key] ?? key).replace('{s}', value);
+  const number = (value, digits = 0) => value == null ? '–' : value.toLocaleString(language === 'pl' ? 'pl-PL' : 'en-GB', {maximumFractionDigits: digits});
+
+  /** Creates an element; strings are always added as text, so nothing from the API is read as HTML. */
+  function el(name, attributes, ...children) {
+    const node = document.createElement(name);
+    Object.entries(attributes || {}).forEach(([key, value]) => {
+      if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+      else if (value === true) node.setAttribute(key, '');
+      else if (value !== false && value != null) node.setAttribute(key, value);
+    });
+    node.append(...children.flat().filter((child) => child != null && child !== false));
+    return node;
+  }
+
+  // ---- map ----
+  const map = L.map('map').setView([52.07, 19.48], 6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(map);
+  const layer = L.featureGroup().addTo(map);
+  map.on('click', (event) => {
+    if (live) open('point', event.latlng.lat.toFixed(5) + ',' + event.latlng.lng.toFixed(5));
+  });
+
+  function pin(latitude, longitude, main, label) {
+    const marker = L.circleMarker([latitude, longitude], main
+      ? {radius: 9, color: '#fff', weight: 3, fillColor: '#1a3f8f', fillOpacity: 1}
+      : {radius: 6, color: '#1a3f8f', weight: 2, fillColor: '#f3c63c', fillOpacity: 1});
+    if (label) marker.bindTooltip(document.createTextNode(label).textContent.replace(/[<>&]/g, ' '));
+    return marker.addTo(layer);
+  }
+
+  async function drawBorder(code, id) {
+    const answer = await call('GET', '/v1/border/' + code + '?simplify=0.005', null, true).catch(() => null);
+    if (id !== run || !answer || !answer.body || !answer.body.geometry) return;
+    L.geoJSON(answer.body.geometry, {interactive: false, style: {color: '#1a3f8f', weight: 3, fillColor: '#1a3f8f', fillOpacity: .1}}).addTo(layer).bringToBack();
+  }
+
+  function fit(maxZoom) {
+    if (layer.getLayers().length) map.fitBounds(layer.getBounds(), {padding: [30, 30], maxZoom: maxZoom || 13});
+  }
+
+  // ---- API ----
+  class ApiError extends Error {
+    constructor(status, retryAfter) { super('HTTP ' + status); this.status = status; this.retryAfter = retryAfter; }
+  }
+
+  async function call(method, path, body, quiet) {
+    const key = method + ' ' + path + (body ? ' ' + JSON.stringify(body) : '');
+    const record = recordings && recordings.answers[key];
+    // Ready questions to the assistant are always recorded, so that visitors do not wait for the same answers
+    if (record && (!live || path === '/api/ai/query')) {
+      const answer = {...record, recorded: true};
+      if (!quiet) showRequest(method, path, body, answer);
+      if (answer.status >= 400) throw new ApiError(answer.status);
+      return answer;
+    }
+    if (!live) throw new ApiError(0);
+    const started = performance.now();
+    const response = await fetch(API + path, body
+      ? {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {method}).catch(() => { throw new ApiError(0); });
+    const answer = {status: response.status, ms: Math.round(performance.now() - started), body: await response.json().catch(() => null)};
+    if (!quiet) showRequest(method, path, body, answer);
+    if (!response.ok) throw new ApiError(response.status, response.headers.get('Retry-After'));
+    return answer;
+  }
+
+  function showRequest(method, path, body, answer) {
+    shown = {method, path, body, answer};
+    renderRequest();
+  }
+
+  function renderRequest() {
+    byId('copyCurl').textContent = t('copy');
+    if (!shown) return;
+    const {method, path, answer} = shown;
+    const mode = byId('mode');
+    mode.hidden = false;
+    mode.className = answer.recorded ? 'mode recorded' : 'mode';
+    mode.textContent = answer.recorded ? t('recorded') + ' ' + recordings.recordedAt : t('live');
+    byId('path').textContent = method + ' ' + decodeURIComponent(path);
+    byId('outcome').textContent = answer.status + ', ' + number(answer.ms) + ' ms';
+    byId('json').textContent = JSON.stringify(answer.body, null, 2);
+    byId('showJson').hidden = byId('copyCurl').hidden = false;
+  }
+
+  function messageOf(error) {
+    if (!(error instanceof ApiError)) { console.error(error); return t('unavailable'); }
+    if (error.status === 0) return t(live ? 'unavailable' : 'recordedOnly');
+    if (error.status === 404) return t('notFound');
+    if (error.status === 429) return t('wait', error.retryAfter || 60);
+    if (error.status === 503) return t('busy');
+    return t('failed', error.status);
+  }
+
+  // ---- views ----
+  const facts = (rows) => el('dl', {class: 'facts'}, rows.filter(([, value]) => value != null && value !== '')
+    .flatMap(([name, value]) => [el('dt', {}, t(name)), el('dd', {}, value)]));
+  const unitLink = (code, name) => el('button', {type: 'button', class: 'link', onclick: () => open('unit', code)}, name);
+  const canOpenUnit = (code) => live || EXAMPLES.unit.includes(code);
+  const unitName = (code, name) => canOpenUnit(code) ? unitLink(code, name) : name;
+
+  const views = {
+    async address(value, id) {
+      const {body} = await call('POST', '/v1/verify-address/parse', {rawAddress: value});
+      if (id !== run) return;
+      const state = body.buildingExists === true ? 'yes' : body.buildingExists === false ? 'no' : 'unknown';
+      const street = body.streetName ? [body.streetType, body.streetName].filter(Boolean).join(' ') : '';
+      result.replaceChildren(
+        body.cityName ? el('div', {class: state === 'yes' ? 'plate' : 'plate unsure'},
+          el('span', {class: 'street'}, street || body.cityName),
+          el('span', {class: 'number'}, body.houseNumber || '–'),
+          el('span', {class: 'city'}, [body.postalCode, body.cityName].filter(Boolean).join(' '))) : '',
+        el('div', {class: 'status ' + state}, el('strong', {}, t(state)), t(state + 'Text')),
+        facts([['commune', body.commune], ['district', body.district], ['voivodeship', (body.voivodeship || '').toLowerCase()],
+          ['terc', body.tercCode && unitName(body.tercCode, body.tercCode)], ['simc', body.simcCode], ['ulic', body.ulicCode],
+          ['coordinates', body.latitude && body.latitude.toFixed(5) + ', ' + body.longitude.toFixed(5)]]));
+      if (body.latitude) pin(body.latitude, body.longitude, true);
+      if (body.tercCode) await drawBorder(body.tercCode, id);
+      if (id !== run) return;
+      if (body.latitude) map.setView([body.latitude, body.longitude], 13); else fit();
+    },
+
+    async unit(code, id) {
+      const [history, population, statistics] = await Promise.all([
+        call('GET', '/v1/history/terc/' + code),
+        call('GET', '/v1/terc/' + code + '/population', null, true).catch(() => null),
+        call('GET', '/v1/terc/' + code + '/statistics', null, true).catch(() => null)]);
+      if (id !== run) return;
+      const unit = history.body;
+      const last = unit.versions[unit.versions.length - 1];
+      const years = population ? population.body.years : [];
+      const chosen = years.filter((item, index) => index === 0 || index === years.length - 1 || item.year % 5 === 0);
+      const related = (units) => el('ul', {}, units.map((item) => el('li', {}, unitName(item.tercCode, item.name + ', ' + item.type + ' (' + item.tercCode + ')'),
+        item.certain ? null : ' ' + t('uncertain'))));
+      result.replaceChildren(
+        el('h2', {class: 'title'}, last.name),
+        el('p', {class: 'hint'}, last.type + ', TERC ' + unit.code),
+        unit.current ? '' : el('div', {class: 'status unknown', style: 'margin-top:14px'}, el('strong', {}, t('former')),
+          unit.successors.length ? [t('replacedBy'), related(unit.successors)] : null),
+        unit.predecessors.length ? el('div', {}, el('h3', {class: 'section'}, t('replaced')), related(unit.predecessors)) : '',
+        statistics ? el('div', {style: 'margin-top:14px'}, facts([['population', number(statistics.body.population)], ['area', number(statistics.body.areaKm2, 2) + ' km²']])) : '',
+        unit.versions.length > 1 ? el('div', {}, el('h3', {class: 'section'}, t('names')), el('ul', {}, unit.versions.map((version) =>
+          el('li', {}, version.name + ', ' + version.type + ' (' + t('since') + ' ' + version.yearFrom + (version.yearTo ? ' ' + t('until') + ' ' + version.yearTo : '') + ')')))) : '',
+        chosen.length ? el('table', {}, el('thead', {}, el('tr', {}, el('th', {scope: 'col'}, t('year')), el('th', {scope: 'col', class: 'right'}, t('population')))),
+          el('tbody', {}, chosen.map((item) => el('tr', {}, el('td', {}, String(item.year)), el('td', {class: 'right'}, number(item.population)))))) : '');
+      const drawn = unit.current ? unit.code : unit.successors.length ? unit.successors[0].tercCode : null;
+      if (drawn) await drawBorder(drawn, id);
+      if (id === run) fit();
+    },
+
+    async point(value, id) {
+      const [latitude, longitude] = value.split(',').map(Number);
+      pin(latitude, longitude, true);
+      const {body} = await call('GET', '/v1/address/reverse?lat=' + latitude + '&lon=' + longitude + '&limit=8');
+      if (id !== run) return;
+      if (!body.commune) { result.replaceChildren(el('p', {}, t('outside'))); return; }
+      result.replaceChildren(
+        el('h2', {class: 'title'}, body.commune.name),
+        el('p', {class: 'hint'}, body.commune.type),
+        el('div', {style: 'margin-top:14px'}, facts([['district', body.commune.district], ['voivodeship', body.commune.voivodeship],
+          ['terc', unitName(body.commune.tercCode, body.commune.tercCode)], ['coordinates', latitude + ', ' + longitude]])),
+        el('h3', {class: 'section'}, t('nearest')),
+        body.addresses.length ? el('table', {}, el('tbody', {}, body.addresses.map((address) => el('tr', {},
+          el('td', {}, [address.streetName || address.cityName, address.houseNumber].join(' ')), el('td', {}, address.postalCode || ''),
+          el('td', {class: 'right'}, number(address.distanceM) + ' m'))))) : el('p', {class: 'hint'}, t(body.addressesChecked ? 'noAddresses' : 'unknown')));
+      body.addresses.forEach((address) => pin(address.latitude, address.longitude, false, address.houseNumber));
+      fit(17);
+      await drawBorder(body.commune.tercCode, id);
+    },
+
+    async ranking(value, id) {
+      const [level, metric, descending] = value.split(',');
+      const {body} = await call('GET', '/v1/terc/ranking?level=' + level + '&metric=' + metric + '&descending=' + descending + '&limit=' + RANKING_LIMIT);
+      if (id !== run) return;
+      const valueOf = (unit) => metric === 'POPULATION' ? number(unit.population) : metric === 'AREA' ? number(unit.areaKm2) : number(unit.populationPerKm2);
+      result.replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', {scope: 'col'}, ''), el('th', {scope: 'col'}, t('unitColumn')), el('th', {scope: 'col', class: 'right'}, t('value' + metric)))),
+        el('tbody', {}, body.units.map((unit) => el('tr', {}, el('td', {class: 'right'}, String(unit.position)),
+          el('td', {}, unitName(unit.tercCode, unit.name), level === 'VOIVODESHIP' ? null : el('small', {class: 'hint'}, ' ' + unit.voivodeship)),
+          el('td', {class: 'right'}, valueOf(unit)))))));
+      await Promise.all(body.units.slice(0, 5).map((unit) => drawBorder(unit.tercCode, id)));
+      if (id === run) fit();
+    },
+
+    async ai(question, id) {
+      result.replaceChildren(el('p', {class: 'hint'}, t('thinking')));
+      const {body} = await call('POST', '/api/ai/query', {question});
+      if (id !== run) return;
+      result.replaceChildren(
+        el('div', {class: 'answer'}, body.answer.split(/\*\*(.+?)\*\*/g).map((part, index) => index % 2 ? el('strong', {}, part) : part)),
+        body.usedTools.length ? facts([['tools', body.usedTools.join(', ')]]) : '');
+      await Promise.all((body.referencedTercCodes || []).slice(0, 10).map((code) => drawBorder(code, id)));
+      if (id === run) fit();
+    }
+  };
+
+  const labelOf = {
+    address: (value) => value, ai: (value) => value,
+    unit: (value) => ({1261011: 'Kraków', '0218032': '0218032', '0265011': 'Wałbrzych', 16: 'opolskie'})[value] || value,
+    point: (value) => ({'52.2297,21.0122': 'Warszawa', '50.0617,19.9373': 'Kraków', '54.3520,18.6466': 'Gdańsk'})[value] || value,
+    ranking: (value) => { const [level, metric, descending] = value.split(','); return t(level) + ', ' + t(metric) + ', ' + t(descending); }
+  };
+
+  function renderControls() {
+    const examples = el('div', {class: 'examples'}, EXAMPLES[tab].map((value) =>
+      el('button', {type: 'button', class: 'link', onclick: () => open(tab, value)}, labelOf[tab](value))));
+    const notice = live ? '' : el('p', {class: 'hint', style: 'margin-bottom:12px'}, t('recordedOnly'));
+
+    if (tab === 'address' || tab === 'ai') {
+      const input = el('input', {id: 'field', name: 'value', value: current, required: true, maxlength: tab === 'ai' ? 500 : 250, autocomplete: 'off', disabled: !live});
+      controls.replaceChildren(notice, el('label', {for: 'field'}, t(tab + 'Label')), el('form', {onsubmit: (event) => {
+        event.preventDefault();
+        if (input.value.trim()) open(tab, input.value.trim());
+      }}, input, el('button', {class: 'primary', disabled: !live}, t(tab === 'ai' ? 'ask' : 'check'))), examples);
+    } else if (tab === 'unit') {
+      const list = el('div', {class: 'suggestions', id: 'suggestions'});
+      let timer;
+      let request = 0;
+      const input = el('input', {id: 'field', type: 'search', autocomplete: 'off', disabled: !live, oninput: () => {
+        clearTimeout(timer);
+        const query = input.value.trim();
+        const id = ++request;
+        if (query.length < 2) { list.replaceChildren(); return; }
+        timer = setTimeout(async () => {
+          const answer = await call('GET', '/v1/search/autocomplete?q=' + encodeURIComponent(query) + '&limit=8').catch((error) => ({error}));
+          if (id !== request || !list.isConnected) return;
+          list.replaceChildren(...(answer.error ? [el('p', {class: 'hint'}, messageOf(answer.error))] : answer.body.length ? answer.body.map((item) =>
+            el('button', {type: 'button', onclick: () => open('unit', item.tercCode)}, item.label.trim(), el('small', {}, item.sublabel))) : [el('p', {class: 'hint'}, t('noMatches'))]));
+        }, 250);
+      }});
+      controls.replaceChildren(notice, el('label', {for: 'field'}, t('unitLabel')), input, list, examples);
+    } else if (tab === 'ranking') {
+      const chosen = (current || EXAMPLES.ranking[0]).split(',');
+      const select = (name, index, values) => el('div', {}, el('label', {for: name}, t(name)),
+        el('select', {id: name, disabled: !live}, values.map((value) => el('option', {value, selected: chosen[index] === value}, t(value)))));
+      controls.replaceChildren(notice, el('form', {style: 'display:block', onsubmit: (event) => {
+        event.preventDefault();
+        open('ranking', ['level', 'metric', 'order'].map((name) => byId(name).value).join(','));
+      }}, el('div', {class: 'fields'}, select('level', 0, ['VOIVODESHIP', 'DISTRICT', 'COMMUNE']), select('metric', 1, ['POPULATION', 'AREA', 'DENSITY']),
+        select('order', 2, ['true', 'false'])), el('button', {class: 'primary', disabled: !live}, t('show'))), examples);
+    } else {
+      controls.replaceChildren(notice, el('p', {}, t('pointHelp')), examples);
+    }
+  }
+
+  function renderPage() {
+    document.documentElement.lang = language;
+    document.querySelectorAll('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
+    byId('language').textContent = t('language');
+    byId('tabs').replaceChildren(...TABS.map((name, index) => el('button', {
+      type: 'button', role: 'tab', id: 'tab-' + name, 'aria-controls': 'panel', 'aria-selected': String(name === tab), tabindex: name === tab ? 0 : -1,
+      onclick: () => open(name, EXAMPLES[name][0]),
+      onkeydown: (event) => {
+        const step = {ArrowRight: 1, ArrowLeft: -1}[event.key];
+        if (!step) return;
+        const next = TABS[(index + step + TABS.length) % TABS.length];
+        open(next, EXAMPLES[next][0]);
+        byId('tab-' + next).focus();
+      }
+    }, t(name))));
+    byId('panel').setAttribute('aria-labelledby', 'tab-' + tab);
+    byId('decisions').replaceChildren(...TEXTS[language].decisions.map(([title, text, file]) => el('div', {},
+      el('h3', {}, el('a', {href: ADR_URL + file}, title)), el('p', {}, text))));
+    renderControls();
+    renderRequest();
+  }
+
+  async function renderDatasets() {
+    const answer = await call('GET', '/v1/datasets', null, true).catch(() => null);
+    if (!answer) return;
+    byId('datasets').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', {scope: 'col'}, t('dataset')), el('th', {scope: 'col'}, t('source')),
+      el('th', {scope: 'col'}, t('state')), el('th', {scope: 'col', class: 'right'}, t('records')))),
+      el('tbody', {}, answer.body.map((item) => el('tr', {}, el('td', {}, item.name), el('td', {}, el('a', {href: /^https:/.test(item.sourceUrl) ? item.sourceUrl : null}, item.source)),
+        el('td', {}, item.sourceDate || '–'), el('td', {class: 'right'}, number(item.records)))))));
+  }
+
+  /** Shows a tab with a value and stores both in the address, so that the result can be sent as a link. */
+  async function open(name, value, keepAddress) {
+    const id = ++run;
+    tab = name;
+    current = value;
+    if (!keepAddress) history.pushState(null, '', '#' + name + '=' + encodeURIComponent(value));
+    renderPage();
+    layer.clearLayers();
+    result.replaceChildren(el('p', {class: 'hint'}, t('loading')));
+    try {
+      await views[name](value, id);
+    } catch (error) {
+      if (id === run) result.replaceChildren(el('div', {class: 'status unknown'}, messageOf(error)));
+    }
+  }
+
+  function openFromAddress() {
+    const [name, value] = location.hash.slice(1).split('=');
+    let decoded = '';
+    try { decoded = decodeURIComponent(value || ''); } catch (error) { /* a broken link opens the first example */ }
+    const known = TABS.includes(name);
+    open(known ? name : 'address', known && decoded ? decoded : EXAMPLES[known ? name : 'address'][0], true);
+  }
+
+  byId('language').addEventListener('click', () => { language = language === 'pl' ? 'en' : 'pl'; if (current) open(tab, current, true); renderDatasets(); });
+  byId('showJson').addEventListener('click', (event) => {
+    byId('json').hidden = !byId('json').hidden;
+    event.currentTarget.setAttribute('aria-expanded', String(!byId('json').hidden));
+  });
+  byId('copyCurl').addEventListener('click', async () => {
+    const {method, path, body} = shown;
+    const quote = (text) => "'" + text.replace(/'/g, "'\\''") + "'";
+    const address = (API || location.origin) + path;
+    await navigator.clipboard.writeText('curl ' + quote(address) + (body ? ' -X ' + method + " -H 'Content-Type: application/json' -d " + quote(JSON.stringify(body)) : ''));
+    byId('copyCurl').textContent = t('copied');
+  });
+
+  async function loadRecordings() {
+    const response = await fetch('demo-recordings.json', {signal: AbortSignal.timeout(LIVE_CHECK_MS)});
+    if (!response.ok) throw new ApiError(response.status);
+    return response.json();
+  }
+
+  (async function start() {
+    const [isLive, recorded] = await Promise.all([
+      fetch(API + '/v1/datasets', {signal: AbortSignal.timeout(LIVE_CHECK_MS)}).then((response) => response.ok).catch(() => false),
+      loadRecordings().catch(() => loadRecordings()).catch(() => null)]);
+    live = isLive;
+    recordings = recorded;
+    byId('swagger').href = (API ? API + '/' : '') + 'swagger-ui.html';
+    byId('swagger').hidden = !live;
+    window.addEventListener('popstate', openFromAddress);
+    openFromAddress();
+    renderDatasets();
+  })();
+})();
+</script>
+</body>
+</html>

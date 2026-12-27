@@ -42,7 +42,7 @@ public class WebSecurityConfig {
             // MCP Server endpoints require ADMIN role or configured MCP API key (strictly separated from public /api/ai/query)
             .requestMatchers("/mcp", "/mcp/**").hasAnyRole("ADMIN", "MCP_CLIENT")
             // Public static frontend demo resources
-            .requestMatchers("/", "/index.html", "/ai-map.html").permitAll()
+            .requestMatchers("/", "/index.html", "/demo-recordings.json", "/ai-map.html").permitAll()
             // Public read access to API
             .requestMatchers(HttpMethod.GET, "/v1/**", "/v2/**").permitAll()
             // Public address verification and spatial AI query endpoints
