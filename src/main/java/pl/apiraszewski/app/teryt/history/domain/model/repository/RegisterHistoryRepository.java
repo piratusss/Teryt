@@ -81,7 +81,7 @@ public class RegisterHistoryRepository {
               : new RegisterChange.State(row.getString("before_terc"), row.getString("before_name"), row.getString("before_type")),
           change == ChangeType.REMOVED ? null
               : new RegisterChange.State(row.getString("after_terc"), row.getString("after_name"), row.getString("after_type")));
-    }, from, from, to, to, voivodeship, voivodeship, change(type), change(type), pageable.getPageSize() + 1, pageable.getOffset());
+    }, from, from, to, to, to, to, from, from, voivodeship, voivodeship, change(type), change(type), pageable.getPageSize() + 1, pageable.getOffset());
     boolean hasNext = rows.size() > pageable.getPageSize();
     return new SliceImpl<>(hasNext ? rows.subList(0, pageable.getPageSize()) : rows, pageable, hasNext);
   }
@@ -134,7 +134,9 @@ public class RegisterHistoryRepository {
   }
 
   private static String changesSql(Register register) {
-    String state = "SELECT " + columns(register) + " WHERE year_from <= ? AND (year_to IS NULL OR year_to >= ?)";
+    // a row valid in both years is not a change, and leaving such rows out keeps the join small
+    String state = "SELECT " + columns(register) + " WHERE year_from <= ? AND (year_to IS NULL OR year_to >= ?) "
+        + "AND NOT (year_from <= ? AND (year_to IS NULL OR year_to >= ?))";
     return """
         WITH before AS MATERIALIZED (%1$s), after AS MATERIALIZED (%1$s),
         changes AS (
