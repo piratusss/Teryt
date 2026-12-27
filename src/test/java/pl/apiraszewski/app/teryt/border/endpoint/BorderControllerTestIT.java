@@ -160,4 +160,9 @@ class BorderControllerTestIT extends BaseIT {
     Assertions.assertFalse(borderResponse.getFeatures().isEmpty());
   }
 
+  @Test
+  void returnsNotFoundForUnknownCode() throws Exception {
+    mockMvc.perform(get("/v1/border/9999999")).andExpect(status().isNotFound());
+    mockMvc.perform(get("/v1/border/9999999?simplify=0.005")).andExpect(status().isNotFound());
+  }
 }

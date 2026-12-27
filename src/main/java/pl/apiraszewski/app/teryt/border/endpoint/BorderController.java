@@ -121,6 +121,9 @@ public class BorderController {
       @RequestParam(required = false, defaultValue = "0") double simplify
   ) {
     Border border = this.borderService.getByTercCode(new TercCode(tercCode), Optional.ofNullable(year.isEmpty() ? null : Year.of(year.get())), simplify);
+    if (border == null) {
+      return ResponseEntity.notFound().build();
+    }
     var borderResponse = this.borderResponseMapper.mapBorderToBorderListResponse(border);
     return ResponseEntity.ok(borderResponse);
   }
