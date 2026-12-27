@@ -28,7 +28,9 @@ public class DatasetRepository {
       Dataset.POST_CODE, "SELECT count(*) AS records, (SELECT array_agg(DISTINCT year::int ORDER BY year::int) FROM post_code) AS years, "
           + "NULL::timestamp AS loaded_at FROM post_code WHERE year = (SELECT max(year) FROM post_code)",
       Dataset.SIMC_GEOGRAPHY, table("simc_geography", "NULL::int[]"),
-      Dataset.TERC_STATISTICS, table("terc_statistics", "array_agg(DISTINCT year::int ORDER BY year::int)")
+      Dataset.TERC_STATISTICS, table("terc_statistics", "array_agg(DISTINCT year::int ORDER BY year::int)"),
+      Dataset.TERC_POPULATION, table("terc_population", "array_agg(DISTINCT year::int ORDER BY year::int)"),
+      Dataset.NUTS, table("nuts", "NULL::int[]")
   ));
 
   private final JdbcTemplate jdbcTemplate;

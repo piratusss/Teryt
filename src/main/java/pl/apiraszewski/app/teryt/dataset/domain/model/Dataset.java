@@ -19,7 +19,9 @@ public enum Dataset {
       "https://opendata.geoportal.gov.pl/prg/adresy/PRG-punkty_adresowe.zip"),
   SIMC_GEOGRAPHY("Położenie i odmiana nazw miejscowości", "GUGiK, PRNG",
       "https://opendata.geoportal.gov.pl/prng/PRNG_MIEJSCOWOSCI_XLSX.zip"),
-  TERC_STATISTICS("Powierzchnia i ludność jednostek", "GUGiK i GUS", "https://bdl.stat.gov.pl/");
+  TERC_STATISTICS("Powierzchnia i ludność jednostek", "GUGiK i GUS", "https://bdl.stat.gov.pl/"),
+  TERC_POPULATION("Ludność jednostek od 1995 roku", "GUS, Bank Danych Lokalnych", "https://bdl.stat.gov.pl/"),
+  NUTS("Jednostki statystyczne NUTS 2024", "Eurostat", "https://ec.europa.eu/eurostat/web/nuts");
 
   private static final String ETERYT = "https://eteryt.stat.gov.pl/";
 
