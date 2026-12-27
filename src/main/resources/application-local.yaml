@@ -20,8 +20,8 @@ spring:
     multipart:
       enabled: true
       # the largest register file (ULIC) has 17 MB; only administrators can upload files
-      max-file-size: 32MB # NOSONAR
-      max-request-size: 32MB # NOSONAR
+      max-file-size: 32MB
+      max-request-size: 32MB
   security:
     user:
       name: ${APP_ADMIN_USER:admin}

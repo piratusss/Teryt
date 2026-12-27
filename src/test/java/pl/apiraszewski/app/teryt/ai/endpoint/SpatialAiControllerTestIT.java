@@ -282,6 +282,9 @@ class SpatialAiControllerTestIT extends BaseIT {
     mockMvc.perform(get("/ai-map.html"))
         .andExpect(status().isOk())
         .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+        .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'none'")))
+        .andExpect(header().string("Permissions-Policy", containsString("geolocation=()")))
+        .andExpect(header().string("Cross-Origin-Opener-Policy", "same-origin"))
         .andExpect(content().string(containsString("leaflet")))
         .andExpect(content().string(containsString("/api/ai/query")));
   }

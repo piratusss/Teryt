@@ -5,6 +5,9 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.tomcat.util.http.InvalidParameterException;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataAccessException;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.util.ContentCachingRequestWrapper;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +43,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @Slf4j
 @ControllerAdvice
 public class AppExceptionHandler {
+
+    /** SQL state of PostgreSQL for text that it cannot store, such as the NUL character. */
+    private static final String INVALID_CHARACTER = "22021";
 
     private static final Set<String> SENSITIVE_HEADERS = Set.of(
             "authorization",
@@ -115,6 +122,20 @@ public class AppExceptionHandler {
         return reject(HttpStatus.BAD_REQUEST, exception.getConstraintViolations().stream()
                 .map(this::getErrorMessage)
                 .collect(Collectors.joining(", ")), exception, request);
+    }
+
+    /** Tomcat could not read the parameters, for example because one has no name. */
+    @ExceptionHandler({InvalidParameterException.class})
+    public ResponseEntity<ErrorResponse> handleException(InvalidParameterException exception, HttpServletRequest request) {
+        return reject(HttpStatus.BAD_REQUEST, "Invalid request parameters", exception, request);
+    }
+
+    @ExceptionHandler({DataAccessException.class})
+    public ResponseEntity<ErrorResponse> handleException(DataAccessException exception, HttpServletRequest request) {
+        if (NestedExceptionUtils.getMostSpecificCause(exception) instanceof SQLException cause && INVALID_CHARACTER.equals(cause.getSQLState())) {
+            return reject(HttpStatus.BAD_REQUEST, "Request contains a character that is not allowed", exception, request);
+        }
+        return fail(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", exception, request);
     }
 
     @ExceptionHandler({IllegalArgumentException.class})

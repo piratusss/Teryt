@@ -16,6 +16,7 @@ import pl.apiraszewski.app.teryt.geocoding.client.nominatim.client.NominatimOpti
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.client.request.paramhelper.PolygonFormat;
 import pl.apiraszewski.app.teryt.geocoding.client.nominatim.model.Address;
 import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
+import pl.apiraszewski.app.teryt.infrastructure.exception.SourceUnavailableException;
 
 /**
  * This class represents a service that interacts with the Nominatim API to perform address searches.
@@ -87,7 +88,7 @@ public class NominatimService implements NominatimServiceInterface {
    *
    * @param address The address query to search for.
    * @return A list of Address objects representing the search results.
-   * @throws RuntimeException If there is an error during the search process.
+   * @throws SourceUnavailableException When Nominatim does not respond.
    * @throws RateLimitExceededException When the request would wait too long for its turn.
    */
   @Override
@@ -97,7 +98,7 @@ public class NominatimService implements NominatimServiceInterface {
     try {
       return nominatimClient.search(address);
     } catch (IOException e) {
-      throw new RuntimeException(e);
+      throw new SourceUnavailableException("The geocoding service does not respond", e);
     }
   }
 
