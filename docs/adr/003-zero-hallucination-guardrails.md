@@ -38,6 +38,7 @@ Wprowadziliśmy ścisłą separację między **warstwą językową (LLM)** a **�
    - Przed oddaniem odpowiedzi użytkownikowi z tekstu modelu wyciągane są wyrażeniem regularnym `(?<!\d)(\d{7})(?!\d)` wszystkie samodzielne 7-cyfrowe kody.
    - Każdy wykryty kod jest porównywany ze zbiorem kodów zaobserwowanych w wynikach narzędzi w ramach **tego konkretnego żądania**.
    - Wyjątek od 2026-12-26: liczba może też być wartością pola `population` zwróconą przez narzędzie w tym samym żądaniu (np. `1866729`, ludność Warszawy). Nie trafia wtedy do `referencedTercCodes`, a przedstawiona jako kod („kod TERC to 1866729”) nadal jest blokowana.
+   - Od 2026-12-27 tak samo sprawdzane są symbole SIMC i ULIC oraz kody pocztowe, patrz [ADR-011](011-registers-in-the-assistant.md).
    - Jeśli **którykolwiek** 7-cyfrowy kod nie pochodzi z narzędzi, odpowiedź modelu jest bezwarunkowo blokowana i zastępowana bezpiecznym komunikatem weryfikacji (`VERIFICATION_BLOCKED_MESSAGE`), a zdarzenie trafia do logów jako incydent bezpieczeństwa (`ERROR`) z listą zhalucynowanych kodów i użytych narzędzi.
 
 ---

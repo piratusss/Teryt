@@ -220,12 +220,13 @@ Szczegółowe uzasadnienie kluczowych decyzji projektowych w katalogu [`docs/adr
 - [ADR-008: Odporność warstwy AI — Resilience4j Circuit Breaker, Timeout i Graceful Degradation](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md)
 - [ADR-009: Import adresów PRG strumieniem w aplikacji](docs/adr/009-prg-address-import.md)
 - [ADR-010: Synchronizacja z urzędowymi źródłami po zatwierdzeniu przez administratora](docs/adr/010-data-synchronisation.md)
+- [ADR-011: SIMC, ULIC, kody pocztowe i pozostałe rejestry w asystencie](docs/adr/011-registers-in-the-assistant.md)
 
 ---
 
 ## Podłączenie klienta MCP (Claude Desktop / Cursor / Roo Code)
 
-Aplikacja uruchamia wbudowany serwer **Spring AI MCP Server** (`teryt-spatial-mcp`) z transportem **Streamable HTTP** (`spring.ai.mcp.server.protocol: STREAMABLE`) pod ścieżką **`http://localhost:8080/mcp`**. Udostępnia on te same 7 deterministycznych narzędzi co asystent: z [`TercSpatialTools`](src/main/java/pl/apiraszewski/app/teryt/ai/tool/TercSpatialTools.java) (`searchTercSemantic`, `getUnitDetails`, `findUnitsInRadius`, `findAdjacentUnits`) i [`TercDataTools`](src/main/java/pl/apiraszewski/app/teryt/ai/tool/TercDataTools.java) (`rankUnits`, `getUnitHistory`, `verifyAddress`), z pełnym zachowaniem limitów bezpieczeństwa (brak surowych geometrii, promień ≤ `100 km`, `LIMIT 50`, `TOP 5`, zapytanie ≤ `500` znaków).
+Aplikacja uruchamia wbudowany serwer **Spring AI MCP Server** (`teryt-spatial-mcp`) z transportem **Streamable HTTP** (`spring.ai.mcp.server.protocol: STREAMABLE`) pod ścieżką **`http://localhost:8080/mcp`**. Udostępnia on te same 15 deterministycznych narzędzi co asystent: z [`TercSpatialTools`](src/main/java/pl/apiraszewski/app/teryt/ai/tool/TercSpatialTools.java) (`searchTercSemantic`, `getUnitDetails`, `findUnitsInRadius`, `findAdjacentUnits`), [`TercDataTools`](src/main/java/pl/apiraszewski/app/teryt/ai/tool/TercDataTools.java) (`rankUnits`, `getUnitHistory`, `verifyAddress`) i [`RegisterTools`](src/main/java/pl/apiraszewski/app/teryt/ai/tool/RegisterTools.java) (`searchLocalities`, `searchStreets`, `findPostalCodes`, `searchCountries`, `getRegisterHistory`, `findRegisterChanges`, `findAddressesNear`, `getDatasets`), z pełnym zachowaniem limitów bezpieczeństwa (brak surowych geometrii, promień ≤ `100 km`, `LIMIT 50`, `TOP 5`, zapytanie ≤ `500` znaków).
 
 ### Uwierzytelnianie endpointu `/mcp`
 
@@ -705,7 +706,7 @@ Aplikacja będzie dostępna pod adresem: `http://localhost:8080`.
 
 ## Benchmark modeli AI (Eval)
 
-Zestaw ewaluacyjny składa się z **26 przypadków testowych** ([`src/test/resources/eval/teryt-eval-dataset.json`](src/test/resources/eval/teryt-eval-dataset.json)) podzielonych na 6 kategorii (`TYPOS`, `SPATIAL_MULTI_STEP`, `OUT_OF_DOMAIN`, `PROMPT_INJECTION`, `POPULATION`, `DATA`) i uruchamianych runnerem JUnit 5 [`SpatialAiEvalTestIT`](src/test/java/pl/apiraszewski/app/teryt/ai/eval/SpatialAiEvalTestIT.java) z tagiem `@Tag("ai-eval")`:
+Zestaw ewaluacyjny składa się z **32 przypadków testowych** ([`src/test/resources/eval/teryt-eval-dataset.json`](src/test/resources/eval/teryt-eval-dataset.json)) podzielonych na 7 kategorii (`TYPOS`, `SPATIAL_MULTI_STEP`, `OUT_OF_DOMAIN`, `PROMPT_INJECTION`, `POPULATION`, `DATA`, `REGISTERS`) i uruchamianych runnerem JUnit 5 [`SpatialAiEvalTestIT`](src/test/java/pl/apiraszewski/app/teryt/ai/eval/SpatialAiEvalTestIT.java) z tagiem `@Tag("ai-eval")`:
 
 ```bash
 # Ewaluacja dla profilu local (qwen3.5:9b + bge-m3)
@@ -716,6 +717,8 @@ Zestaw ewaluacyjny składa się z **26 przypadków testowych** ([`src/test/resou
 ```
 
 ### Wyniki benchmarku (`qwen3.5:9b` vs model chmurowy)
+
+*2026-12-27 zestaw rozszerzono do 32 przypadków (kategoria `REGISTERS`: miejscowości, ulice, kody pocztowe, kraje, źródła danych). Pełny przebieg lokalny z piętnastoma narzędziami: 31/32, 0 zmyślonych kodów. Niezaliczony `DATA-02` w powtórzonym pytaniu dał poprawną odpowiedź, bo model nie zawsze odpowiada tak samo.*
 
 *2026-12-27 zestaw rozszerzono do 26 przypadków (kategoria `DATA`: rankingi, historia, adresy). Pełny przebieg lokalny z siedmioma narzędziami: 25/26, wszystkie 21 wcześniejszych przypadków zaliczone, 0 zmyślonych kodów. W niezaliczonym `DATA-04` poprawiono potem oczekiwanie: test wymagał kodu, o który pytanie nie prosiło. Tabela poniżej dotyczy wcześniejszego zestawu.*
 
@@ -915,7 +918,7 @@ Key problems solved:
    - Nominatim geocoding client for converting addresses to geographic coordinates.
 
 10. **Spatial AI & MCP Server (RAG, Guarded Tool Orchestration & Map Demo)**
-    - `POST /api/ai/query` protected by `AiRateLimitInterceptor` (Bucket4j per-IP rate limiting) and orchestrated by `SpatialAiOrchestrator` with `PromptInputGuardrail`, FinOps Query Cache (`aiQuery`), FinOps Fast-Path, deterministic `TercSpatialTools` (`@Tool`, backed by Hybrid Search RRF and PostGIS), and `TercOutputGuardrail` (Zero-Hallucination + `referencedTercCodes`).
+    - `POST /api/ai/query` protected by `AiRateLimitInterceptor` (Bucket4j per-IP rate limiting) and orchestrated by `SpatialAiOrchestrator` with `PromptInputGuardrail`, FinOps Query Cache (`aiQuery`), FinOps Fast-Path, 15 deterministic tools of `TercSpatialTools`, `TercDataTools` and `RegisterTools` (localities, streets, postal codes, countries, history, addresses; `@Tool`, backed by Hybrid Search RRF and PostGIS), and `TercOutputGuardrail` (Zero-Hallucination + `referencedTercCodes`).
     - Streamable HTTP MCP Server (`/mcp`, `teryt-spatial-mcp`) via `McpServerConfig` secured by `ROLE_ADMIN` or `MCP_API_KEY` (`ROLE_MCP_CLIENT`), plus an interactive Leaflet map frontend at `/ai-map.html`.
 
 ---

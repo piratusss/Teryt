@@ -22,9 +22,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Adresy z pliku CSV / Addresses from a CSV file**: `POST /api/admin/addresses/verify` sprawdza w tle do 50 000 adresów (tylko administrator). Wyniki są usuwane po godzinie. / `POST /api/admin/addresses/verify` checks up to 50,000 addresses in the background (administrator only). Results are deleted after an hour.
 - **Rankingi, ludność od 1995, NUTS / Rankings, population since 1995, NUTS**: `GET /v1/terc/ranking`, `/v1/terc/{code}/population` i `/v1/terc/{code}/nuts`. / New endpoints with data from the Local Data Bank of GUS and from Eurostat.
 - **Narzędzia AI i MCP / AI and MCP tools**: `rankUnits`, `getUnitHistory` i `verifyAddress`. Klienci MCP widzą teraz 7 narzędzi. / MCP clients now see 7 tools.
+- **Pozostałe rejestry w asystencie i MCP / Other registers in the assistant and MCP**: miejscowości (SIMC), ulice (ULIC), kody pocztowe, kraje, historia i zmiany rejestrów, adresy w pobliżu i źródła danych. Klienci MCP widzą teraz 15 narzędzi. Symbole SIMC i ULIC oraz kody pocztowe w odpowiedzi też muszą pochodzić z bazy (ADR-011). / Localities (SIMC), streets (ULIC), postal codes, countries, history and changes of registers, nearby addresses and data sources. MCP clients now see 15 tools. SIMC and ULIC symbols and postal codes in an answer have to come from the database too (ADR-011).
 - **Profil `demo` / `demo` profile**: dla serwera dostępnego z internetu, używany razem z innym (`local,demo`). Nie ma domyślnych haseł, wyłącza MCP i Flyway, włącza limit zapytań na IP dla `/v1` i `/v2` (`API_RATE_LIMIT_*`) i jedno wywołanie modelu naraz (`AI_MAX_CONCURRENT_LLM_CALLS`). / For a server available from the internet, used with another profile (`local,demo`). It has no default passwords, turns MCP and Flyway off, and turns on a per-IP limit for `/v1` and `/v2` (`API_RATE_LIMIT_*`) and one model call at a time (`AI_MAX_CONCURRENT_LLM_CALLS`).
 
+### Bezpieczeństwo / Security
+- Nagłówek `Content-Security-Policy`, limit 1 MB na treść żądania (poza wysyłaniem plików) i sumy kontrolne skryptów Leaflet na stronie `ai-map.html`. / `Content-Security-Policy` header, a 1 MB limit on request bodies (except file uploads) and checksums of the Leaflet scripts on `ai-map.html`.
+- Limit wysyłanego pliku w profilu `local` to 32 MB zamiast 150 MB. Błąd odczytu JSON nie pokazuje już nazw klas aplikacji. / The upload limit in the `local` profile is 32 MB instead of 150 MB. A JSON error no longer shows class names of the application.
+- `docker-compose.yml` udostępnia bazę tylko na tym komputerze (`127.0.0.1:65432`). / `docker-compose.yml` publishes the database only on this computer (`127.0.0.1:65432`).
+
 ### Naprawiono / Fixed
+- Lista krajów nie zawiera już wiersza nagłówka CSV. / The list of countries no longer contains the CSV header row.
+- 1025 miejscowości miało w latach 2024–2025 dwa ważne wpisy naraz. Migracja `V202612272300` zamyka starsze. / 1025 localities had two valid records at once in 2024–2025. Migration `V202612272300` closes the older ones.
+- `GET /v1/history/changes` odpowiada w ok. 0,1 s zamiast 4 s dla ulic. / `GET /v1/history/changes` answers in about 0.1 s instead of 4 s for streets.
+- Parametr bez nazwy i niedozwolony znak w zapytaniu dają `400` zamiast `500`, a brak odpowiedzi Nominatim `502`. / A parameter without a name and a forbidden character in a request return `400` instead of `500`, and no answer from Nominatim returns `502`.
 - `GET /v1/border/{tercCode}` zwraca `404` zamiast `500`, gdy jednostka lub granica nie istnieje. / Returns `404` instead of `500` when the unit or its border does not exist.
 
 ---

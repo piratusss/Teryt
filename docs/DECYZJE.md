@@ -74,3 +74,27 @@ Archiwum PRG ma roczniki 2005–2025 (bez 2008), dzisiejszy plik ma 377 MB. Obec
 ## 12. Publikacja strony demo
 
 Strona działa lokalnie i w trybie nagranym. Nie została nigdzie opublikowana. Wdrożenie z projektu demo (serwer, HTTPS, GitHub Pages) czeka na decyzję, gdzie ma działać.
+
+## 10. Gałąź `feature/ai-registers-sonar-security`
+
+Poprawki SonarQube, rejestry w asystencie, demo i zabezpieczenia są na lokalnej gałęzi, bez wypchnięcia.
+
+- **Do decyzji:** przegląd i scalenie. Wyniki skanów są w opisie prac z 2026-12-27.
+
+## 11. Limit 32 MB na plik w profilu `local` (SonarQube `java:S5693`)
+
+SonarQube zaleca najwyżej 8 MB. Plik ULIC z GUS ma 17 MB, więc niższy limit zablokowałby import. Pliki może wysyłać tylko administrator.
+
+- **Propozycja:** oznaczyć oba zgłoszenia w SonarQube jako zaakceptowane.
+
+## 12. Zgadywanie hasła administratora
+
+Logowanie HTTP Basic nie ma limitu nieudanych prób. Profil `local` ma znane hasło `admin/admin` i nasłuchuje na wszystkich interfejsach, więc aplikację widać w sieci domowej. Profil `demo` nie ma domyślnych haseł.
+
+- **Propozycja:** w profilu `local` nasłuchiwać tylko na `127.0.0.1`, a limit prób ustawić w reverse proxy. Nie zmieniłem tego sam, bo mogłoby to odciąć inne urządzenia, z których korzystasz.
+
+## 13. Skrypty w treści stron demo
+
+`Content-Security-Policy` musi dopuszczać `'unsafe-inline'`, bo skrypty stron `index.html` i `ai-map.html` są w ich treści. Dane z API trafiają na strony jako tekst, więc to tylko dodatkowa warstwa ochrony.
+
+- **Propozycja:** przenieść skrypty do osobnych plików przy następnej zmianie tych stron.

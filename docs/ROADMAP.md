@@ -203,7 +203,7 @@ Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Odrzucanie stars
 
 ## Co działa dobrze
 
-- Dostęp LLM do bazy wyłącznie przez siedem parametryzowanych narzędzi, z limitami obowiązującymi też dla MCP.
+- Dostęp LLM do bazy wyłącznie przez piętnaście parametryzowanych narzędzi, z limitami obowiązującymi też dla MCP.
 - Weryfikacja kodów TERC w odpowiedziach, osobna dla każdego żądania. Obejmuje kody 7-cyfrowe, zgodnie z ADR-003; kody powiatów i województw nie są sprawdzane.
 - Rozdzielone uprawnienia administratora i klienta MCP oraz stałoczasowe porównanie klucza.
 - Tekst odpowiedzi AI na stronie `ai-map.html` jest zabezpieczony przed wstrzyknięciem HTML.
