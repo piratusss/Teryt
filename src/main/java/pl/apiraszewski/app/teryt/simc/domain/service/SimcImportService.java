@@ -35,7 +35,8 @@ public class SimcImportService extends RegisterCsvImporter<SimcEntity> {
 
   public SimcImportService(SimcRepository simcRepository, SimcYearRepository simcYearRepository, ImportJobTracker jobTracker,
       TransactionTemplate transactionTemplate, AfterCommitCacheEvictor cacheEvictor) {
-    super("SIMC", jobTracker, transactionTemplate, cacheEvictor, CacheConfig.CACHE_SIMC_CITIES, CacheConfig.CACHE_AUTOCOMPLETE);
+    super("SIMC", jobTracker, transactionTemplate, cacheEvictor, CacheConfig.CACHE_SIMC_CITIES, CacheConfig.CACHE_AUTOCOMPLETE,
+        CacheConfig.CACHE_DATASETS);
     this.simcRepository = simcRepository;
     this.simcYearRepository = simcYearRepository;
   }

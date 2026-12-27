@@ -226,7 +226,8 @@ public class TercImportService {
         CacheConfig.CACHE_VOIVODESHIPS_BORDER,
         CacheConfig.CACHE_TERC_TREE,
         CacheConfig.CACHE_AUTOCOMPLETE,
-        CacheConfig.CACHE_AI_QUERY
+        CacheConfig.CACHE_AI_QUERY,
+        CacheConfig.CACHE_DATASETS
     );
     log.info("TERC import completed for year {}", targetYear);
   }

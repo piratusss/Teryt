@@ -23,6 +23,7 @@ public class CacheConfig {
   public static final String CACHE_TERC_TREE = "tercTree";
   public static final String CACHE_AUTOCOMPLETE = "autocomplete";
   public static final String CACHE_AI_QUERY = "aiQuery";
+  public static final String CACHE_DATASETS = "datasets";
   public static final String CACHE_GEOCODING = "geocoding";
 
   public static final long AI_QUERY_CACHE_MAX_SIZE = 1_000L;
@@ -39,7 +40,8 @@ public class CacheConfig {
         CACHE_SIMC_CITIES,
         CACHE_ULIC_STREETS,
         CACHE_TERC_TREE,
-        CACHE_AUTOCOMPLETE
+        CACHE_AUTOCOMPLETE,
+        CACHE_DATASETS
     ));
     cacheManager.setCaffeine(Caffeine.newBuilder()
         .maximumSize(10_000)

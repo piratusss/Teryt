@@ -35,7 +35,8 @@ public class UlicImportService extends RegisterCsvImporter<UlicEntity> {
 
   public UlicImportService(UlicRepository ulicRepository, UlicYearRepository ulicYearRepository, ImportJobTracker jobTracker,
       TransactionTemplate transactionTemplate, AfterCommitCacheEvictor cacheEvictor) {
-    super("ULIC", jobTracker, transactionTemplate, cacheEvictor, CacheConfig.CACHE_ULIC_STREETS, CacheConfig.CACHE_AUTOCOMPLETE);
+    super("ULIC", jobTracker, transactionTemplate, cacheEvictor, CacheConfig.CACHE_ULIC_STREETS, CacheConfig.CACHE_AUTOCOMPLETE,
+        CacheConfig.CACHE_DATASETS);
     this.ulicRepository = ulicRepository;
     this.ulicYearRepository = ulicYearRepository;
   }

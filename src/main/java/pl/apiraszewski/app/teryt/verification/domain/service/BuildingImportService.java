@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import pl.apiraszewski.app.teryt.infrastructure.cache.AfterCommitCacheEvictor;
+import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.BuildingImportException;
 import pl.apiraszewski.app.teryt.verification.domain.model.BuildingImportReport;
 import pl.apiraszewski.app.teryt.verification.domain.model.repository.BuildingImportRepository;
@@ -29,6 +31,7 @@ public class BuildingImportService {
   private final PrgAddressReader reader;
   private final BuildingImportRepository repository;
   private final TransactionTemplate transactionTemplate;
+  private final AfterCommitCacheEvictor cacheEvictor;
 
   /**
    * @throws BuildingImportException when the file is damaged or does not fit the registers; the previous addresses stay
@@ -56,6 +59,7 @@ public class BuildingImportService {
             .formatted(voivodeship, streets.unknown(), streets.onStreet()));
       }
       repository.saveReport(voivodeship, sourceFile, loaded, rejected, streets.unknown());
+      cacheEvictor.evict(CacheConfig.CACHE_DATASETS);
       log.info("PRG import of voivodeship {}: {} addresses loaded, {} rejected, {} with an unknown street",
           voivodeship, loaded, rejected, streets.unknown());
       return repository.findReports().stream()
