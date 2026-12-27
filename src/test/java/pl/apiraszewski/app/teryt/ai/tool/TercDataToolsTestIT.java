@@ -8,6 +8,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import pl.apiraszewski.app.teryt.BaseIT;
 import pl.apiraszewski.app.teryt.ai.domain.guardrail.TercOutputGuardrail;
+import pl.apiraszewski.app.teryt.ai.domain.guardrail.ToolFacts;
 import pl.apiraszewski.app.teryt.ai.tool.model.AddressCheckDto;
 import pl.apiraszewski.app.teryt.ai.tool.model.UnitHistoryDto;
 import pl.apiraszewski.app.teryt.ai.tool.model.UnitRankingDto;
@@ -67,6 +68,8 @@ class TercDataToolsTestIT extends BaseIT {
     assertThat(confirmed.buildingExists()).isEqualTo("TAK");
     assertThat(confirmed.tercCode()).isEqualTo("0201011");
     assertThat(confirmed.latitude()).isNotNull();
+    assertThat(confirmed.coordinatesOf()).isEqualTo("BUILDING");
+    assertThat(confirmed.simcCode()).isEqualTo("0935989");
     assertThat(tools.verifyAddress("ul. Polna 999, 59-700 Bolesławiec").buildingExists()).isEqualTo("NIE");
   }
 
@@ -84,8 +87,7 @@ class TercDataToolsTestIT extends BaseIT {
       String output = callback(call[0]).call(call[1]);
 
       assertThat(output).contains("02010");
-      assertThat(guardrail.verifyWithOutcome(output, guardrail.extractTercCodesFromToolOutput(output),
-          guardrail.extractPopulationsFromToolOutput(output), List.of()).verified()).as(output).isTrue();
+      assertThat(guardrail.verifyWithOutcome(output.replace("\"simcCode\":\"", "SIMC "), ToolFacts.of(output), List.of()).verified()).as(output).isTrue();
     }
   }
 

@@ -7,6 +7,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
+import pl.apiraszewski.app.teryt.ai.tool.RegisterTools;
 import pl.apiraszewski.app.teryt.ai.tool.TercDataTools;
 import pl.apiraszewski.app.teryt.ai.tool.TercSpatialTools;
 import pl.apiraszewski.app.teryt.border.domain.model.repository.TercSpatialRepository;
@@ -51,17 +52,20 @@ class McpServerConfigTest {
     );
 
     McpServerConfig config = new McpServerConfig();
-    ToolCallbackProvider provider = config.terytSpatialToolCallbackProvider(tools, new TercDataTools(null, null, null));
+    ToolCallbackProvider provider = config.terytSpatialToolCallbackProvider(tools, new TercDataTools(null, null, null),
+        new RegisterTools(null, null, null, null, null));
 
     ToolCallback[] callbacks = provider.getToolCallbacks();
-    assertEquals(7, callbacks.length);
+    assertEquals(15, callbacks.length);
 
     Set<String> toolNames = Arrays.stream(callbacks)
         .map(cb -> cb.getToolDefinition().name())
         .collect(Collectors.toSet());
     assertEquals(
         Set.of("searchTercSemantic", "getUnitDetails", "findUnitsInRadius", "findAdjacentUnits",
-            "rankUnits", "getUnitHistory", "verifyAddress"),
+            "rankUnits", "getUnitHistory", "verifyAddress",
+            "searchLocalities", "searchStreets", "findPostalCodes", "searchCountries", "getRegisterHistory", "findRegisterChanges",
+            "findAddressesNear", "getDatasets"),
         toolNames
     );
 

@@ -1,8 +1,9 @@
 package pl.apiraszewski.app.teryt.ai.tool.model;
 
 /**
- * Verified address. SIMC symbols are left out on purpose: they have 7 digits, so the output guardrail would take them
- * for made-up TERC codes.
+ * Verified address.
+ *
+ * @param coordinatesOf BUILDING, STREET or LOCALITY; {@code null} without coordinates
  */
 public record AddressCheckDto(
     String status,
@@ -15,6 +16,9 @@ public record AddressCheckDto(
     String commune,
     String district,
     String voivodeship,
+    String simcCode,
+    String ulicCode,
+    String coordinatesOf,
     Double latitude,
     Double longitude
 ) {

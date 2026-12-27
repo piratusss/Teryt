@@ -835,6 +835,7 @@ class SpatialAiOrchestratorTest {
         Executors.newVirtualThreadPerTaskExecutor(),
         fallbackChatModel,
         new LlmCallLimit(rateLimitProperties),
+        null,
         null
     );
   }

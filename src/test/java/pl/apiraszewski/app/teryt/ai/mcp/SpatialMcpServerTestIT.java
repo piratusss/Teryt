@@ -111,13 +111,15 @@ class SpatialMcpServerTestIT extends BaseIT {
     assertEquals("/mcp", streamableHttpProperties.getMcpEndpoint());
 
     ToolCallback[] callbacks = toolCallbackProvider.getToolCallbacks();
-    assertEquals(7, callbacks.length);
+    assertEquals(15, callbacks.length);
     Set<String> names = Arrays.stream(callbacks)
         .map(cb -> cb.getToolDefinition().name())
         .collect(Collectors.toSet());
     assertEquals(
         Set.of("searchTercSemantic", "getUnitDetails", "findUnitsInRadius", "findAdjacentUnits",
-            "rankUnits", "getUnitHistory", "verifyAddress"),
+            "rankUnits", "getUnitHistory", "verifyAddress",
+            "searchLocalities", "searchStreets", "findPostalCodes", "searchCountries", "getRegisterHistory", "findRegisterChanges",
+            "findAddressesNear", "getDatasets"),
         names
     );
   }

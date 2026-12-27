@@ -16,11 +16,12 @@ import pl.apiraszewski.app.teryt.terc.domain.model.TercRanking;
 import pl.apiraszewski.app.teryt.terc.domain.model.enums.RankingLevel;
 import pl.apiraszewski.app.teryt.terc.domain.model.enums.RankingMetric;
 import pl.apiraszewski.app.teryt.terc.domain.service.TercStatisticsService;
+import pl.apiraszewski.app.teryt.verification.domain.model.AddressGeocodingResult;
 import pl.apiraszewski.app.teryt.verification.domain.model.AddressParseResult;
-import pl.apiraszewski.app.teryt.verification.domain.service.AddressVerificationService;
+import pl.apiraszewski.app.teryt.verification.domain.model.GeocodingPrecision;
+import pl.apiraszewski.app.teryt.verification.domain.service.AddressGeocodingService;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Deterministic {@code @Tool} methods over statistics, history and addresses. Like in {@link TercSpatialTools}, results
@@ -35,7 +36,7 @@ public class TercDataTools {
 
   private final TercStatisticsService statisticsService;
   private final RegisterHistoryService historyService;
-  private final AddressVerificationService addressService;
+  private final AddressGeocodingService geocodingService;
 
   @Tool(
       name = "rankUnits",
@@ -52,8 +53,8 @@ public class TercDataTools {
           + "Pomiń dla całej Polski. Kod musi pochodzić z wyniku searchTercSemantic lub od użytkownika.") String withinTercCode,
       @ToolParam(description = "Liczba jednostek od 1 do 20, tyle, o ile prosi użytkownik; domyślnie 5.") int limit
   ) {
-    RankingMetric rankingMetric = parse(RankingMetric.class, metric, "metric");
-    TercRanking ranking = statisticsService.rank(parse(RankingLevel.class, level, "level"), rankingMetric, descending,
+    RankingMetric rankingMetric = ToolParameters.parseEnum(RankingMetric.class, metric, "metric");
+    TercRanking ranking = statisticsService.rank(ToolParameters.parseEnum(RankingLevel.class, level, "level"), rankingMetric, descending,
         withinTercCode, Math.clamp(limit, 1, MAX_RANKED_UNITS));
     return new UnitRankingDto(rankingMetric.name(), ranking.year(), ranking.total(), ranking.units().stream()
         .map(unit -> new UnitRankingDto.Unit(unit.position(), unit.tercCode(), unit.name(), unit.type(), unit.district(), unit.voivodeship(),
@@ -93,7 +94,8 @@ public class TercDataTools {
       name = "verifyAddress",
       description = "Sprawdza polski adres podany tekstem w urzędowym rejestrze adresów PRG: czy budynek istnieje, w jakiej gminie, powiecie "
           + "i województwie leży oraz jego współrzędne. Użyj go zawsze, gdy użytkownik podaje adres z numerem domu lub ulicą. "
-          + "buildingExists: TAK, NIE albo NIE_SPRAWDZONO (brak danych, nie wolno wtedy twierdzić, że adres nie istnieje)."
+          + "buildingExists: TAK, NIE albo NIE_SPRAWDZONO (brak danych, nie wolno wtedy twierdzić, że adres nie istnieje). "
+          + "coordinatesOf mówi, co wskazują współrzędne: BUILDING (budynek), STREET (ulica) albo LOCALITY (miejscowość)."
   )
   public AddressCheckDto verifyAddress(
       @ToolParam(description = "Pełny adres przepisany od użytkownika, np. 'ul. Marszałkowska 10, 00-590 Warszawa'.") String address
@@ -101,10 +103,11 @@ public class TercDataTools {
     if (address == null || address.isBlank()) {
       throw new IllegalArgumentException("Adres (address) nie może być pusty.");
     }
-    AddressParseResult result = addressService.parseAndVerifyAddress(address.trim());
+    AddressGeocodingResult location = geocodingService.geocode(address.trim());
+    AddressParseResult result = location.address();
     return new AddressCheckDto(
         result.status(),
-        result.buildingExists() == null ? "NIE_SPRAWDZONO" : result.buildingExists() ? "TAK" : "NIE",
+        describeCheck(result.buildingExists()),
         result.cityName(),
         result.streetName(),
         result.houseNumber(),
@@ -113,9 +116,19 @@ public class TercDataTools {
         result.commune(),
         result.district(),
         result.voivodeship(),
-        result.latitude(),
-        result.longitude()
+        result.simcCode(),
+        result.ulicCode(),
+        location.precision() == GeocodingPrecision.NONE ? null : location.precision().name(),
+        location.latitude(),
+        location.longitude()
     );
+  }
+
+  private static String describeCheck(Boolean buildingExists) {
+    if (buildingExists == null) {
+      return "NIE_SPRAWDZONO";
+    }
+    return buildingExists ? "TAK" : "NIE";
   }
 
   private static List<UnitHistoryDto.Related> toRelated(List<RelatedUnit> units) {
@@ -130,14 +143,5 @@ public class TercDataTools {
         .filter(item -> item.year() == first || item.year() == last || item.year() % POPULATION_YEAR_STEP == 0)
         .map(item -> new UnitHistoryDto.YearPopulation(item.year(), item.population()))
         .toList();
-  }
-
-  private static <T extends Enum<T>> T parse(Class<T> type, String value, String parameter) {
-    try {
-      return Enum.valueOf(type, value == null ? "" : value.trim().toUpperCase(Locale.ROOT));
-    } catch (IllegalArgumentException e) {
-      throw new IllegalArgumentException("Parametr %s musi mieć jedną z wartości: %s"
-          .formatted(parameter, List.of(type.getEnumConstants())), e);
-    }
   }
 }

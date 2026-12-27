@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Zero-Hallucination output guardrail ensuring that every 7-digit TERC code
+ * Zero-Hallucination output guardrail ensuring that every TERC, SIMC, ULIC and postal code
  * present in the LLM response originated from deterministic tool outputs within the same request.
  */
 @Component
@@ -22,20 +22,24 @@ public class TercOutputGuardrail {
 
   public static final String VERIFICATION_BLOCKED_MESSAGE =
       "Przepraszam, odpowiedź została zablokowana przez system weryfikacji danych TERC — "
-          + "wykryto niezweryfikowany kod TERC, który nie pochodzi z oficjalnych narzędzi rejestru. "
+          + "wykryto niezweryfikowany kod, który nie pochodzi z oficjalnych narzędzi rejestru. "
           + "Spróbuj doprecyzować zapytanie.";
 
   public static final String EMPTY_MODEL_RESPONSE_MESSAGE =
       "Przepraszam, nie udało się wygenerować odpowiedzi na podstawie danych rejestru TERC. Spróbuj ponownie.";
 
-  private static final Pattern TOOL_JSON_TERC_CODE_PATTERN =
-      Pattern.compile("\"(?:tercCode|sourceTercCode)\"\\s*:\\s*\"(\\d{2,7})\"");
-
   private static final Pattern SEVEN_DIGIT_CODE_PATTERN =
       Pattern.compile("(?<!\\d)(\\d{7})(?!\\d)");
 
-  private static final Pattern TOOL_JSON_POPULATION_PATTERN =
-      Pattern.compile("\"population\"\\s*:\\s*(\\d+)");
+  private static final Pattern ULIC_CODE_PATTERN = Pattern.compile("\\bULIC\\b[\\s:=*_`(\\[–-]*(?<!\\d)(\\d{5})(?!\\d)", Pattern.CASE_INSENSITIVE);
+
+  private static final Pattern POSTAL_CODE_PATTERN = Pattern.compile("(?<![\\d-])(\\d{2}-\\d{3})(?![\\d-])");
+
+  private static final String SIMC_LABEL = "\\bSIMC\\b[\\s:=*_`(\\[–-]*(?:(?:to|jest|ma|nr|numer|kod|symbol)[\\s:*_`]+){0,2}";
+  private static final Pattern SIMC_LABEL_BEFORE = Pattern.compile(SIMC_LABEL + "$", Pattern.CASE_INSENSITIVE);
+  /** Label SIMC before a list of numbers that the next number may belong to. */
+  private static final Pattern SIMC_LIST_BEFORE = Pattern.compile(
+      SIMC_LABEL + "(?:\\d{7}[*_`]*(?:\\s*[,;]\\s*|\\s+(?:i|oraz)\\s+)[*_`]*){1,50}$", Pattern.CASE_INSENSITIVE);
 
   /** Text right before a number that presents it as a code, e.g. "kod TERC gminy to ". */
   private static final Pattern PRESENTED_AS_CODE_PATTERN = Pattern.compile(
@@ -58,34 +62,6 @@ public class TercOutputGuardrail {
   }
 
   /**
-   * Extracts verified TERC codes strictly from JSON {@code tercCode} and {@code sourceTercCode}
-   * fields emitted by {@code TercSpatialTools}.
-   */
-  public Set<String> extractTercCodesFromToolOutput(String toolOutput) {
-    Set<String> codes = new LinkedHashSet<>();
-    if (toolOutput == null || toolOutput.isBlank()) {
-      return codes;
-    }
-
-    Matcher matcher = TOOL_JSON_TERC_CODE_PATTERN.matcher(toolOutput);
-    while (matcher.find()) {
-      codes.add(matcher.group(1));
-    }
-    return codes;
-  }
-
-  /**
-   * Extracts numbers of inhabitants from JSON {@code population} fields emitted by {@code TercSpatialTools}.
-   */
-  public Set<String> extractPopulationsFromToolOutput(String toolOutput) {
-    Set<String> populations = new LinkedHashSet<>();
-    if (toolOutput != null) {
-      TOOL_JSON_POPULATION_PATTERN.matcher(toolOutput).results().forEach(match -> populations.add(match.group(1)));
-    }
-    return populations;
-  }
-
-  /**
    * Extracts all standalone 7-digit numeric codes from the LLM answer text.
    */
   public Set<String> extractSevenDigitCodes(String modelText) {
@@ -102,67 +78,60 @@ public class TercOutputGuardrail {
   }
 
   /**
-   * Verifies that every 7-digit code cited by the model is present in {@code observedTercCodes}.
-   * Blocks the response and logs a security incident if any hallucinated code is detected.
-   */
-  public String verify(String modelAnswer, Set<String> observedTercCodes, List<String> usedTools) {
-    return verifyWithOutcome(modelAnswer, observedTercCodes, usedTools).answer();
-  }
-
-  /**
    * Verifies the LLM response and returns the safe text, whether verification succeeded
    * (used by FinOps caching to guarantee blocked or empty responses are never cached),
    * and the ordered list of verified 7-digit TERC codes referenced in the answer.
+   *
+   * <p>A 7-digit number must be a TERC code from a tool. It may also be a SIMC symbol from a tool, but only when the answer
+   * labels it so, or a number of inhabitants or records, unless the answer presents it as a code. Neither is reported
+   * as a verified TERC code.
    */
-  public VerificationResult verifyWithOutcome(
-      String modelAnswer,
-      Set<String> observedTercCodes,
-      List<String> usedTools
-  ) {
-    return verifyWithOutcome(modelAnswer, observedTercCodes, Set.of(), usedTools);
-  }
-
-  /**
-   * As above, but a 7-digit number may also be one of {@code observedPopulations}, unless the answer presents it
-   * as a code. Populations are never reported as verified TERC codes.
-   */
-  public VerificationResult verifyWithOutcome(
-      String modelAnswer,
-      Set<String> observedTercCodes,
-      Set<String> observedPopulations,
-      List<String> usedTools
-  ) {
+  public VerificationResult verifyWithOutcome(String modelAnswer, ToolFacts facts, List<String> usedTools) {
     if (modelAnswer == null || modelAnswer.isBlank()) {
       log.warn("OUTPUT GUARDRAIL: LLM returned an empty response. usedTools={}", usedTools);
       return new VerificationResult(EMPTY_MODEL_RESPONSE_MESSAGE, false, List.of());
     }
 
-    Set<String> allowed = observedTercCodes == null ? Set.of() : observedTercCodes;
     Set<String> verifiedCodes = new LinkedHashSet<>();
     Set<String> hallucinatedCodes = new LinkedHashSet<>();
     Matcher matcher = SEVEN_DIGIT_CODE_PATTERN.matcher(modelAnswer);
     while (matcher.find()) {
       String number = matcher.group(1);
-      if (allowed.contains(number)) {
+      String before = modelAnswer.substring(modelAnswer.lastIndexOf('\n', matcher.start()) + 1, matcher.start());
+      boolean labelledSimc = SIMC_LABEL_BEFORE.matcher(before).find();
+      if (facts.simcCodes().contains(number) && (labelledSimc || SIMC_LIST_BEFORE.matcher(before).find())) {
+        continue;
+      }
+      if (labelledSimc) {
+        hallucinatedCodes.add(number);
+      } else if (facts.tercCodes().contains(number)) {
         verifiedCodes.add(number);
-      } else if (!observedPopulations.contains(number)
-          || isPresentedAsCode(modelAnswer.substring(0, matcher.start()), modelAnswer.substring(matcher.end()))) {
+      } else if (!facts.counts().contains(number) || isPresentedAsCode(before, modelAnswer.substring(matcher.end()))) {
         hallucinatedCodes.add(number);
       }
     }
+    addUnknown(ULIC_CODE_PATTERN, modelAnswer, facts.ulicCodes(), hallucinatedCodes);
+    addUnknown(POSTAL_CODE_PATTERN, modelAnswer, facts.postalCodes(), hallucinatedCodes);
 
     if (!hallucinatedCodes.isEmpty()) {
-      log.error(
-          "ZERO-HALLUCINATION GUARDRAIL INCIDENT: Blocked LLM response containing unverified 7-digit TERC code(s) {}. usedTools={}, observedTercCodes={}",
-          hallucinatedCodes,
-          usedTools,
-          allowed
-      );
+      log.error("ZERO-HALLUCINATION GUARDRAIL INCIDENT: Blocked LLM response containing unverified code(s) {}. usedTools={}, facts={}",
+          hallucinatedCodes, usedTools, facts);
       spatialAiMetrics.recordGuardrailBlock(SpatialAiMetrics.LAYER_OUTPUT);
       return new VerificationResult(VERIFICATION_BLOCKED_MESSAGE, false, List.of());
     }
 
     return new VerificationResult(modelAnswer.trim(), true, List.copyOf(verifiedCodes));
+  }
+
+  /** Postal codes of the question may be repeated in the answer, e.g. to say that they do not exist. */
+  public ToolFacts factsOfQuestion(String question) {
+    Set<String> postalCodes = new LinkedHashSet<>();
+    POSTAL_CODE_PATTERN.matcher(question).results().forEach(match -> postalCodes.add(match.group(1)));
+    return new ToolFacts(Set.of(), Set.of(), Set.of(), postalCodes, Set.of());
+  }
+
+  private static void addUnknown(Pattern pattern, String answer, Set<String> known, Set<String> hallucinated) {
+    pattern.matcher(answer).results().map(match -> match.group(1)).filter(code -> !known.contains(code)).forEach(hallucinated::add);
   }
 
   private static boolean isPresentedAsCode(String before, String after) {

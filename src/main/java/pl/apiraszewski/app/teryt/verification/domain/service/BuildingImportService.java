@@ -59,7 +59,7 @@ public class BuildingImportService {
             .formatted(voivodeship, streets.unknown(), streets.onStreet()));
       }
       repository.saveReport(voivodeship, sourceFile, loaded, rejected, streets.unknown());
-      cacheEvictor.evict(CacheConfig.CACHE_DATASETS);
+      cacheEvictor.evict(CacheConfig.CACHE_DATASETS, CacheConfig.CACHE_AI_QUERY);
       log.info("PRG import of voivodeship {}: {} addresses loaded, {} rejected, {} with an unknown street",
           voivodeship, loaded, rejected, streets.unknown());
       return repository.findReports().stream()
