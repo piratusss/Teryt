@@ -167,7 +167,8 @@ class TercOutputGuardrailTest {
   @Test
   void verifyWithOutcomeShouldBlockPopulationPresentedAsTercCode() {
     for (String answer : List.of("Kod TERC: 1866729.", "Kod TERC to **1866729**", "kod TERC gminy to 1866729",
-        "Ludność: 1866729, a kod TERC 1866729", "Warszawa (1866729)", "Warszawa (**1866729**)")) {
+        "Ludność: 1866729, a kod TERC 1866729", "Warszawa (1866729)", "Warszawa (**1866729**)",
+        "Warszawa (TERC 1866729)", "Warszawa, TERC: **1866729**")) {
       assertTrue(guardrail.verifyWithOutcome(answer,
           facts(Set.of("1465011"), Set.of("1866729")), List.of("getUnitDetails")).isBlocked(), answer);
     }

@@ -83,6 +83,8 @@ class RegisterToolsTestIT extends BaseIT {
     assertThat(tools.searchStreets("Żółta", null, "9961011").items()).extracting(StreetDto::simcCode).containsExactly("9900002");
     assertThat(tools.searchStreets("żółta", null, "99").total()).isEqualTo(2);
     assertThat(tools.searchStreets(null, BOLESLAWIEC, null).total()).isGreaterThan(RegisterTools.MAX_STREETS);
+    assertThat(tools.searchStreets(null, "0201011", null).total()).isEqualTo(tools.searchStreets(null, BOLESLAWIEC, null).total());
+    assertThat(tools.searchStreets("Bolesławiec", BOLESLAWIEC, null).note()).contains("bez name");
     assertThatThrownBy(() -> tools.searchStreets(null, null, "02")).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> tools.searchStreets("Polna", "1 OR 1=1", null)).isInstanceOf(IllegalArgumentException.class);
   }
@@ -126,6 +128,8 @@ class RegisterToolsTestIT extends BaseIT {
     assertThat(history.items()).extracting(RecordVersionDto::simcCode).containsOnly("9900009");
     assertThat(tools.getRegisterHistory("9900003", "90001").items()).extracting(RecordVersionDto::simcCode, RecordVersionDto::ulicCode)
         .containsExactly(tuple("9900003", "90001"));
+    assertThat(tools.getRegisterHistory("9900003", "90001").items()).extracting(RecordVersionDto::locality).containsOnly("Miasto Małe_");
+    assertThat(tools.getRegisterHistory(BOLESLAWIEC, null).items()).extracting(RecordVersionDto::commune).containsOnly("Bolesławiec");
     assertThatThrownBy(() -> tools.getRegisterHistory("1111111", null)).isInstanceOf(IllegalArgumentException.class);
 
     RegisterResultDto<RegisterChangeDto> changes = tools.findRegisterChanges("simc", "RENAMED", null, 2021, 2026);

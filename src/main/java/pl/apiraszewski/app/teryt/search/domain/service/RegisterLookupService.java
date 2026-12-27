@@ -10,8 +10,10 @@ import pl.apiraszewski.app.teryt.search.domain.model.RegisterArea;
 import pl.apiraszewski.app.teryt.search.domain.model.StreetMatch;
 import pl.apiraszewski.app.teryt.search.domain.model.repository.RegisterLookupRepository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -40,6 +42,16 @@ public class RegisterLookupService {
     String pattern = escape(normalize(name));
     FoundRecords<LocalityMatch> exact = repository.findLocalities(pattern, area, limit);
     return exact.total() > 0 ? exact : repository.findLocalities("%" + pattern + "%", area, limit);
+  }
+
+  /** Names of communes by TERC code; unknown codes are left out. */
+  public Map<String, String> findCommuneNames(Collection<String> tercCodes) {
+    return repository.findCommuneNames(tercCodes);
+  }
+
+  /** Names of localities by SIMC code; unknown codes are left out. */
+  public Map<String, String> findLocalityNames(Collection<String> simcCodes) {
+    return repository.findLocalityNames(simcCodes);
   }
 
   public Optional<LocalityMatch> findLocality(String simcCode) {

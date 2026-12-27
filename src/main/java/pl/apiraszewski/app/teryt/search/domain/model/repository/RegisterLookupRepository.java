@@ -14,7 +14,10 @@ import pl.apiraszewski.app.teryt.simc.domain.enums.SimcLevel;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Searches the current SIMC and ULIC records and the newest postal codes, together with the names of their units.
@@ -81,6 +84,26 @@ public class RegisterLookupRepository {
         """ + IN_TERC_UNIT + """
         ORDER BY (r.rm = '96') DESC, (r.symbol = r.symbol_pod) DESC, r.code, r.name, r.symbol LIMIT :limit
         """, parameters(area).addValue("pattern", pattern).addValue("limit", limit), RegisterLookupRepository::toLocality);
+  }
+
+  /** Newest names of communes by their TERC codes, also of those that no longer exist. */
+  public Map<String, String> findCommuneNames(Collection<String> tercCodes) {
+    return findNames("SELECT DISTINCT ON (code) TRIM(code) AS code, name FROM terc WHERE code IN (:codes) ORDER BY code, year_from DESC", tercCodes);
+  }
+
+  /** Newest names of localities by their SIMC codes, also of those that no longer exist. */
+  public Map<String, String> findLocalityNames(Collection<String> simcCodes) {
+    return findNames("SELECT DISTINCT ON (symbol) symbol AS code, name FROM simc WHERE symbol IN (:codes) ORDER BY symbol, year_from DESC", simcCodes);
+  }
+
+  private Map<String, String> findNames(String sql, Collection<String> codes) {
+    Map<String, String> names = new HashMap<>();
+    if (!codes.isEmpty()) {
+      jdbcTemplate.query(sql, new MapSqlParameterSource("codes", codes), row -> {
+        names.put(row.getString("code"), row.getString("name"));
+      });
+    }
+    return names;
   }
 
   public List<LocalityMatch> findLocality(String simcCode) {

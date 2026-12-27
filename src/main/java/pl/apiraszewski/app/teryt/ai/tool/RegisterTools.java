@@ -20,6 +20,7 @@ import pl.apiraszewski.app.teryt.country.domain.service.CountryService;
 import pl.apiraszewski.app.teryt.dataset.domain.service.DatasetService;
 import pl.apiraszewski.app.teryt.history.domain.model.ChangeType;
 import pl.apiraszewski.app.teryt.history.domain.model.RecordHistory;
+import pl.apiraszewski.app.teryt.history.domain.model.RecordVersion;
 import pl.apiraszewski.app.teryt.history.domain.model.Register;
 import pl.apiraszewski.app.teryt.history.domain.model.RegisterChange;
 import pl.apiraszewski.app.teryt.history.domain.service.RegisterHistoryService;
@@ -27,6 +28,7 @@ import pl.apiraszewski.app.teryt.search.domain.model.FoundRecords;
 import pl.apiraszewski.app.teryt.search.domain.model.LocalityMatch;
 import pl.apiraszewski.app.teryt.search.domain.model.PostalCodeLocality;
 import pl.apiraszewski.app.teryt.search.domain.model.RegisterArea;
+import pl.apiraszewski.app.teryt.search.domain.model.StreetMatch;
 import pl.apiraszewski.app.teryt.search.domain.service.RegisterLookupService;
 import pl.apiraszewski.app.teryt.simc.domain.enums.SimcLevel;
 import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
@@ -35,9 +37,12 @@ import pl.apiraszewski.app.teryt.verification.domain.service.AddressGeocodingSer
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -52,7 +57,7 @@ public class RegisterTools {
   public static final int MAX_STREETS = 20;
   public static final int MAX_POSTAL_CODES = 20;
   public static final int MAX_COUNTRIES = 10;
-  public static final int MAX_CHANGES = 20;
+  public static final int MAX_CHANGES = 10;
   public static final int MAX_ADDRESSES = 10;
   private static final double DEFAULT_RADIUS_M = 200.0;
   private static final String DATA_OWNERS = "GUS to Główny Urząd Statystyczny, GUGiK to Główny Urząd Geodezji i Kartografii, "
@@ -82,16 +87,20 @@ public class RegisterTools {
   @Tool(
       name = "searchStreets",
       description = "Szuka ulic, placów i alei w rejestrze ULIC. Podaj nazwę ulicy, aby znaleźć miejscowości, w których jest, albo simcCode "
-          + "bez nazwy, aby dostać ulice miejscowości. total to liczba wszystkich pasujących ulic. Nie sprawdza numerów domów: do tego jest verifyAddress."
+          + "bez nazwy, aby dostać ulice miejscowości. total to liczba pasujących ulic, a nie miejscowości: jedna miejscowość może mieć dwie ulice o tej samej nazwie. Nie sprawdza numerów domów: do tego jest verifyAddress."
   )
   public RegisterResultDto<StreetDto> searchStreets(
       @ToolParam(required = false, description = "Nazwa ulicy bez 'ul.', np. 'Marszałkowska' lub '3 Maja'.") String name,
       @ToolParam(required = false, description = "Symbol SIMC miejscowości z wyniku searchLocalities.") String simcCode,
       @ToolParam(required = false, description = "Kod TERC województwa, powiatu lub gminy.") String tercCode
   ) {
-    return toResult(lookupService.findStreets(name, new RegisterArea(tercCode, simcCode), MAX_STREETS),
-        street -> new StreetDto(street.ulicCode(), street.street(), street.city(), street.simcCode(), street.tercCode(),
-            street.commune(), street.voivodeship()));
+    FoundRecords<StreetMatch> found = lookupService.findStreets(name, streetArea(tercCode, simcCode), MAX_STREETS);
+    if (found.total() == 0 && StringUtils.isNotBlank(name)) {
+      return new RegisterResultDto<>(0L, "Nie ma tu ulicy o tej nazwie. Jeśli pytanie dotyczy wszystkich ulic miejscowości lub gminy, "
+          + "wywołaj searchStreets jeszcze raz bez name, tylko z simcCode albo tercCode.", List.of());
+    }
+    return toResult(found, street -> new StreetDto(street.ulicCode(), street.street(), street.city(), street.simcCode(), street.tercCode(),
+        street.commune(), street.voivodeship()));
   }
 
   @Tool(
@@ -155,13 +164,16 @@ public class RegisterTools {
     boolean street = StringUtils.isNotBlank(ulicCode);
     Optional<RecordHistory> found = street ? historyService.findUlic(ulicCode.trim(), simcCode) : historyService.findSimc(simcCode);
     RecordHistory history = found.orElseThrow(() -> new IllegalArgumentException("Nie znaleziono wpisu o podanym symbolu."));
+    Map<String, String> communes = lookupService.findCommuneNames(history.versions().stream().map(RecordVersion::tercCode).collect(Collectors.toSet()));
+    Map<String, String> localities = street ? lookupService.findLocalityNames(Set.of(simcCode.trim())) : Map.of();
     int firstYear = history.versions().getFirst().yearFrom();
     return new RegisterResultDto<>((long) history.versions().size(),
         (history.current() ? "Wpis jest aktualny." : "Wpis jest nieaktualny.") + " Rok " + firstYear
             + " to pierwszy rok w danych, w którym jest ten wpis, a niekoniecznie rok jego powstania.",
         history.versions().stream()
-            .map(version -> new RecordVersionDto(street ? version.simc() : version.code(), street ? version.code() : null, version.name(), kind(history.register(), version.type()), version.tercCode(),
-                version.yearFrom(), version.yearTo()))
+            .map(version -> new RecordVersionDto(street ? version.simc() : version.code(), street ? localities.get(version.simc()) : null,
+                street ? version.code() : null, version.name(), kind(history.register(), version.type()), version.tercCode(),
+                communes.get(version.tercCode()), version.yearFrom(), version.yearTo()))
             .toList());
   }
 
@@ -175,7 +187,7 @@ public class RegisterTools {
       @ToolParam(required = false, description = "ADDED (dodane), REMOVED (usunięte), RENAMED (nowa nazwa) albo MODIFIED (inna zmiana). Pomiń dla wszystkich.")
       String change,
       @ToolParam(required = false, description = "Nazwa albo 2-cyfrowy kod TERC województwa, np. 'opolskie'. Pomiń tylko wtedy, gdy pytanie dotyczy całej Polski.") String voivodeship,
-      @ToolParam(required = false, description = "Wcześniejszy rok; pomiń dla poprzedniego roku w danych.") Integer fromYear,
+      @ToolParam(required = false, description = "Wcześniejszy rok. Pomiń, gdy użytkownik podał jeden rok: dane nie mają każdego roku, a narzędzie samo wybierze poprzedni.") Integer fromYear,
       @ToolParam(required = false, description = "Późniejszy rok; pomiń dla najnowszego.") Integer toYear
   ) {
     Register chosen = ToolParameters.parseEnum(Register.class, register, "register");
@@ -184,7 +196,7 @@ public class RegisterTools {
         findVoivodeship(voivodeship), type, PageRequest.of(0, MAX_CHANGES));
     String note = changes.hasNext() ? "To tylko " + MAX_CHANGES + " pierwszych zmian. Napisz, że jest ich więcej, i nie podawaj ich liczby." : null;
     return new RegisterResultDto<>(changes.hasNext() ? null : (long) changes.getNumberOfElements(), note,
-        changes.stream().map(item -> toChange(chosen, item)).toList());
+        toChanges(chosen, changes.getContent()));
   }
 
   @Tool(
@@ -225,6 +237,13 @@ public class RegisterTools {
     return lookupService.findLocality(simcCode).map(RegisterTools::toLocality);
   }
 
+  /** Both codes have 7 digits and small models mix them up, so an unknown SIMC symbol counts as the TERC code of a commune. */
+  private RegisterArea streetArea(String tercCode, String simcCode) {
+    RegisterArea area = new RegisterArea(tercCode, simcCode);
+    boolean mixedUp = area.simcCode() != null && area.tercCode() == null && lookupService.findLocality(area.simcCode()).isEmpty();
+    return mixedUp ? new RegisterArea(area.simcCode(), null) : area;
+  }
+
   /** Small models often leave out a code that they would have to look up first, so the name works as well. */
   private String findVoivodeship(String nameOrCode) {
     String wanted = plain(nameOrCode).replace("wojewodztwo", "").trim();
@@ -254,15 +273,26 @@ public class RegisterTools {
         match.district(), match.voivodeship(), match.latitude(), match.longitude());
   }
 
-  private static RegisterChangeDto toChange(Register register, RegisterChange item) {
-    return new RegisterChangeDto(item.change().name(),
-        register == Register.SIMC ? item.code() : item.simc(),
-        register == Register.ULIC ? item.code() : null,
-        toState(register, item.before()), toState(register, item.after()));
+  /** Adds names to codes, because without them the model makes the names up. */
+  private List<RegisterChangeDto> toChanges(Register register, List<RegisterChange> changes) {
+    Map<String, String> communes = register == Register.TERC ? Map.of() : lookupService.findCommuneNames(changes.stream()
+        .flatMap(item -> Stream.of(item.before(), item.after())).filter(Objects::nonNull)
+        .map(RegisterChange.State::tercCode).collect(Collectors.toSet()));
+    Map<String, String> localities = register == Register.ULIC
+        ? lookupService.findLocalityNames(changes.stream().map(RegisterChange::simc).collect(Collectors.toSet()))
+        : Map.of();
+    return changes.stream()
+        .map(item -> new RegisterChangeDto(item.change().name(),
+            register == Register.SIMC ? item.code() : item.simc(),
+            register == Register.ULIC ? localities.get(item.simc()) : null,
+            register == Register.ULIC ? item.code() : null,
+            toState(register, item.before(), communes), toState(register, item.after(), communes)))
+        .toList();
   }
 
-  private static RegisterChangeDto.State toState(Register register, RegisterChange.State state) {
-    return state == null ? null : new RegisterChangeDto.State(state.name(), kind(register, state.type()), state.tercCode());
+  private static RegisterChangeDto.State toState(Register register, RegisterChange.State state, Map<String, String> communes) {
+    return state == null ? null
+        : new RegisterChangeDto.State(state.name(), kind(register, state.type()), state.tercCode(), communes.get(state.tercCode()));
   }
 
   /** SIMC keeps the kind of a locality as a number. */

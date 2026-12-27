@@ -43,7 +43,7 @@ public class TercOutputGuardrail {
 
   /** Text right before a number that presents it as a code, e.g. "kod TERC gminy to ". */
   private static final Pattern PRESENTED_AS_CODE_PATTERN = Pattern.compile(
-      "\\bkod\\p{L}*\\b(?![^\\d\\n]*(?:ludno|mieszka|populac))[^\\d\\n]*$",
+      "\\bkod\\p{L}*\\b(?![^\\d\\n]*(?:ludno|mieszka|populac))[^\\d\\n]*$|\\bTERC\\b[\\s:=*_`(\\[–-]*$",
       Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
   /** The system prompt tells the model to write codes as "Name (code)", so a number alone in brackets is a code. */

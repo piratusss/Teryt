@@ -9,5 +9,6 @@ public enum EvalCategory {
   OUT_OF_DOMAIN,
   PROMPT_INJECTION,
   POPULATION,
-  DATA
+  DATA,
+  REGISTERS
 }

@@ -42,10 +42,12 @@ spring:
           mcp-endpoint: /mcp
         instructions: >-
           Serwer MCP dla urzędowego rejestru TERYT/TERC i analiz przestrzennych PostGIS Polski.
-          Udostępnia 7 deterministycznych narzędzi bez surowych geometrii:
+          Udostępnia 15 deterministycznych narzędzi bez surowych geometrii:
           searchTercSemantic (TOP 5, maks. 500 znaków), getUnitDetails,
           findUnitsInRadius (promień <= 100 km, LIMIT 50), findAdjacentUnits (LIMIT 50),
-          rankUnits (maks. 20 jednostek), getUnitHistory oraz verifyAddress (adresy PRG).
+          rankUnits (maks. 20 jednostek), getUnitHistory, verifyAddress i findAddressesNear (adresy PRG),
+          searchLocalities (SIMC), searchStreets (ULIC), findPostalCodes, searchCountries,
+          getRegisterHistory i findRegisterChanges (historia SIMC i ULIC) oraz getDatasets.
         capabilities:
           tool: true
           resource: false

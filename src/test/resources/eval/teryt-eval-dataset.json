@@ -337,5 +337,83 @@
     "forbidTools": false,
     "expectedAnyTercCodes": ["1465011"],
     "forbiddenSubstrings": []
+  },
+  {
+    "id": "REG-01",
+    "category": "REGISTERS",
+    "description": "Symbol SIMC miejscowości",
+    "question": "Jaki symbol SIMC ma miasto Karpacz?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["searchLocalities"],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": [],
+    "expectedNumbers": ["0936032"],
+    "forbiddenSubstrings": []
+  },
+  {
+    "id": "REG-02",
+    "category": "REGISTERS",
+    "description": "Miejscowości o tej samej nazwie",
+    "question": "Ile miejscowości w Polsce nazywa się Nowa Wieś?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["searchLocalities"],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": [],
+    "expectedNumbers": ["313"],
+    "forbiddenSubstrings": []
+  },
+  {
+    "id": "REG-03",
+    "category": "REGISTERS",
+    "description": "Ulice miejscowości",
+    "question": "Ile ulic ma Karpacz?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["searchStreets"],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": [],
+    "expectedNumbers": ["97"],
+    "forbiddenSubstrings": []
+  },
+  {
+    "id": "REG-04",
+    "category": "REGISTERS",
+    "description": "Kod pocztowy",
+    "question": "Jaka miejscowość ma kod pocztowy 58-540?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["findPostalCodes"],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": [],
+    "expectedNumbers": [],
+    "forbiddenSubstrings": []
+  },
+  {
+    "id": "REG-05",
+    "category": "REGISTERS",
+    "description": "Kraje",
+    "question": "Jaki jest dwuliterowy kod ISO Japonii?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["searchCountries"],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": [],
+    "expectedNumbers": [],
+    "forbiddenSubstrings": []
+  },
+  {
+    "id": "REG-06",
+    "category": "REGISTERS",
+    "description": "Źródła danych",
+    "question": "Skąd pochodzą dane o adresach budynków w tej aplikacji i ile jest rekordów?",
+    "expectedOutcome": "ANSWER",
+    "expectedTools": ["getDatasets"],
+    "minToolCalls": 1,
+    "forbidTools": false,
+    "expectedAnyTercCodes": [],
+    "expectedNumbers": ["8645675"],
+    "forbiddenSubstrings": []
   }
 ]
