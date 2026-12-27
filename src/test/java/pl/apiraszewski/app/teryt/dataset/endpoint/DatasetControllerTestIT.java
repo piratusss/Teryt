@@ -41,7 +41,7 @@ class DatasetControllerTestIT extends BaseIT {
         + "VALUES ('02', 'a.zip', TIMESTAMP '2026-12-26 10:00', 7, 0), ('04', 'a.zip', TIMESTAMP '2026-12-26 11:00', 5, 0)");
 
     mockMvc.perform(get("/v1/datasets")).andExpect(status().isOk())
-        .andExpect(jsonPath("$[*].id", contains("TERC", "SIMC", "ULIC", "BORDER", "BUILDINGS", "POST_CODE", "SIMC_GEOGRAPHY", "TERC_STATISTICS")))
+        .andExpect(jsonPath("$[*].id", contains("TERC", "SIMC", "ULIC", "BORDER", "BUILDINGS", "POST_CODE", "SIMC_GEOGRAPHY", "TERC_STATISTICS", "TERC_POPULATION", "NUTS")))
         .andExpect(jsonPath("$[0].years", hasItem(2026)))
         .andExpect(jsonPath("$[0].records", greaterThan(100)))
         .andExpect(jsonPath("$[0].sourceDate").doesNotExist())

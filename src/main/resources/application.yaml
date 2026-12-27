@@ -137,3 +137,9 @@ address-batch:
   # Limits of POST /api/admin/addresses/verify. Results hold uploaded addresses, so they are deleted after the given time.
   max-rows: ${ADDRESS_BATCH_MAX_ROWS:50000}
   result-ttl: ${ADDRESS_BATCH_RESULT_TTL:1h}
+
+sync:
+  # Checks official sources for newer data; it reports them at /api/admin/sync and never imports anything on its own.
+  # "-" turns the schedule off; "0 0 5 * * MON" checks every Monday at 5:00.
+  cron: "${SYNC_CRON:-}"
+  max-change-percent: ${SYNC_MAX_CHANGE_PERCENT:5}

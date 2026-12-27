@@ -202,6 +202,24 @@ public class AppExceptionHandler {
                 .body(new ErrorResponse(statusCode.value(), exception.getMessage(), uuid));
     }
 
+    @ExceptionHandler({ImportRejectedException.class})
+    public ResponseEntity<ErrorResponse> handleException(ImportRejectedException exception, HttpServletRequest request) {
+        UUID uuid = UUID.randomUUID();
+        logClientError(exception, request, uuid);
+        final HttpStatus statusCode = HttpStatus.CONFLICT;
+        return getStatus(statusCode)
+                .body(new ErrorResponse(statusCode.value(), exception.getMessage(), uuid));
+    }
+
+    @ExceptionHandler({SourceUnavailableException.class})
+    public ResponseEntity<ErrorResponse> handleException(SourceUnavailableException exception, HttpServletRequest request) {
+        UUID uuid = UUID.randomUUID();
+        logError(exception, request, uuid);
+        final HttpStatus statusCode = HttpStatus.BAD_GATEWAY;
+        return getStatus(statusCode)
+                .body(new ErrorResponse(statusCode.value(), exception.getMessage(), uuid));
+    }
+
     @ExceptionHandler({NewerYearImportedException.class})
     public ResponseEntity<ErrorResponse> handleException(NewerYearImportedException exception, HttpServletRequest request) {
         UUID uuid = UUID.randomUUID();
