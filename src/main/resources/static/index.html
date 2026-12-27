@@ -164,7 +164,7 @@
   "unit": ["1261011", "0218032", "0265011", "16"],
   "point": ["52.2297,21.0122", "50.0617,19.9373", "54.3520,18.6466"],
   "ranking": ["COMMUNE,POPULATION,true", "DISTRICT,AREA,true", "COMMUNE,DENSITY,true", "COMMUNE,POPULATION,false"],
-  "ai": ["Podaj 3 najludniejsze gminy w Polsce.", "Co się stało z jednostką o kodzie TERC 0218032?", "Jakie powiaty graniczą z powiatem tatrzańskim?", "Czy istnieje adres ul. Marszałkowska 3/5, 00-624 Warszawa?"]
+  "ai": ["Podaj 3 najludniejsze gminy w Polsce.", "Co się stało z jednostką o kodzie TERC 0218032?", "Jakie powiaty graniczą z powiatem tatrzańskim?", "Ile miejscowości w Polsce nazywa się Nowa Wieś?", "Ile ulic ma Karpacz?", "Jaka miejscowość ma kod pocztowy 58-540?", "Jakie adresy są najbliżej Rynku Głównego 1 w Krakowie?"]
 }
 </script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
@@ -179,7 +179,7 @@
       language: 'English', address: 'Adres', unit: 'Jednostka', point: 'Mapa', ranking: 'Ranking', ai: 'Asystent',
       addressLabel: 'Adres do sprawdzenia', check: 'Sprawdź', unitLabel: 'Gmina, powiat, miejscowość lub ulica', noMatches: 'Nic nie pasuje. Wpisz początek nazwy.',
       pointHelp: 'Kliknij miejsce na mapie, żeby zobaczyć gminę i najbliższe adresy, albo wybierz przykład.',
-      level: 'Szczebel', metric: 'Miara', order: 'Kolejność', show: 'Pokaż ranking', aiLabel: 'Pytanie o jednostki, sąsiadów, ludność lub adres', ask: 'Zapytaj',
+      level: 'Szczebel', metric: 'Miara', order: 'Kolejność', show: 'Pokaż ranking', aiLabel: 'Pytanie o jednostki, miejscowości, ulice, kody pocztowe lub adres', ask: 'Zapytaj',
       VOIVODESHIP: 'województwa', DISTRICT: 'powiaty', COMMUNE: 'gminy', POPULATION: 'ludność', AREA: 'powierzchnia', DENSITY: 'gęstość zaludnienia',
       true: 'od największej', false: 'od najmniejszej', loading: 'Wczytuję…', thinking: 'Model lokalny szuka odpowiedzi. Zwykle trwa to 5–30 sekund.',
       yes: 'Budynek istnieje', yesText: 'Ten numer jest w urzędowym rejestrze adresów.', no: 'Nie ma takiego budynku', noText: 'Ulica i miejscowość są znane, ale rejestr nie ma tego numeru.',
@@ -194,8 +194,8 @@
       dataTitle: 'Skąd są dane', dataset: 'Zbiór', source: 'Źródło', state: 'Stan na', records: 'Rekordy',
       footer: 'Dane: GUS (TERYT, Bank Danych Lokalnych), GUGiK (PRG, PRNG), Eurostat. Mapa: OpenStreetMap.',
       decisions: [
-        ['Model nie pisze zapytań SQL', 'Asystent wybiera z siedmiu gotowych narzędzi, więc nie sięgnie po nic innego w bazie.', '001-tool-calling-vs-text-to-sql.md'],
-        ['Zmyślony kod nie przejdzie', 'Każdy kod TERC w odpowiedzi musi pochodzić z bazy. Inaczej odpowiedź jest blokowana.', '003-zero-hallucination-guardrails.md'],
+        ['Model nie pisze zapytań SQL', 'Asystent wybiera z piętnastu gotowych narzędzi, więc nie sięgnie po nic innego w bazie.', '001-tool-calling-vs-text-to-sql.md'],
+        ['Zmyślony kod nie przejdzie', 'Każdy kod TERC, SIMC, ULIC i kod pocztowy w odpowiedzi musi pochodzić z bazy. Inaczej odpowiedź jest blokowana.', '003-zero-hallucination-guardrails.md'],
         ['„Nie wiem” to też odpowiedź', 'Gdy adresu nie dało się sprawdzić, API zwraca null, a nie „nie istnieje”.', '009-prg-address-import.md'],
         ['Historia zamiast nadpisywania', 'Rejestry pamiętają każdą zmianę, więc stary kod prowadzi do nowej jednostki.', '010-data-synchronisation.md']]
     },
@@ -204,7 +204,7 @@
       language: 'Polski', address: 'Address', unit: 'Unit', point: 'Map', ranking: 'Ranking', ai: 'Assistant',
       addressLabel: 'Address to check', check: 'Check', unitLabel: 'Commune, district, locality or street', noMatches: 'Nothing matches. Type the beginning of a name.',
       pointHelp: 'Click a place on the map to see its commune and the nearest addresses, or choose an example.',
-      level: 'Level', metric: 'Measure', order: 'Order', show: 'Show ranking', aiLabel: 'Question about units, neighbours, population or an address', ask: 'Ask',
+      level: 'Level', metric: 'Measure', order: 'Order', show: 'Show ranking', aiLabel: 'Question about units, localities, streets, postal codes or an address', ask: 'Ask',
       VOIVODESHIP: 'voivodeships', DISTRICT: 'districts', COMMUNE: 'communes', POPULATION: 'population', AREA: 'area', DENSITY: 'population density',
       true: 'largest first', false: 'smallest first', loading: 'Loading…', thinking: 'The local model is looking for an answer. It usually takes 5–30 seconds.',
       yes: 'The building exists', yesText: 'The official address register has this number.', no: 'There is no such building', noText: 'The street and town are known, but the register does not have this number.',
@@ -219,8 +219,8 @@
       dataTitle: 'Where the data comes from', dataset: 'Data set', source: 'Source', state: 'As of', records: 'Records',
       footer: 'Data: Statistics Poland (TERYT, Local Data Bank), GUGiK (PRG, PRNG), Eurostat. Map: OpenStreetMap.',
       decisions: [
-        ['The model writes no SQL', 'The assistant chooses from seven ready tools, so it cannot reach anything else in the database.', '001-tool-calling-vs-text-to-sql.md'],
-        ['Made-up codes are stopped', 'Every TERC code in an answer has to come from the database. Otherwise the answer is blocked.', '003-zero-hallucination-guardrails.md'],
+        ['The model writes no SQL', 'The assistant chooses from fifteen ready tools, so it cannot reach anything else in the database.', '001-tool-calling-vs-text-to-sql.md'],
+        ['Made-up codes are stopped', 'Every TERC, SIMC, ULIC and postal code in an answer has to come from the database. Otherwise the answer is blocked.', '003-zero-hallucination-guardrails.md'],
         ['“Not known” is an answer too', 'When an address could not be checked, the API returns null instead of “does not exist”.', '009-prg-address-import.md'],
         ['History instead of overwriting', 'The registers remember every change, so an old code leads to the new unit.', '010-data-synchronisation.md']]
     }
