@@ -171,6 +171,7 @@ Uwagi:
 | P5-3 | Adres przy współrzędnych i współrzędne adresu na danych PRG: `/v1/address/**`. | ✅ |
 | P5-4 | Sprawdzanie adresów z pliku CSV w tle, tylko administrator. | ✅ |
 | P5-5 | Rankingi, ludność 1995–2025 (127 140 wartości) i NUTS 2024. | ✅ |
+| P5-5a | Ludność pod dawnym numerem powiatu nie jest łączona: Wałbrzych ma dane od 2013 pod `0265011`, a wcześniejsze lata pod `0221091` i `0263`. Zmianę samego typu gminy (ostatnia cyfra) aplikacja łączy. | ⏸ |
 | P5-6 | Narzędzia AI i MCP: `rankUnits`, `getUnitHistory`, `verifyAddress`. | ✅ |
 | P5-7 | Synchronizacja z GUS i GUGiK po zatwierdzeniu (ADR-010). Sprawdzenie wszystkich źródeł trwa ok. 7 s, import ULIC ok. 90 s. | ✅ |
 | P5-8 | Strona demo na żywo i z nagrań, profil `demo`, limity dla publicznego API. | ✅ |

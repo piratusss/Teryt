@@ -322,7 +322,8 @@
     "expectedTools": ["searchTercSemantic", "getUnitHistory"],
     "minToolCalls": 2,
     "forbidTools": false,
-    "expectedAnyTercCodes": ["0265011"],
+    "expectedAnyTercCodes": [],
+    "expectedNumbers": ["97546"],
     "forbiddenSubstrings": []
   },
   {

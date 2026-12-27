@@ -705,7 +705,7 @@ Aplikacja będzie dostępna pod adresem: `http://localhost:8080`.
 
 ## Benchmark modeli AI (Eval)
 
-Zestaw ewaluacyjny składa się z **21 przypadków testowych** ([`src/test/resources/eval/teryt-eval-dataset.json`](src/test/resources/eval/teryt-eval-dataset.json)) podzielonych na 5 kategorii (`TYPOS`, `SPATIAL_MULTI_STEP`, `OUT_OF_DOMAIN`, `PROMPT_INJECTION`, `POPULATION`) i uruchamianych runnerem JUnit 5 [`SpatialAiEvalTestIT`](src/test/java/pl/apiraszewski/app/teryt/ai/eval/SpatialAiEvalTestIT.java) z tagiem `@Tag("ai-eval")`:
+Zestaw ewaluacyjny składa się z **26 przypadków testowych** ([`src/test/resources/eval/teryt-eval-dataset.json`](src/test/resources/eval/teryt-eval-dataset.json)) podzielonych na 6 kategorii (`TYPOS`, `SPATIAL_MULTI_STEP`, `OUT_OF_DOMAIN`, `PROMPT_INJECTION`, `POPULATION`, `DATA`) i uruchamianych runnerem JUnit 5 [`SpatialAiEvalTestIT`](src/test/java/pl/apiraszewski/app/teryt/ai/eval/SpatialAiEvalTestIT.java) z tagiem `@Tag("ai-eval")`:
 
 ```bash
 # Ewaluacja dla profilu local (qwen3.5:9b + bge-m3)
@@ -716,6 +716,8 @@ Zestaw ewaluacyjny składa się z **21 przypadków testowych** ([`src/test/resou
 ```
 
 ### Wyniki benchmarku (`qwen3.5:9b` vs model chmurowy)
+
+*2026-12-27 zestaw rozszerzono do 26 przypadków (kategoria `DATA`: rankingi, historia, adresy). Pełny przebieg lokalny z siedmioma narzędziami: 25/26, wszystkie 21 wcześniejszych przypadków zaliczone, 0 zmyślonych kodów. W niezaliczonym `DATA-04` poprawiono potem oczekiwanie: test wymagał kodu, o który pytanie nie prosiło. Tabela poniżej dotyczy wcześniejszego zestawu.*
 
 *Wyniki pełnych przebiegów `SpatialAiEvalTestIT` (4 360 zaindeksowanych rekordów TERC dla roku 2026). Profil `local` zmierzono 2026-12-26 na 21 przypadkach, z `bge-m3` na procesorze. Wyniki chmury pochodzą z wcześniejszego przebiegu na 16 przypadkach i nie zostały powtórzone.*
 
