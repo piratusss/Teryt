@@ -104,6 +104,8 @@ public class AddressBatchService {
     results.asMap().values().forEach(AddressBatchService::delete);
   }
 
+  // createTempFile makes the file readable only by the user of the application
+  @SuppressWarnings("java:S5443")
   private void run(AddressCsv csv, UUID jobId) {
     Path file = null;
     try {

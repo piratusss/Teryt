@@ -53,7 +53,7 @@ public class TercAdminController {
       @Parameter(description = "Whether to execute reindexing asynchronously (true) or synchronously (false)")
       @RequestParam(defaultValue = "true") boolean async
   ) {
-    Optional<Year> targetYear = year != null ? year.map(Year::of) : Optional.empty();
+    Optional<Year> targetYear = year.map(Year::of);
     if (async) {
       ImportJobInfo job = tercEmbeddingIndexer.startReindexAsync(targetYear);
       return ResponseEntity.accepted().body(job);

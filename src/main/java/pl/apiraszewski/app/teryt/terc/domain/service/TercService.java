@@ -196,7 +196,7 @@ public class TercService {
    * @throws IllegalArgumentException if the search name is empty.
    */
   public Slice<TercDetails> search(final Optional<String> search, final Optional<Year> optionalYear, final Pageable pageable) {
-    if (search == null || search.isEmpty()) {
+    if (search.isEmpty()) {
       throw new IllegalArgumentException("Search phrase must not be empty");
     }
     String trimmed = search.get().trim();

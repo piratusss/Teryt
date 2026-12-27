@@ -175,7 +175,7 @@ public abstract class RegisterCsvImporter<E extends TemporalRecord> {
       if (entity.getId() == null) {
         entityManager.persist(entity);
       } else {
-        entityManager.merge(entity);
+        entities.set(i, entityManager.merge(entity));
       }
       if ((i + 1) % BATCH_SIZE == 0) {
         entityManager.flush();

@@ -13,7 +13,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 /**
  * PostGIS spatial query repository over {@code terc} and {@code border} returning lightweight projections
@@ -130,6 +132,99 @@ public class TercSpatialRepository {
         AND (t.year_to IS NULL OR t.year_to >= ?)
       """;
 
+  private static final Map<TercSpatialLevel, String> UNITS_IN_RADIUS_SQL = forEachLevel(levelCte -> """
+      WITH level_borders AS (
+      """ + levelCte + """
+      ),
+      source_unit AS (
+          SELECT code, geom
+          FROM level_borders
+          WHERE code = ?
+          LIMIT 1
+      )
+      SELECT TRIM(lb.code) AS terc_code,
+             lb.name,
+             lb.type,
+             tv.name AS voivodeship,
+             td.name AS district,
+             ROUND((ST_Distance(lb.geom::geography, src.geom::geography) / 1000.0)::numeric, 2)::double precision AS distance_km
+      FROM level_borders lb
+      CROSS JOIN source_unit src
+      LEFT JOIN LATERAL (
+          SELECT v.name
+          FROM terc v
+          WHERE v.voivodeship = lb.voivodeship
+            AND v.district IS NULL
+            AND v.community IS NULL
+            AND v.year_from <= ?
+            AND (v.year_to IS NULL OR v.year_to >= ?)
+          LIMIT 1
+      ) tv ON true
+      LEFT JOIN LATERAL (
+          SELECT d.name
+          FROM terc d
+          WHERE lb.district IS NOT NULL
+            AND LENGTH(TRIM(lb.code)) > 4
+            AND d.voivodeship = lb.voivodeship
+            AND d.district = lb.district
+            AND d.community IS NULL
+            AND d.year_from <= ?
+            AND (d.year_to IS NULL OR d.year_to >= ?)
+          LIMIT 1
+      ) td ON true
+      WHERE lb.code <> src.code
+        AND lb.geom && ST_Expand(src.geom, ?)
+        AND ST_DWithin(lb.geom::geography, src.geom::geography, ?)
+      ORDER BY ST_Distance(lb.geom::geography, src.geom::geography) ASC, lb.code ASC
+      LIMIT ?
+      """);
+
+  private static final Map<TercSpatialLevel, String> ADJACENT_UNITS_SQL = forEachLevel(levelCte -> """
+      WITH level_borders AS (
+      """ + levelCte + """
+      ),
+      source_unit AS (
+          SELECT code, geom
+          FROM level_borders
+          WHERE code = ?
+          LIMIT 1
+      )
+      SELECT TRIM(lb.code) AS terc_code,
+             lb.name,
+             lb.type,
+             tv.name AS voivodeship,
+             td.name AS district
+      FROM level_borders lb
+      CROSS JOIN source_unit src
+      LEFT JOIN LATERAL (
+          SELECT v.name
+          FROM terc v
+          WHERE v.voivodeship = lb.voivodeship
+            AND v.district IS NULL
+            AND v.community IS NULL
+            AND v.year_from <= ?
+            AND (v.year_to IS NULL OR v.year_to >= ?)
+          LIMIT 1
+      ) tv ON true
+      LEFT JOIN LATERAL (
+          SELECT d.name
+          FROM terc d
+          WHERE lb.district IS NOT NULL
+            AND LENGTH(TRIM(lb.code)) > 4
+            AND d.voivodeship = lb.voivodeship
+            AND d.district = lb.district
+            AND d.community IS NULL
+            AND d.year_from <= ?
+            AND (d.year_to IS NULL OR d.year_to >= ?)
+          LIMIT 1
+      ) td ON true
+      WHERE lb.code <> src.code
+        AND lb.geom && src.geom
+        AND (ST_Touches(lb.geom, src.geom) OR ST_Intersects(lb.geom, src.geom))
+      ORDER BY lb.code ASC
+      LIMIT ?
+      """);
+
   private final JdbcTemplate jdbcTemplate;
 
   @Transactional(readOnly = true)
@@ -171,55 +266,8 @@ public class TercSpatialRepository {
       int limit
   ) {
     double expandDegrees = radiusMeters / SAFE_METERS_PER_DEGREE_POLAND;
-    String sql = """
-        WITH level_borders AS (
-        """ + levelCte(level) + """
-        ),
-        source_unit AS (
-            SELECT code, geom
-            FROM level_borders
-            WHERE code = ?
-            LIMIT 1
-        )
-        SELECT TRIM(lb.code) AS terc_code,
-               lb.name,
-               lb.type,
-               tv.name AS voivodeship,
-               td.name AS district,
-               ROUND((ST_Distance(lb.geom::geography, src.geom::geography) / 1000.0)::numeric, 2)::double precision AS distance_km
-        FROM level_borders lb
-        CROSS JOIN source_unit src
-        LEFT JOIN LATERAL (
-            SELECT v.name
-            FROM terc v
-            WHERE v.voivodeship = lb.voivodeship
-              AND v.district IS NULL
-              AND v.community IS NULL
-              AND v.year_from <= ?
-              AND (v.year_to IS NULL OR v.year_to >= ?)
-            LIMIT 1
-        ) tv ON true
-        LEFT JOIN LATERAL (
-            SELECT d.name
-            FROM terc d
-            WHERE lb.district IS NOT NULL
-              AND LENGTH(TRIM(lb.code)) > 4
-              AND d.voivodeship = lb.voivodeship
-              AND d.district = lb.district
-              AND d.community IS NULL
-              AND d.year_from <= ?
-              AND (d.year_to IS NULL OR d.year_to >= ?)
-            LIMIT 1
-        ) td ON true
-        WHERE lb.code <> src.code
-          AND lb.geom && ST_Expand(src.geom, ?)
-          AND ST_DWithin(lb.geom::geography, src.geom::geography, ?)
-        ORDER BY ST_Distance(lb.geom::geography, src.geom::geography) ASC, lb.code ASC
-        LIMIT ?
-        """;
-
     return jdbcTemplate.query(
-        sql,
+        UNITS_IN_RADIUS_SQL.get(level),
         (rs, rowNum) -> new TercNearbyUnitInfo(
             rs.getString("terc_code"),
             rs.getString("name"),
@@ -249,54 +297,8 @@ public class TercSpatialRepository {
       int year,
       int limit
   ) {
-    String sql = """
-        WITH level_borders AS (
-        """ + levelCte(level) + """
-        ),
-        source_unit AS (
-            SELECT code, geom
-            FROM level_borders
-            WHERE code = ?
-            LIMIT 1
-        )
-        SELECT TRIM(lb.code) AS terc_code,
-               lb.name,
-               lb.type,
-               tv.name AS voivodeship,
-               td.name AS district
-        FROM level_borders lb
-        CROSS JOIN source_unit src
-        LEFT JOIN LATERAL (
-            SELECT v.name
-            FROM terc v
-            WHERE v.voivodeship = lb.voivodeship
-              AND v.district IS NULL
-              AND v.community IS NULL
-              AND v.year_from <= ?
-              AND (v.year_to IS NULL OR v.year_to >= ?)
-            LIMIT 1
-        ) tv ON true
-        LEFT JOIN LATERAL (
-            SELECT d.name
-            FROM terc d
-            WHERE lb.district IS NOT NULL
-              AND LENGTH(TRIM(lb.code)) > 4
-              AND d.voivodeship = lb.voivodeship
-              AND d.district = lb.district
-              AND d.community IS NULL
-              AND d.year_from <= ?
-              AND (d.year_to IS NULL OR d.year_to >= ?)
-            LIMIT 1
-        ) td ON true
-        WHERE lb.code <> src.code
-          AND lb.geom && src.geom
-          AND (ST_Touches(lb.geom, src.geom) OR ST_Intersects(lb.geom, src.geom))
-        ORDER BY lb.code ASC
-        LIMIT ?
-        """;
-
     return jdbcTemplate.query(
-        sql,
+        ADJACENT_UNITS_SQL.get(level),
         (rs, rowNum) -> new TercAdjacentUnitInfo(
             rs.getString("terc_code"),
             rs.getString("name"),
@@ -312,12 +314,12 @@ public class TercSpatialRepository {
     );
   }
 
-  private static String levelCte(TercSpatialLevel level) {
-    return switch (level) {
-      case VOIVODESHIP -> VOIVODESHIP_LEVEL_CTE;
-      case DISTRICT -> DISTRICT_LEVEL_CTE;
-      case COMMUNE -> COMMUNE_LEVEL_CTE;
-    };
+  /** Prepares one query per level, so that no SQL is put together while serving a request. */
+  private static Map<TercSpatialLevel, String> forEachLevel(UnaryOperator<String> sql) {
+    return Map.of(
+        TercSpatialLevel.VOIVODESHIP, sql.apply(VOIVODESHIP_LEVEL_CTE),
+        TercSpatialLevel.DISTRICT, sql.apply(DISTRICT_LEVEL_CTE),
+        TercSpatialLevel.COMMUNE, sql.apply(COMMUNE_LEVEL_CTE));
   }
 
   private static String normalizeVoivodeship(String raw) {

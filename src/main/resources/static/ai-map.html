@@ -8,7 +8,8 @@
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    crossorigin=""
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin="anonymous"
   />
   <style>
     :root {
@@ -754,7 +755,8 @@
 
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    crossorigin=""
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin="anonymous"
   ></script>
   <script>
     (function () {
@@ -1296,7 +1298,7 @@
             });
           } else if (response.status === 429) {
             const retryHeader = response.headers.get('Retry-After');
-            const retrySeconds = retryHeader ? parseInt(retryHeader, 10) : NaN;
+            const retrySeconds = retryHeader ? Number.parseInt(retryHeader, 10) : Number.NaN;
             appendErrorMessage({
               type: 'error-429',
               title: '429 · Przekroczono limit zapytań (Rate Limit)',

@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.terc.domain.model;
 
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -25,5 +26,21 @@ public record TercEmbeddingUpsert(
     if (embedding.length == 0) {
       throw new IllegalArgumentException("embedding must not be empty");
     }
+  }
+
+  @Override
+  public boolean equals(Object other) {
+    return other instanceof TercEmbeddingUpsert upsert && tercCode.equals(upsert.tercCode) && Objects.equals(tercId, upsert.tercId)
+        && content.equals(upsert.content) && Arrays.equals(embedding, upsert.embedding);
+  }
+
+  @Override
+  public int hashCode() {
+    return 31 * Objects.hash(tercCode, tercId, content) + Arrays.hashCode(embedding);
+  }
+
+  @Override
+  public String toString() {
+    return "TercEmbeddingUpsert[tercCode=" + tercCode + ", tercId=" + tercId + ", content=" + content + ", dimensions=" + embedding.length + "]";
   }
 }

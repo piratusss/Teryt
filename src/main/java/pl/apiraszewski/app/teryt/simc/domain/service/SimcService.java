@@ -78,7 +78,7 @@ public class SimcService {
    * Searches for SimcDetails based on the given parameters, returning a single page ordered by name.
    */
   public Slice<SimcDetails> search(final Optional<String> search, final Optional<Year> optionalYear, final Boolean basic, final Pageable pageable) {
-    if (search == null || search.isEmpty()) {
+    if (search.isEmpty()) {
       throw new IllegalArgumentException("Search phrase must not be empty");
     }
     String trimmed = search.get().trim();

@@ -315,7 +315,7 @@ public class TercEmbeddingIndexer {
   }
 
   private Year resolveYear(Optional<Year> optionalYear) {
-    if (optionalYear != null && optionalYear.isPresent()) {
+    if (optionalYear.isPresent()) {
       Year requested = optionalYear.get();
       if (!tercYearRepository.existsById(requested)) {
         throw new YearDataNotExistsException("Not found data in TERC for year: " + requested, UUID.randomUUID());
