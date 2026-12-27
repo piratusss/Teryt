@@ -41,7 +41,7 @@ import pl.apiraszewski.app.teryt.infrastructure.exception.AiServiceUnavailableEx
 import pl.apiraszewski.app.teryt.infrastructure.exception.PromptGuardrailException;
 import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
 import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
-import pl.apiraszewski.app.teryt.infrastructure.ratelimit.LlmDailyLimit;
+import pl.apiraszewski.app.teryt.infrastructure.ratelimit.LlmCallLimit;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercHybridMatch;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercEmbeddingRepository;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
@@ -834,7 +834,7 @@ class SpatialAiOrchestratorTest {
         props,
         Executors.newVirtualThreadPerTaskExecutor(),
         fallbackChatModel,
-        new LlmDailyLimit(rateLimitProperties),
+        new LlmCallLimit(rateLimitProperties),
         null
     );
   }

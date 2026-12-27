@@ -101,6 +101,8 @@ ai:
     max-buckets: ${AI_RATE_LIMIT_MAX_BUCKETS:10000}
     # LLM calls per day for all clients together, 0 = no limit
     llm-calls-per-day: ${AI_LLM_CALLS_PER_DAY:1000}
+    # LLM calls at the same time; further questions get 429, 0 = no limit
+    max-concurrent-llm-calls: ${AI_MAX_CONCURRENT_LLM_CALLS:0}
   resilience:
     fallback-enabled: ${AI_RESILIENCE_FALLBACK_ENABLED:true}
     ollama-fallback-enabled: ${AI_RESILIENCE_OLLAMA_FALLBACK_ENABLED:false}
@@ -115,6 +117,13 @@ ai:
     timeout:
       duration: ${AI_LLM_TIMEOUT:45s}
       cancel-running-future: true
+
+api:
+  # Limit per IP address for public /v1 and /v2 endpoints
+  rate-limit:
+    enabled: ${API_RATE_LIMIT_ENABLED:false}
+    requests-per-minute: ${API_RATE_LIMIT_RPM:240}
+    burst: ${API_RATE_LIMIT_BURST:120}
 
 mcp:
   security:

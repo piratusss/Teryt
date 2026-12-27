@@ -36,4 +36,8 @@ public class AiRateLimitProperties {
   /** LLM calls per day for all clients together, 0 turns the limit off. */
   @Min(0)
   private long llmCallsPerDay = 1_000L;
+
+  /** LLM calls running at the same time, 0 turns the limit off. A local model answers one question at a time. */
+  @Min(0)
+  private int maxConcurrentLlmCalls = 0;
 }

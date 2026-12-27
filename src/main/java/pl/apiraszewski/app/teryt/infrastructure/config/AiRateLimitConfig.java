@@ -7,7 +7,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 import pl.apiraszewski.app.teryt.infrastructure.ratelimit.AiRateLimitInterceptor;
-import pl.apiraszewski.app.teryt.infrastructure.ratelimit.LlmDailyLimit;
+import pl.apiraszewski.app.teryt.infrastructure.ratelimit.LlmCallLimit;
 
 /**
  * Registers the per-IP rate-limiting interceptor exclusively for {@code /api/ai/query}.
@@ -27,8 +27,8 @@ public class AiRateLimitConfig {
   }
 
   @Bean
-  public LlmDailyLimit llmDailyLimit(AiRateLimitProperties properties) {
-    return new LlmDailyLimit(properties);
+  public LlmCallLimit llmLimit(AiRateLimitProperties properties) {
+    return new LlmCallLimit(properties);
   }
 
   @Bean

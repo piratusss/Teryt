@@ -1,0 +1,28 @@
+# Server available from the internet. Use together with a profile that sets the AI provider: "local,demo".
+# There are no default passwords here, so the application does not start without them.
+spring:
+  datasource:
+    username: ${POSTGRESQL_DB_USER}
+    password: ${POSTGRESQL_DB_PASSWORD}
+  security:
+    user:
+      password: ${APP_ADMIN_PASSWORD}
+  flyway:
+    # The database comes as a ready copy
+    enabled: ${SPRING_FLYWAY_ENABLED:false}
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 1MB
+  ai:
+    mcp:
+      server:
+        enabled: false
+
+ai:
+  rate-limit:
+    max-concurrent-llm-calls: ${AI_MAX_CONCURRENT_LLM_CALLS:1}
+
+api:
+  rate-limit:
+    enabled: ${API_RATE_LIMIT_ENABLED:true}
