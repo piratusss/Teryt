@@ -123,14 +123,18 @@ class RegisterToolsTestIT extends BaseIT {
     RegisterResultDto<RecordVersionDto> history = tools.getRegisterHistory("9900009", null);
     assertThat(history.items()).extracting(RecordVersionDto::name, RecordVersionDto::kind).containsExactly(
         tuple("Dawna", "osada"), tuple("Nowa", "wieś"));
-    assertThat(tools.getRegisterHistory("9900003", "90001").items()).hasSize(1);
+    assertThat(history.items()).extracting(RecordVersionDto::simcCode).containsOnly("9900009");
+    assertThat(tools.getRegisterHistory("9900003", "90001").items()).extracting(RecordVersionDto::simcCode, RecordVersionDto::ulicCode)
+        .containsExactly(tuple("9900003", "90001"));
     assertThatThrownBy(() -> tools.getRegisterHistory("1111111", null)).isInstanceOf(IllegalArgumentException.class);
 
-    RegisterResultDto<RegisterChangeDto> changes = tools.findRegisterChanges("simc", "RENAMED", "99", 2021, 2026);
+    RegisterResultDto<RegisterChangeDto> changes = tools.findRegisterChanges("simc", "RENAMED", null, 2021, 2026);
     assertThat(changes.items()).singleElement().satisfies(item -> {
       assertThat(item.simcCode()).isEqualTo("9900009");
       assertThat(item.after().name()).isEqualTo("Nowa");
     });
+    assertThat(tools.findRegisterChanges("SIMC", "RENAMED", "województwo dolnośląskie", 2021, 2026).total()).isZero();
+    assertThatThrownBy(() -> tools.findRegisterChanges("SIMC", null, "Atlantyda", 2021, 2026)).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

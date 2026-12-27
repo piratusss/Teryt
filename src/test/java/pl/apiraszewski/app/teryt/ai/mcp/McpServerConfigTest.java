@@ -53,7 +53,7 @@ class McpServerConfigTest {
 
     McpServerConfig config = new McpServerConfig();
     ToolCallbackProvider provider = config.terytSpatialToolCallbackProvider(tools, new TercDataTools(null, null, null),
-        new RegisterTools(null, null, null, null, null));
+        new RegisterTools(null, null, null, null, null, null));
 
     ToolCallback[] callbacks = provider.getToolCallbacks();
     assertEquals(15, callbacks.length);

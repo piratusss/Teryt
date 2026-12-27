@@ -29,6 +29,7 @@ import pl.apiraszewski.app.teryt.search.domain.model.PostalCodeLocality;
 import pl.apiraszewski.app.teryt.search.domain.model.RegisterArea;
 import pl.apiraszewski.app.teryt.search.domain.service.RegisterLookupService;
 import pl.apiraszewski.app.teryt.simc.domain.enums.SimcLevel;
+import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
 import pl.apiraszewski.app.teryt.verification.domain.model.ReverseGeocodingResult;
 import pl.apiraszewski.app.teryt.verification.domain.service.AddressGeocodingService;
 
@@ -54,12 +55,15 @@ public class RegisterTools {
   public static final int MAX_CHANGES = 20;
   public static final int MAX_ADDRESSES = 10;
   private static final double DEFAULT_RADIUS_M = 200.0;
+  private static final String DATA_OWNERS = "GUS to Główny Urząd Statystyczny, GUGiK to Główny Urząd Geodezji i Kartografii, "
+      + "PRG to Państwowy Rejestr Granic, a PRNG to Państwowy Rejestr Nazw Geograficznych.";
 
   private final RegisterLookupService lookupService;
   private final RegisterHistoryService historyService;
   private final CountryService countryService;
   private final AddressGeocodingService geocodingService;
   private final DatasetService datasetService;
+  private final TercService tercService;
 
   @Tool(
       name = "searchLocalities",
@@ -156,7 +160,7 @@ public class RegisterTools {
         (history.current() ? "Wpis jest aktualny." : "Wpis jest nieaktualny.") + " Rok " + firstYear
             + " to pierwszy rok w danych, w którym jest ten wpis, a niekoniecznie rok jego powstania.",
         history.versions().stream()
-            .map(version -> new RecordVersionDto(version.name(), kind(history.register(), version.type()), version.tercCode(),
+            .map(version -> new RecordVersionDto(street ? version.simc() : version.code(), street ? version.code() : null, version.name(), kind(history.register(), version.type()), version.tercCode(),
                 version.yearFrom(), version.yearTo()))
             .toList());
   }
@@ -170,14 +174,14 @@ public class RegisterTools {
       @ToolParam(description = "TERC (jednostki), SIMC (miejscowości) albo ULIC (ulice).") String register,
       @ToolParam(required = false, description = "ADDED (dodane), REMOVED (usunięte), RENAMED (nowa nazwa) albo MODIFIED (inna zmiana). Pomiń dla wszystkich.")
       String change,
-      @ToolParam(required = false, description = "Kod TERC województwa (2 cyfry). Pomiń dla całej Polski.") String voivodeship,
+      @ToolParam(required = false, description = "Nazwa albo 2-cyfrowy kod TERC województwa, np. 'opolskie'. Pomiń tylko wtedy, gdy pytanie dotyczy całej Polski.") String voivodeship,
       @ToolParam(required = false, description = "Wcześniejszy rok; pomiń dla poprzedniego roku w danych.") Integer fromYear,
       @ToolParam(required = false, description = "Późniejszy rok; pomiń dla najnowszego.") Integer toYear
   ) {
     Register chosen = ToolParameters.parseEnum(Register.class, register, "register");
     ChangeType type = StringUtils.isBlank(change) ? null : ToolParameters.parseEnum(ChangeType.class, change, "change");
     Slice<RegisterChange> changes = historyService.findChanges(chosen, Optional.ofNullable(fromYear), Optional.ofNullable(toYear),
-        StringUtils.trimToNull(voivodeship), type, PageRequest.of(0, MAX_CHANGES));
+        findVoivodeship(voivodeship), type, PageRequest.of(0, MAX_CHANGES));
     String note = changes.hasNext() ? "To tylko " + MAX_CHANGES + " pierwszych zmian. Napisz, że jest ich więcej, i nie podawaj ich liczby." : null;
     return new RegisterResultDto<>(changes.hasNext() ? null : (long) changes.getNumberOfElements(), note,
         changes.stream().map(item -> toChange(chosen, item)).toList());
@@ -209,10 +213,11 @@ public class RegisterTools {
       name = "getDatasets",
       description = "Zwraca zbiory danych tej aplikacji: źródło, datę, dostępne lata i liczbę rekordów. Użyj go do pytań o to, skąd są dane i jak są aktualne."
   )
-  public List<DatasetDto> getDatasets() {
-    return datasetService.findAll().stream()
+  public RegisterResultDto<DatasetDto> getDatasets() {
+    List<DatasetDto> datasets = datasetService.findAll().stream()
         .map(item -> new DatasetDto(item.name(), item.source(), Objects.toString(item.sourceDate(), null), item.years(), item.records()))
         .toList();
+    return new RegisterResultDto<>((long) datasets.size(), DATA_OWNERS, datasets);
   }
 
   /** Finds a locality by its symbol; used without the model for a question that is only a number. */
@@ -220,12 +225,26 @@ public class RegisterTools {
     return lookupService.findLocality(simcCode).map(RegisterTools::toLocality);
   }
 
+  /** Small models often leave out a code that they would have to look up first, so the name works as well. */
+  private String findVoivodeship(String nameOrCode) {
+    String wanted = plain(nameOrCode).replace("wojewodztwo", "").trim();
+    if (wanted.isEmpty()) {
+      return null;
+    }
+    return tercService.voivodeships(Optional.empty()).stream()
+        .filter(unit -> wanted.equals(unit.code().toString()) || wanted.equals(plain(unit.name())))
+        .map(unit -> unit.code().toString())
+        .findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("Nie ma województwa: " + nameOrCode));
+  }
+
   private static <S, T> RegisterResultDto<T> toResult(FoundRecords<S> found, Function<S, T> mapper) {
     String note = null;
     if (found.total() == 0) {
       note = "Nic nie znaleziono. Powiedz o tym użytkownikowi i nie podawaj danych z pamięci.";
     } else if (found.total() > found.items().size()) {
-      note = "Pokazano " + found.items().size() + " pierwszych z " + found.total() + ". Podaj łączną liczbę i napisz, że to tylko część.";
+      note = "Pokazano " + found.items().size() + " pierwszych z " + found.total() + ". Podaj łączną liczbę i napisz, że to tylko część. "
+          + "Kolejność wynika z kodów, więc nie wyciągaj z tej części wniosków o całości.";
     }
     return new RegisterResultDto<>(found.total(), note, found.items().stream().map(mapper).toList());
   }
