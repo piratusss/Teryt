@@ -20,7 +20,7 @@ answers = {}
 
 
 def call(method, path, body=None, required=True):
-    """Stores the answer under the key that index.html builds for the same request."""
+    """Stores the answer under the key that index.js builds for the same request."""
     text = json.dumps(body, ensure_ascii=False, separators=(",", ":")) if body else None
     key = f"{method} {path}" + (f" {text}" if text else "")
     if key in answers:
@@ -46,7 +46,7 @@ def border(code):
 
 page = (STATIC / "index.html").read_text(encoding="utf-8")
 examples = json.loads(re.search(r'id="examples">(.*?)</script>', page, re.S)[1])
-ranking_limit = re.search(r"RANKING_LIMIT = (\d+)", page)[1]
+ranking_limit = re.search(r"RANKING_LIMIT = (\d+)", (STATIC / "index.js").read_text(encoding="utf-8"))[1]
 
 call("GET", "/v1/datasets")
 for address in examples["address"]:

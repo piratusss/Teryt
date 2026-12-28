@@ -29,9 +29,9 @@ import java.util.List;
 @EnableConfigurationProperties(McpSecurityProperties.class)
 public class WebSecurityConfig {
 
-  /** The demo pages keep their scripts and styles inline, load Leaflet from unpkg.com and map tiles from OpenStreetMap. */
+  /** The demo pages keep their styles inline, load Leaflet from unpkg.com and map tiles from OpenStreetMap. */
   static final String CONTENT_SECURITY_POLICY = "default-src 'self'; "
-      + "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+      + "script-src 'self' https://unpkg.com; "
       + "style-src 'self' 'unsafe-inline' https://unpkg.com; "
       + "img-src 'self' data: https://unpkg.com https://*.tile.openstreetmap.org; "
       + "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -56,7 +56,7 @@ public class WebSecurityConfig {
             // MCP Server endpoints require ADMIN role or configured MCP API key (strictly separated from public /api/ai/query)
             .requestMatchers("/mcp", "/mcp/**").hasAnyRole("ADMIN", "MCP_CLIENT")
             // Public static frontend demo resources
-            .requestMatchers("/", "/index.html", "/demo-recordings.json", "/ai-map.html").permitAll()
+            .requestMatchers("/", "/index.html", "/index.js", "/demo-recordings.json", "/ai-map.html", "/ai-map.js").permitAll()
             // Public read access to API
             .requestMatchers(HttpMethod.GET, "/v1/**", "/v2/**").permitAll()
             // Public address verification and spatial AI query endpoints

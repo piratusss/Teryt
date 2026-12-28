@@ -273,7 +273,8 @@ class SpatialAiControllerTestIT extends BaseIT {
 
   @Test
   void demoPageWithRecordedAnswersShouldBePublic() throws Exception {
-    mockMvc.perform(get("/index.html")).andExpect(status().isOk()).andExpect(content().string(containsString("demo-recordings.json")));
+    mockMvc.perform(get("/index.html")).andExpect(status().isOk()).andExpect(content().string(containsString("src=\"index.js\"")));
+    mockMvc.perform(get("/index.js")).andExpect(status().isOk()).andExpect(content().string(containsString("demo-recordings.json")));
     mockMvc.perform(get("/demo-recordings.json")).andExpect(status().isOk()).andExpect(jsonPath("$.answers").isNotEmpty());
   }
 
@@ -286,7 +287,15 @@ class SpatialAiControllerTestIT extends BaseIT {
         .andExpect(header().string("Permissions-Policy", containsString("geolocation=()")))
         .andExpect(header().string("Cross-Origin-Opener-Policy", "same-origin"))
         .andExpect(content().string(containsString("leaflet")))
-        .andExpect(content().string(containsString("/api/ai/query")));
+        .andExpect(content().string(containsString("src=\"ai-map.js\"")));
+    mockMvc.perform(get("/ai-map.js")).andExpect(status().isOk()).andExpect(content().string(containsString("/api/ai/query")));
+  }
+
+  /** Without 'unsafe-inline' the browser does not run a script that someone manages to put into a page. */
+  @Test
+  void contentSecurityPolicyShouldNotAllowInlineScripts() throws Exception {
+    mockMvc.perform(get("/index.html"))
+        .andExpect(header().string("Content-Security-Policy", containsString("script-src 'self' https://unpkg.com;")));
   }
 
   @Test
