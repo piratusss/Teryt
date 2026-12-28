@@ -79,7 +79,19 @@ Strona działa lokalnie i w trybie nagranym. Nie została nigdzie opublikowana. 
 
 Poprawki SonarQube, rejestry w asystencie, demo i zabezpieczenia są na lokalnej gałęzi, bez wypchnięcia.
 
-- **Do decyzji:** przegląd i scalenie. Wyniki skanów są w opisie prac z 2026-12-27.
+Skany z 2026-12-27, na lokalnej kopii aplikacji i bazy:
+
+| Skan | Wynik |
+|---|---|
+| SonarQube (domyślne reguły) | z 25 zgłoszeń zostały 2, oba opisane w punkcie 11 |
+| Trivy (biblioteki) | 0 znanych podatności w 234 pakietach |
+| ZAP (API, bez logowania) | 116 reguł bez uwag, żadnych luk typu wstrzyknięcie; znalezione błędy 500 poprawione |
+| Nuclei | 0 podatności, 8 uwag informacyjnych, głównie o nagłówkach |
+
+Skany ZAP i Nuclei nie obejmowały endpointów administratora po zalogowaniu. Po poprawkach nie były powtarzane.
+
+- **Uwaga przy scaleniu:** przy starcie wykonają się dwie migracje danych: usunięcie nagłówka CSV z listy krajów i zamknięcie 1025 nakładających się wpisów SIMC z lat 2024–2025.
+- **Do decyzji:** przegląd i scalenie.
 
 ## 11. Limit 32 MB na plik w profilu `local` (SonarQube `java:S5693`)
 
@@ -98,3 +110,9 @@ Logowanie HTTP Basic nie ma limitu nieudanych prób. Profil `local` ma znane has
 `Content-Security-Policy` musi dopuszczać `'unsafe-inline'`, bo skrypty stron `index.html` i `ai-map.html` są w ich treści. Dane z API trafiają na strony jako tekst, więc to tylko dodatkowa warstwa ochrony.
 
 - **Propozycja:** przenieść skrypty do osobnych plików przy następnej zmianie tych stron.
+
+## 14. Klienci MCP na tym komputerze
+
+Odpowiedzi `/mcp` pobrane z tego samego Windows przychodzą uszkodzone: mają nagłówek `transfer-encoding: chunked`, a treść nie jest podzielona na części. `curl` kończy się wtedy błędem 56. Ta sama odpowiedź pobrana z kontenera jest poprawna, więc zmienia ją coś w systemie, prawdopodobnie ochrona sieci w Norton 360. Nie sprawdzałem tego przez wyłączenie Nortona.
+
+- **Propozycja:** jeśli klient MCP nie łączy się z `localhost`, dodać w Nortonie wyjątek dla tego adresu.
