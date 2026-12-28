@@ -77,7 +77,7 @@ Strona działa lokalnie i w trybie nagranym. Nie została nigdzie opublikowana. 
 
 ## 10. Gałąź `feature/ai-registers-sonar-security`
 
-Poprawki SonarQube, rejestry w asystencie, demo i zabezpieczenia są na lokalnej gałęzi, bez wypchnięcia.
+Poprawki SonarQube, rejestry w asystencie, demo i zabezpieczenia powstały na lokalnej gałęzi.
 
 Skany z 2026-12-27, na lokalnej kopii aplikacji i bazy:
 
@@ -91,7 +91,7 @@ Skany z 2026-12-27, na lokalnej kopii aplikacji i bazy:
 Skany ZAP i Nuclei nie obejmowały endpointów administratora po zalogowaniu. Po poprawkach nie były powtarzane.
 
 - **Uwaga przy scaleniu:** przy starcie wykonają się dwie migracje danych: usunięcie nagłówka CSV z listy krajów i zamknięcie 1025 nakładających się wpisów SIMC z lat 2024–2025.
-- **Do decyzji:** przegląd i scalenie.
+**Decyzja (2026-12-28):** scalona z lokalnym `master`.
 
 ## 11. Limit 32 MB na plik w profilu `local` (SonarQube `java:S5693`)
 
@@ -101,9 +101,9 @@ SonarQube zaleca najwyżej 8 MB. Plik ULIC z GUS ma 17 MB, więc niższy limit z
 
 ## 12. Zgadywanie hasła administratora
 
-Logowanie HTTP Basic nie ma limitu nieudanych prób. Profil `local` ma znane hasło `admin/admin` i nasłuchuje na wszystkich interfejsach, więc aplikację widać w sieci domowej. Profil `demo` nie ma domyślnych haseł.
+Logowanie HTTP Basic nie ma limitu nieudanych prób, a profil `local` ma znane hasło `admin/admin`.
 
-- **Propozycja:** w profilu `local` nasłuchiwać tylko na `127.0.0.1`, a limit prób ustawić w reverse proxy. Nie zmieniłem tego sam, bo mogłoby to odciąć inne urządzenia, z których korzystasz.
+**Decyzja (2026-12-28):** profil `local` nasłuchuje tylko na `127.0.0.1`. Zrobione. Na serwerze publicznym limit prób trzeba ustawić w reverse proxy.
 
 ## 13. Skrypty w treści stron demo
 

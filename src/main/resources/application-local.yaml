@@ -1,3 +1,6 @@
+server:
+  # This profile has known default passwords, so only this computer may connect. The Docker image sets SERVER_ADDRESS.
+  address: ${SERVER_ADDRESS:127.0.0.1}
 eureka:
   client:
     enabled: false

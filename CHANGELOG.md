@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Bezpieczeństwo / Security
 - Nagłówek `Content-Security-Policy`, limit 1 MB na treść żądania (poza wysyłaniem plików) i sumy kontrolne skryptów Leaflet na stronie `ai-map.html`. / `Content-Security-Policy` header, a 1 MB limit on request bodies (except file uploads) and checksums of the Leaflet scripts on `ai-map.html`.
 - Limit wysyłanego pliku w profilu `local` to 32 MB zamiast 150 MB. Błąd odczytu JSON nie pokazuje już nazw klas aplikacji. / The upload limit in the `local` profile is 32 MB instead of 150 MB. A JSON error no longer shows class names of the application.
+- Profil `local` nasłuchuje tylko na `127.0.0.1`, tak samo port aplikacji w `docker-compose.yml`. Zmiana: `SERVER_ADDRESS`, a w Dockerze `APP_BIND_ADDRESS`. / The `local` profile listens only on `127.0.0.1`, and so does the application port in `docker-compose.yml`. To change it, set `SERVER_ADDRESS`, or `APP_BIND_ADDRESS` in Docker.
 - `docker-compose.yml` udostępnia bazę tylko na tym komputerze (`127.0.0.1:65432`). / `docker-compose.yml` publishes the database only on this computer (`127.0.0.1:65432`).
 
 ### Naprawiono / Fixed

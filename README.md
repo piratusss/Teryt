@@ -290,7 +290,7 @@ Dla wersji Claude Desktop obsługujących w pliku `claude_desktop_config.json` t
 
 Bez działającego API ta sama strona pokazuje przykłady z nagranych odpowiedzi, więc można ją umieścić na zwykłym serwerze plików. Adres API wpisuje się wtedy w `<meta name="api-base">`. Nagrania odświeża `python scripts/record-demo.py http://localhost:8080`.
 
-Na serwerze dostępnym z internetu użyj profili `local,demo`. Wymagają `POSTGRESQL_DB_USER`, `POSTGRESQL_DB_PASSWORD` i `APP_ADMIN_PASSWORD`, a za reverse proxy także `TRUSTED_PROXIES`.
+Na serwerze dostępnym z internetu użyj profili `local,demo`. Wymagają `POSTGRESQL_DB_USER`, `POSTGRESQL_DB_PASSWORD` i `APP_ADMIN_PASSWORD`, a za reverse proxy także `TRUSTED_PROXIES`. Sam profil `local` przyjmuje połączenia tylko z tego komputera (zmiana: `SERVER_ADDRESS`). W Dockerze port aplikacji też jest tylko lokalny, a otwiera go `APP_BIND_ADDRESS=0.0.0.0`.
 
 ## Interaktywne Demo (Spatial AI + Mapa Leaflet)
 
@@ -1169,7 +1169,7 @@ The data was processed for this project (e.g. simplified borders, population sum
 
 Without a running API the same page shows examples with recorded answers, so it can be placed on any file server. Put the address of the API in `<meta name="api-base">`. Refresh the recordings with `python scripts/record-demo.py http://localhost:8080`.
 
-On a server available from the internet use the profiles `local,demo`. They need `POSTGRESQL_DB_USER`, `POSTGRESQL_DB_PASSWORD` and `APP_ADMIN_PASSWORD`, and behind a reverse proxy also `TRUSTED_PROXIES`.
+On a server available from the internet use the profiles `local,demo`. They need `POSTGRESQL_DB_USER`, `POSTGRESQL_DB_PASSWORD` and `APP_ADMIN_PASSWORD`, and behind a reverse proxy also `TRUSTED_PROXIES`. The `local` profile alone accepts connections only from this computer (change it with `SERVER_ADDRESS`). In Docker the application port is local too, and `APP_BIND_ADDRESS=0.0.0.0` opens it.
 
 ---
 

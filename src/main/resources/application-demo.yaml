@@ -1,5 +1,8 @@
 # Server available from the internet. Use together with a profile that sets the AI provider: "local,demo".
 # There are no default passwords here, so the application does not start without them.
+server:
+  address: ${SERVER_ADDRESS:0.0.0.0}
+
 spring:
   datasource:
     username: ${POSTGRESQL_DB_USER}

@@ -25,5 +25,7 @@ USER appuser
 ENV PROFILE=prod
 EXPOSE 8080
 
+# Inside a container the application must accept connections from outside; the published port decides who can connect
+ENV SERVER_ADDRESS=0.0.0.0
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-Dspring.profiles.active=${PROFILE}", "-jar", "/app/app.jar"]
 STOPSIGNAL SIGTERM
