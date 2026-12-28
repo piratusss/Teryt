@@ -181,7 +181,7 @@ Uwagi:
 ## Gdzie wznowić prace (stan na 2026-12-27)
 
 - Zrobione: etapy 1–4 (w `master`) i etap 5 (na gałęzi `feature/1.7-data-and-ai`).
-- Dalsze kroki wymagają decyzji: [DECYZJE.md](DECYZJE.md).
+- Dalsze kroki wymagają decyzji; są w lokalnych notatkach autora, poza repozytorium.
 - Zmiany z listy opisuje sekcja `[1.6.0]` w `CHANGELOG.md`. Wersja jest przygotowana lokalnie, bez taga i bez wypchnięcia.
 
 ## Kolejność i zależności
