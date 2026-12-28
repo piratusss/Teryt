@@ -59,7 +59,7 @@ class TercReindexAfterImportTestIT extends BaseIT {
 
   @AfterEach
   void restoreRegister() {
-    jdbcTemplate.update("DELETE FROM terc_embeddings WHERE terc_code = ?", CODE);
+    jdbcTemplate.update("DELETE FROM terc_embeddings WHERE terc_code IN (?, '0201011')", CODE);
     jdbcTemplate.update("DELETE FROM terc WHERE year_from = ?", YEAR);
     jdbcTemplate.update("UPDATE terc SET year_to = NULL WHERE year_to = ?", YEAR - 1);
     jdbcTemplate.update("DELETE FROM terc_year WHERE year = ?", YEAR);
@@ -73,6 +73,20 @@ class TercReindexAfterImportTestIT extends BaseIT {
 
     importUnit("Zmienione");
     assertEquals("gmina wiejska Zmienione, kod TERC " + CODE, awaitEmbeddingContent());
+  }
+
+  /** Otherwise the assistant would keep finding a unit that no longer exists. */
+  @Test
+  void importRemovesEmbeddingsOfAbolishedUnits() throws Exception {
+    jdbcTemplate.update("""
+        INSERT INTO terc_embeddings (terc_code, terc_id, content, embedding)
+        SELECT code, id, 'abolished', array_fill(0.03::real, ARRAY[1024])::vector FROM terc
+        WHERE code = '0201011' AND year_to IS NULL""");
+
+    importUnit("Testowo");
+    awaitEmbeddingContent();
+
+    assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM terc_embeddings WHERE terc_code = '0201011'", Integer.class));
   }
 
   @Test

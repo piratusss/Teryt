@@ -75,6 +75,16 @@ public class TercEmbeddingRepository {
       LIMIT ?
       """;
 
+  private static final String DELETE_NOT_ACTIVE_SQL = """
+      DELETE FROM terc_embeddings te
+      WHERE NOT EXISTS (
+          SELECT 1 FROM terc t
+          WHERE t.code = te.terc_code
+            AND t.year_from <= ?
+            AND (t.year_to IS NULL OR t.year_to >= ?)
+      )
+      """;
+
   private static final String FIND_TOP_K_HYBRID_SQL = """
       WITH latest_year AS (
           SELECT COALESCE(MAX(year), EXTRACT(YEAR FROM CURRENT_DATE)::smallint) AS year
@@ -226,6 +236,16 @@ public class TercEmbeddingRepository {
 
   private final JdbcTemplate jdbcTemplate;
   private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
+
+  /**
+   * Deletes embeddings of units that do not exist in the given year, so that search does not return abolished units.
+   *
+   * @return number of deleted embeddings
+   */
+  @Transactional
+  public int deleteNotActiveIn(int year) {
+    return jdbcTemplate.update(DELETE_NOT_ACTIVE_SQL, year, year);
+  }
 
   /**
    * Idempotently upserts a single TERC embedding keyed by {@code terc_code}.

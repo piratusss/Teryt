@@ -298,6 +298,12 @@ public class TercEmbeddingIndexer {
       pageNumber++;
     }
 
+    // A year without any units means missing data, not a country without communes
+    int removed = indexedRecords > 0 ? tercEmbeddingRepository.deleteNotActiveIn(year.getValue()) : 0;
+    if (removed > 0) {
+      log.info("Removed embeddings of {} units that do not exist in {}", removed, year);
+    }
+
     long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
     log.info("Completed TERC embedding reindex for year {}: indexed {}/{} records across {} batches in {} ms",
         year, indexedRecords, totalRecords, batchesProcessed, durationMs);
