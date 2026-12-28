@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [1.7.0] - 2026-12-28
 
 ### Dodano / Added
 - **Strona demo / Demo page**: `/` sprawdza adresy, pokazuje jednostki, granice, rankingi i odpowiedzi asystenta, po polsku i angielsku. Gdy API nie działa, pokazuje przykłady z nagranych odpowiedzi (`scripts/record-demo.py`), wyraźnie oznaczone. / `/` checks addresses and shows units, borders, rankings and answers of the assistant, in Polish and English. When the API is off, it shows examples with recorded answers (`scripts/record-demo.py`), clearly marked.
@@ -25,14 +25,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Pozostałe rejestry w asystencie i MCP / Other registers in the assistant and MCP**: miejscowości (SIMC), ulice (ULIC), kody pocztowe, kraje, historia i zmiany rejestrów, adresy w pobliżu i źródła danych. Klienci MCP widzą teraz 15 narzędzi. Symbole SIMC i ULIC oraz kody pocztowe w odpowiedzi też muszą pochodzić z bazy (ADR-011). / Localities (SIMC), streets (ULIC), postal codes, countries, history and changes of registers, nearby addresses and data sources. MCP clients now see 15 tools. SIMC and ULIC symbols and postal codes in an answer have to come from the database too (ADR-011).
 - **Profil `demo` / `demo` profile**: dla serwera dostępnego z internetu, używany razem z innym (`local,demo`). Nie ma domyślnych haseł, wyłącza MCP i Flyway, włącza limit zapytań na IP dla `/v1` i `/v2` (`API_RATE_LIMIT_*`) i jedno wywołanie modelu naraz (`AI_MAX_CONCURRENT_LLM_CALLS`). / For a server available from the internet, used with another profile (`local,demo`). It has no default passwords, turns MCP and Flyway off, and turns on a per-IP limit for `/v1` and `/v2` (`API_RATE_LIMIT_*`) and one model call at a time (`AI_MAX_CONCURRENT_LLM_CALLS`).
 - **Demo na GitHub Pages / Demo on GitHub Pages**: workflow `pages.yml` publikuje stronę demo z nagranymi odpowiedziami. README zaczyna się od najważniejszych cech, a historia wersji jest już tylko w tym pliku. / The `pages.yml` workflow publishes the demo page with recorded answers. README starts with the highlights, and the version history is now only in this file.
+- **Porównanie modeli lokalnych / Comparison of local models**: siedem modeli na zestawie `ai-eval`; `qwen3.5:9b` zostaje domyślny. Wyniki: `docs/ai-models-2026-12.md`. / Seven models on the `ai-eval` suite; `qwen3.5:9b` stays the default. Results: `docs/ai-models-2026-12.md`.
+- **Dependabot**: cotygodniowe propozycje aktualizacji bibliotek, akcji GitHub i obrazów Dockera. / Weekly pull requests with updates of libraries, GitHub Actions and Docker images.
+
+### Zmieniono / Changed
+- **Embeddingi po imporcie TERC / Embeddings after a TERC import**: przeliczają się same w tle po zatwierdzeniu importu. Wyłącza to `TERC_REINDEX_AFTER_IMPORT=false`. / They are refreshed in the background after the import is committed. `TERC_REINDEX_AFTER_IMPORT=false` turns this off.
+- **Szybsze granice i adresy / Faster borders and addresses**: listy granic pobierają nazwy jednym zapytaniem (np. gminy jednego województwa: z 0,6–1,8 s do ok. 0,1 s), a `/v1/verify-address/parse` w miastach z dzielnicami korzysta z nowego indeksu (z 110–240 ms do 80–100 ms). / Lists of borders read names with one query (e.g. communes of one voivodeship: from 0.6–1.8 s to about 0.1 s), and `/v1/verify-address/parse` in cities with districts uses a new index (from 110–240 ms to 80–100 ms).
 
 ### Bezpieczeństwo / Security
+- Skrypty stron demo są w osobnych plikach, a `Content-Security-Policy` nie dopuszcza już skryptów w treści strony. / Scripts of the demo pages are in separate files, and `Content-Security-Policy` no longer allows inline scripts.
 - Nagłówek `Content-Security-Policy`, limit 1 MB na treść żądania (poza wysyłaniem plików) i sumy kontrolne skryptów Leaflet na stronie `ai-map.html`. / `Content-Security-Policy` header, a 1 MB limit on request bodies (except file uploads) and checksums of the Leaflet scripts on `ai-map.html`.
 - Limit wysyłanego pliku w profilu `local` to 32 MB zamiast 150 MB. Błąd odczytu JSON nie pokazuje już nazw klas aplikacji. / The upload limit in the `local` profile is 32 MB instead of 150 MB. A JSON error no longer shows class names of the application.
 - Profil `local` nasłuchuje tylko na `127.0.0.1`, tak samo port aplikacji w `docker-compose.yml`. Zmiana: `SERVER_ADDRESS`, a w Dockerze `APP_BIND_ADDRESS`. / The `local` profile listens only on `127.0.0.1`, and so does the application port in `docker-compose.yml`. To change it, set `SERVER_ADDRESS`, or `APP_BIND_ADDRESS` in Docker.
 - `docker-compose.yml` udostępnia bazę tylko na tym komputerze (`127.0.0.1:65432`). / `docker-compose.yml` publishes the database only on this computer (`127.0.0.1:65432`).
 
 ### Naprawiono / Fixed
+- Ponowny import TERC (`/v1/terc/csv/reimport`) usuwał rocznik nowszy niż pliki w aplikacji, np. pobrany przez synchronizację. Teraz jest odrzucany (`409 Conflict`), a dane zostają. / Re-importing TERC (`/v1/terc/csv/reimport`) deleted a year newer than the bundled files, e.g. one loaded by the synchronisation. It is now rejected (`409 Conflict`) and the data stays.
+- Przeliczanie embeddingów usuwa wpisy zniesionych jednostek. / Reindexing deletes embeddings of abolished units.
 - Lista krajów nie zawiera już wiersza nagłówka CSV. / The list of countries no longer contains the CSV header row.
 - 1025 miejscowości miało w latach 2024–2025 dwa ważne wpisy naraz. Migracja `V202612272300` zamyka starsze. / 1025 localities had two valid records at once in 2024–2025. Migration `V202612272300` closes the older ones.
 - `GET /v1/history/changes` odpowiada w ok. 0,1 s zamiast 4 s dla ulic. / `GET /v1/history/changes` answers in about 0.1 s instead of 4 s for streets.

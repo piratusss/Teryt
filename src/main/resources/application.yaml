@@ -35,7 +35,7 @@ spring:
       server:
         enabled: ${MCP_SERVER_ENABLED:true}
         name: teryt-spatial-mcp
-        version: 1.6.0
+        version: 1.7.0
         type: SYNC
         protocol: STREAMABLE
         streamable-http:
