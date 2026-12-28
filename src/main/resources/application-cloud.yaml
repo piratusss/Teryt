@@ -30,7 +30,7 @@ spring:
     # anthropic:
     #   api-key: ${AI_CLOUD_API_KEY:${ANTHROPIC_API_KEY:}}
     #   chat:
-    #     model: ${AI_CLOUD_CHAT_MODEL:claude-sonnet-4-5}
+    #     model: ${AI_CLOUD_CHAT_MODEL:claude-haiku-5-5} # do not set temperature for this model
     # google:
     #   genai:
     #     api-key: ${AI_CLOUD_API_KEY:${GEMINI_API_KEY:}}

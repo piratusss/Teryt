@@ -1,8 +1,8 @@
 # Plan poprawek i postęp prac
 
-Stan na 2026-12-25, wersja 1.5.0, commit `45d36a7`. Dokument powstał po przeglądzie kodu i opisuje, co wymaga poprawy, w jakiej kolejności i co już zrobiono.
+Aktualizacja: 2026-12-28, wersja 1.7.0. Dokument powstał po przeglądzie kodu z 2026-12-25 (wersja 1.5.0, commit `45d36a7`) i opisuje, co wymaga poprawy, w jakiej kolejności i co już zrobiono.
 
-**Najważniejszy wniosek:** projekt buduje się i przechodzi testy, a warstwa AI jest dobrze pokryta testami. Najpoważniejsze błędy są w miejscach prawie nieprzetestowanych: w imporcie SIMC/ULIC i w parserze adresów. Pierwszą rzeczą do naprawy jest utrata danych przy nieudanym imporcie asynchronicznym (P1-1).
+**Wniosek z przeglądu:** najpoważniejsze błędy były w miejscach prawie nieprzetestowanych: w imporcie SIMC/ULIC i w parserze adresów. Są naprawione. Otwarte zostały tylko tematy, które wymagają decyzji (etap 5).
 
 ## Postęp
 
@@ -10,9 +10,11 @@ Stan na 2026-12-25, wersja 1.5.0, commit `45d36a7`. Dokument powstał po przegl�
 |---|---|---|---|
 | 0 | Przegląd i konfiguracja pracy z Claude Code | 3/3 | ✅ Zakończony |
 | 1 | Integralność danych i ochrona publicznego API | 4/4 | ✅ Zakończony |
-| 2 | Błędy funkcjonalne | 7/10 | 🔄 W toku |
-| 3 | Testy, wydajność i porządki | 1/12 | 🔄 W toku |
-| 4 | Nowe i aktualne dane | 1/5 | 🔄 W toku |
+| 2 | Błędy funkcjonalne | 10/10 | ✅ Zakończony |
+| 3 | Testy, wydajność i porządki | 12/12 | ✅ Zakończony |
+| 4 | Nowe i aktualne dane | 6/6 | ✅ Zakończony |
+| 5 | Nowe API, synchronizacja i strona demo | 8/11 | ⏸️ Reszta czeka na decyzję |
+| 6 | Import TERC, wydajność i modele | 6/6 | ✅ Zakończony |
 
 Statusy: ⬜ do zrobienia, 🔄 w toku, ✅ zrobione, ⏸️ czeka na decyzję. Po zamknięciu zadania zmień jego status, dopisz commit i popraw licznik powyżej.
 
@@ -176,30 +178,22 @@ Uwagi:
 | P5-7 | Synchronizacja z GUS i GUGiK po zatwierdzeniu (ADR-010). Sprawdzenie wszystkich źródeł trwa ok. 7 s, import ULIC ok. 90 s. | ✅ |
 | P5-8 | Strona demo na żywo i z nagrań, profil `demo`, limity dla publicznego API. | ✅ |
 | P5-9 | Granice historyczne: czeka na decyzję. | ⏸ |
-| P5-10 | Publikacja strony demo: czeka na decyzję. | ⏸ |
+| P5-10 | Strona demo z nagranymi odpowiedziami jest na GitHub Pages. Wersja na żywo (serwer, HTTPS) czeka na decyzję. | ⏸ |
 
-## Gdzie wznowić prace (stan na 2026-12-27)
+## Etap 6: import TERC, wydajność i modele (2026-12-28)
 
-- Zrobione: etapy 1–4 (w `master`) i etap 5 (na gałęzi `feature/1.7-data-and-ai`).
-- Dalsze kroki wymagają decyzji; są w lokalnych notatkach autora, poza repozytorium.
-- Zmiany z listy opisuje sekcja `[1.6.0]` w `CHANGELOG.md`. Wersja jest przygotowana lokalnie, bez taga i bez wypchnięcia.
-
-## Kolejność i zależności
-
-1. ✅ **P1-1, P1-2 i P2-6 razem**, bo dotyczą tych samych klas importu.
-2. ✅ **P1-4 i P1-3**, zanim aplikacja będzie dostępna publicznie.
-3. ✅ **P2-1**, mała zmiana, która od razu porządkuje logi.
-4. ✅ **P2-2, P2-3 i P2-4** jako jedna przebudowa parsera, poprzedzona zestawem przykładowych adresów.
-5. Pozostałe zadania z etapu 2, potem etap 3. P3-2 dopiero po P3-1.
-6. Dane: ✅ **P3-9**, ✅ **P4-1**, ✅ **P4-2**, ✅ **P4-3**, ✅ **P4-4**, ✅ **P4-5**.
-
-Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Odrzucanie starszych roczników (P1-2), limit wyników (P1-4) i usunięcie importu granic (P3-4) zmieniają zachowanie API, więc trzeba je opisać w changelogu.
-
-## Decyzje do podjęcia
-
-| Zadanie | Pytanie | Rekomendacja |
+| ID | Zadanie | Status |
 |---|---|---|
-| P4-2 | Czy trzymać adresy całego kraju, czy tylko wybranych województw? | Zacząć od jednego województwa, zmierzyć rozmiar bazy i czas importu, potem zdecydować. |
+| P6-1 | Ponowny import TERC kasował rocznik nowszy niż pliki w aplikacji. Teraz zwraca `409` i niczego nie usuwa (`TercTemporalDeltaTestIT`). | ✅ |
+| P6-2 | Embeddingi przeliczają się same po imporcie TERC, a wpisy zniesionych jednostek są usuwane (`TercReindexAfterImportTestIT`). | ✅ |
+| P6-3 | Skrypty stron demo w osobnych plikach, bez `'unsafe-inline'` dla skryptów. | ✅ |
+| P6-4 | Listy granic pobierają nazwy jednym zapytaniem, a parser adresów korzysta z indeksu dzielnic (migracja `V202612282300`). | ✅ |
+| P6-5 | Cotygodniowe propozycje aktualizacji bibliotek (Dependabot). | ✅ |
+| P6-6 | Porównanie nowych modeli lokalnych: [ai-models-2026-12.md](ai-models-2026-12.md). | ✅ |
+
+## Gdzie wznowić prace
+
+Zostały tylko tematy, które wymagają decyzji: P5-5a, P5-9 i P5-10. Szczegóły są w lokalnych notatkach autora, poza repozytorium.
 
 ## Co działa dobrze
 
@@ -211,4 +205,4 @@ Etap 1 pasuje do wydania poprawkowego 1.5.1, a etap 2 do 1.6.0. Odrzucanie stars
 
 ## Zakres przeglądu
 
-Przejrzano serwisy, repozytoria, kod AI, bezpieczeństwo, konfigurację i migracje schematu. Pobieżnie potraktowano wbudowanego klienta Nominatim, mappery i część kontrolerów. Nie uruchamiano testów z prawdziwym LLM (`ai-smoke`, `ai-eval`), testów obciążeniowych ani skanu podatności zależności.
+Przejrzano serwisy, repozytoria, kod AI, bezpieczeństwo, konfigurację i migracje schematu. Pobieżnie potraktowano wbudowanego klienta Nominatim, mappery i część kontrolerów. W tym przeglądzie nie uruchamiano testów z prawdziwym LLM, testów obciążeniowych ani skanu podatności. Wyniki `ai-eval` z późniejszych prac są w README.
