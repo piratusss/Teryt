@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import pl.apiraszewski.app.teryt.BaseIT;
+import pl.apiraszewski.app.teryt.infrastructure.exception.NewerYearImportedException;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
@@ -110,5 +111,19 @@ class TercTemporalDeltaTestIT extends BaseIT {
 
         Set<TercEntity> active2026 = tercRepository.findActiveByYear(Year.of(2026));
         Assertions.assertEquals(4360, active2026.size());
+    }
+
+    /** The files in the application end in 2026, so a full re-import cannot restore a newer year. */
+    @Test
+    void reimportKeepsDataWhenItWouldLoseNewerYear() throws Exception {
+        importService.importTerc(new StringReader("WOJ;POW;GMI;RODZ;NAZWA;NAZWA_DOD;STAN_NA\n"
+                + "99;01;01;1;Nowa Gmina;gmina wiejska;2052-01-01\n"));
+        List<Year> yearsBefore = tercYearRepository.findAllYearsOrdered();
+        long recordsBefore = tercRepository.count();
+
+        Assertions.assertThrows(NewerYearImportedException.class, () -> importService.reimportAllTerc());
+
+        Assertions.assertEquals(yearsBefore, tercYearRepository.findAllYearsOrdered());
+        Assertions.assertEquals(recordsBefore, tercRepository.count());
     }
 }

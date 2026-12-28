@@ -153,6 +153,10 @@ address-batch:
   max-rows: ${ADDRESS_BATCH_MAX_ROWS:50000}
   result-ttl: ${ADDRESS_BATCH_RESULT_TTL:1h}
 
+terc:
+  # Refreshes embeddings in the background after every TERC import; when off, run POST /api/admin/terc/reindex
+  reindex-after-import: ${TERC_REINDEX_AFTER_IMPORT:true}
+
 sync:
   # Checks official sources for newer data; it reports them at /api/admin/sync and never imports anything on its own.
   # "-" turns the schedule off; "0 0 5 * * MON" checks every Monday at 5:00.

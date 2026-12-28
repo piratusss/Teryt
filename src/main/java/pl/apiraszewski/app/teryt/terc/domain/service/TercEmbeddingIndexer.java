@@ -30,6 +30,7 @@ import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Indexes TERC territorial units from the database into {@code terc_embeddings} in batches of 200
@@ -53,6 +54,8 @@ public class TercEmbeddingIndexer {
   private final Executor embeddingTaskExecutor;
 
   private final AtomicBoolean reindexInProgress = new AtomicBoolean(false);
+  /** Year waiting for reindexing until the current run ends. */
+  private final AtomicReference<Year> pendingYear = new AtomicReference<>();
 
   public TercEmbeddingIndexer(
       TercRepository tercRepository,
@@ -85,7 +88,7 @@ public class TercEmbeddingIndexer {
     try {
       return executeReindex(targetYear, null);
     } finally {
-      reindexInProgress.set(false);
+      finishReindex();
     }
   }
 
@@ -101,7 +104,36 @@ public class TercEmbeddingIndexer {
     if (!reindexInProgress.compareAndSet(false, true)) {
       throw new ReindexInProgressException("TERC embedding reindexing is already in progress");
     }
+    return submitReindex(targetYear);
+  }
 
+  /**
+   * Reindexes the given year in the background. When another run is in progress, this one starts after it,
+   * because that run may have already read records that have changed since.
+   */
+  public void requestReindex(Year year) {
+    pendingYear.set(year);
+    startPendingReindex();
+  }
+
+  private void startPendingReindex() {
+    while (pendingYear.get() != null && reindexInProgress.compareAndSet(false, true)) {
+      Year year = pendingYear.getAndSet(null);
+      if (year != null) {
+        submitReindex(year);
+        return;
+      }
+      reindexInProgress.set(false);
+    }
+  }
+
+  private void finishReindex() {
+    reindexInProgress.set(false);
+    startPendingReindex();
+  }
+
+  /** The caller must have set {@link #reindexInProgress}. */
+  private ImportJobInfo submitReindex(Year targetYear) {
     ImportJobInfo job = jobTracker.createJob(JOB_TYPE);
     try {
       embeddingTaskExecutor.execute(() -> {
@@ -122,7 +154,7 @@ public class TercEmbeddingIndexer {
           log.error("Async TERC embedding reindex failed for job {} (year {})", job.getJobId(), targetYear, e);
           jobTracker.failJob(job.getJobId(), "Reindex failed: " + e.getMessage());
         } finally {
-          reindexInProgress.set(false);
+          finishReindex();
         }
       });
     } catch (RuntimeException e) {

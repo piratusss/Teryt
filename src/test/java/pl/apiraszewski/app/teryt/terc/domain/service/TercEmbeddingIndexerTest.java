@@ -259,6 +259,31 @@ class TercEmbeddingIndexerTest {
         concurrentIndexer.getReindexStatus(job.getJobId()).orElseThrow().getStatus());
   }
 
+  /** An import that ends during reindexing changes records that the current run may have already read. */
+  @Test
+  void requestedReindexRunsAfterTheCurrentOne() {
+    Year year = Year.of(2024);
+    List<Runnable> queued = new ArrayList<>();
+    TercEmbeddingIndexer queuedIndexer = new TercEmbeddingIndexer(
+        tercRepository, tercYearRepository, tercEmbeddingRepository, embeddingModel, jobTracker, queued::add);
+    when(tercRepository.findVoivodeshipsByYear(year)).thenReturn(Set.of());
+    when(tercRepository.findDistrictsByYear(year)).thenReturn(Set.of());
+    when(tercRepository.findActiveByYear(year, PageRequest.of(0, 200)))
+        .thenReturn(Page.empty(PageRequest.of(0, 200)));
+
+    queuedIndexer.requestReindex(year);
+    queuedIndexer.requestReindex(year);
+    queuedIndexer.requestReindex(year);
+    assertEquals(1, queued.size());
+
+    queued.getFirst().run();
+    assertEquals(2, queued.size());
+
+    queued.getLast().run();
+    assertEquals(2, queued.size());
+    assertFalse(queuedIndexer.isReindexInProgress());
+  }
+
   @Test
   void reindexShouldFailFastWhenEmbeddingCountMismatchesBatchSize() {
     Year year = Year.of(2024);

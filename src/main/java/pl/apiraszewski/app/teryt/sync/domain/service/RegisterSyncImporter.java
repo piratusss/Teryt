@@ -44,8 +44,7 @@ class RegisterSyncImporter {
     try {
       jobTracker.updateProgress(jobId, 0, 0, "Importing " + register + " from " + file.date());
       transactionTemplate.executeWithoutResult(status -> importFile(register, file));
-      jobTracker.completeJob(jobId, 0, register + " from " + file.date() + " imported"
-          + (register == Register.TERC ? "; run /api/admin/terc/reindex to refresh the search of the assistant" : ""));
+      jobTracker.completeJob(jobId, 0, register + " from " + file.date() + " imported");
     } catch (Exception e) {
       log.error("Import of {} from {} failed", register, file.date(), e);
       jobTracker.failJob(jobId, "Import failed: " + e.getMessage());

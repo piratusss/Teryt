@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
 import org.apache.commons.io.input.BOMInputStream;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,7 @@ import pl.apiraszewski.app.teryt.infrastructure.cache.AfterCommitCacheEvictor;
 import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.NewerYearImportedException;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
+import pl.apiraszewski.app.teryt.terc.domain.model.TercImportedEvent;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercEntity;
 import pl.apiraszewski.app.teryt.terc.domain.model.entity.TercYearEntity;
 import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercRepository;
@@ -65,6 +67,7 @@ public class TercImportService {
   private final TercRepository tercRepository;
   private final TercYearRepository tercYearRepository;
   private final AfterCommitCacheEvictor cacheEvictor;
+  private final ApplicationEventPublisher eventPublisher;
 
   /**
    * Imports Terc data from a CSV file into the database.
@@ -86,6 +89,13 @@ public class TercImportService {
    * @throws IOException If an I/O error occurs.
    */
   public void importAllTerc() throws IOException {
+    SortedMap<Year, List<CSVRecord>> recordsByYear = readBundledFiles();
+    if (!recordsByYear.isEmpty()) {
+      importYears(recordsByYear);
+    }
+  }
+
+  private SortedMap<Year, List<CSVRecord>> readBundledFiles() throws IOException {
     PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
     Resource[] resources = resolver.getResources("classpath*:/csv/terc/TERC_Urzedowy_*.csv");
     Arrays.sort(resources, Comparator.comparing(r -> Objects.toString(r.getFilename(), "")));
@@ -103,28 +113,40 @@ public class TercImportService {
         }
       }
     }
-    if (recordsByYear.isEmpty()) {
-      return;
-    }
+    return recordsByYear;
+  }
 
-    // Newer years are fine here as long as this run re-imports them too, in chronological order
+  private void importYears(SortedMap<Year, List<CSVRecord>> recordsByYear) {
+    throwIfNewerYearNotIn(recordsByYear);
+    recordsByYear.forEach(this::importYear);
+    eventPublisher.publishEvent(new TercImportedEvent(recordsByYear.lastKey()));
+  }
+
+  /** Newer years are fine as long as this run imports them too, in chronological order. */
+  private void throwIfNewerYearNotIn(SortedMap<Year, List<CSVRecord>> recordsByYear) {
     List<Year> yearsNotReimported = tercYearRepository.findAllYearsOrdered().stream()
         .filter(year -> !recordsByYear.containsKey(year))
         .toList();
     NewerYearImportedException.throwIfAnyNewer("TERC", recordsByYear.firstKey(), yearsNotReimported);
-    recordsByYear.forEach(this::importYear);
   }
 
   /**
-   * Cleans all TERC and TERC year records and re-imports all CSV files from scratch.
+   * Cleans all TERC and TERC year records and re-imports all CSV files from scratch. Refuses to do it when the
+   * register holds a newer year than the files, for example from synchronisation, because that year would be lost.
    *
    * @throws IOException If an I/O error occurs.
    */
   public void reimportAllTerc() throws IOException {
+    SortedMap<Year, List<CSVRecord>> recordsByYear = readBundledFiles();
+    if (recordsByYear.isEmpty()) {
+      return;
+    }
+    throwIfNewerYearNotIn(recordsByYear);
+
     log.info("Cleaning up all TERC data before full re-import");
     tercRepository.deleteAllInBatch();
     tercYearRepository.deleteAllInBatch();
-    importAllTerc();
+    importYears(recordsByYear);
   }
 
   /**
@@ -153,6 +175,7 @@ public class TercImportService {
     Year targetYear = retrieveYearFromRecord(recordsList.getFirst());
     NewerYearImportedException.throwIfAnyNewer("TERC", targetYear, tercYearRepository.findAllYearsOrdered());
     importYear(targetYear, recordsList);
+    eventPublisher.publishEvent(new TercImportedEvent(targetYear));
   }
 
   private List<CSVRecord> parseRecords(Reader reader) throws IOException {

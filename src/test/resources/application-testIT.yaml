@@ -11,4 +11,6 @@ spring:
   datasource:
     driver-class-name: org.postgresql.Driver
 
-
+terc:
+  # Tests must not call a real embedding model after a committed import
+  reindex-after-import: false
