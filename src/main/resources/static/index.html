@@ -230,6 +230,8 @@
   const EXAMPLES = JSON.parse(document.getElementById('examples').textContent);
   const API = document.querySelector('meta[name=api-base]').content.replace(/\/$/, '');
   const LIVE_CHECK_MS = 3000;
+  // Longer than the check of the API, because without the recordings a slow connection would show an empty page
+  const RECORDINGS_TIMEOUT_MS = 15000;
   const RANKING_LIMIT = 15;
 
   const byId = (id) => document.getElementById(id);
@@ -558,7 +560,7 @@
   });
 
   async function loadRecordings() {
-    const response = await fetch('demo-recordings.json', {signal: AbortSignal.timeout(LIVE_CHECK_MS)});
+    const response = await fetch('demo-recordings.json', {signal: AbortSignal.timeout(RECORDINGS_TIMEOUT_MS)});
     if (!response.ok) throw new ApiError(response.status);
     return response.json();
   }

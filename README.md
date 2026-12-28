@@ -1,5 +1,6 @@
-# Teryt — Serwis Danych Terytorialnych i Adresowych / Territorial and Address Data Service
+# Teryt: API polskich adresów i jednostek terytorialnych / Polish address and territorial data API
 
+[![CI](https://github.com/piratusss/Teryt/actions/workflows/ci.yml/badge.svg)](https://github.com/piratusss/Teryt/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-1.6.0-blue.svg)](CHANGELOG.md)
 [![Java 25](https://img.shields.io/badge/Java-25-orange.svg)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
@@ -7,50 +8,49 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-PostGIS%20%2B%20pgvector-blue.svg)](https://www.postgresql.org/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-* [🇵🇱 Wersja Polska](#-wersja-polska)
-  * [O projekcie](#o-projekcie)
-  * [Główne moduły](#główne-moduły)
-  * [Architektura i stos technologiczny](#architektura-i-stos-technologiczny)
-  * [Architektura AI (C4 Container & ADR)](#architektura-ai-c4-container--adr)
-  * [Podłączenie klienta MCP (Claude Desktop / Cursor / Roo Code)](#podłączenie-klienta-mcp-claude-desktop--cursor--roo-code)
-  * [Interaktywne Demo (Spatial AI + Mapa Leaflet)](#interaktywne-demo-spatial-ai--mapa-leaflet)
-  * [Obserwowalność AI (Prometheus & Grafana)](#obserwowalność-ai-prometheus--grafana)
-  * [Wersje i historia zmian](#wersje-i-historia-zmian)
-    * [Wersja 1.0.0 (Wydanie bazowe)](#wersja-100-wydanie-bazowe)
-    * [Wersja 1.1.0 (Optymalizacje, Temporal TERC & Security)](#wersja-110-optymalizacje-temporal-terc--security)
-    * [Wersja 1.2.0 (Temporal SIMC/ULIC, PostGIS & Import Asynchroniczny)](#wersja-120-temporal-simculic-postgis--import-asynchroniczny)
-    * [Wersja 1.3.0 (Wydajność, Autouzupełnianie, Drzewo TERYT, PostGIS & Parser Adresu)](#wersja-130-wydajność-autouzupełnianie-drzewo-teryt-postgis--parser-adresu)
-    * [Wersja 1.4.0 (Spatial AI, pgvector, Deterministyczne @Tool, Guardrails & Eval)](#wersja-140-spatial-ai-pgvector-deterministyczne-tool-guardrails--eval)
-    * [Wersja 1.4.1 (Rate Limiting OWASP LLM10 & FinOps Query Cache)](#wersja-141-rate-limiting-owasp-llm10--finops-query-cache)
-    * [Wersja 1.4.2 (MCP Server, Hybrid Search RRF & Mapa AI)](#wersja-142-mcp-server-hybrid-search-rrf--mapa-ai)
-    * [Wersja 1.5.0 (Obserwowalność LLMOps Prometheus/Grafana & Resilience4j Circuit Breaker)](#wersja-150-obserwowalność-llmops-prometheusgrafana--resilience4j-circuit-breaker)
-    * [Wersja 1.6.0 (Adresy PRG, dane 2026, ludność i szybsze lokalne AI)](#wersja-160-adresy-prg-dane-2026-ludność-i-szybsze-lokalne-ai)
-  * [Wymagania systemowe](#wymagania-systemowe)
-  * [Uruchomienie projektu](#uruchomienie-projektu)
-    * [Tryb AI: local vs cloud](#tryb-ai-local-vs-cloud)
-  * [Benchmark modeli AI (Eval)](#benchmark-modeli-ai-eval)
-  * [Endpointy API i przykłady](#endpointy-api-i-przykłady)
-* [🇬🇧 English Version](#-english-version)
-  * [About the Project](#about-the-project)
-  * [Core Modules](#core-modules)
-  * [Architecture & Tech Stack](#architecture--tech-stack)
-  * [Versions & Changelog](#versions--changelog)
-    * [Version 1.0.0 (Baseline Release)](#version-100-baseline-release)
-    * [Version 1.1.0 (Optimizations, Temporal TERC & Security)](#version-110-optimizations-temporal-terc--security)
-    * [Version 1.2.0 (Temporal SIMC/ULIC, PostGIS & Async Import)](#version-120-temporal-simculic-postgis--async-import)
-    * [Version 1.3.0 (Performance, Autocomplete, TERYT Tree, PostGIS & Address Parser)](#version-130-performance-autocomplete-teryt-tree-postgis--address-parser)
-    * [Version 1.4.0 (Spatial AI, pgvector, Deterministic @Tool, Guardrails & Eval)](#version-140-spatial-ai-pgvector-deterministic-tool-guardrails--eval)
-    * [Version 1.4.1 (OWASP LLM10 Rate Limiting & FinOps Query Cache)](#version-141-owasp-llm10-rate-limiting--finops-query-cache)
-    * [Version 1.4.2 (MCP Server, Hybrid Search RRF & Interactive AI Map)](#version-142-mcp-server-hybrid-search-rrf--interactive-ai-map)
-    * [Version 1.5.0 (LLMOps Prometheus/Grafana Observability & Resilience4j Circuit Breaker)](#version-150-llmops-prometheusgrafana-observability--resilience4j-circuit-breaker)
-    * [Version 1.6.0 (PRG Addresses, 2026 Data, Population & Faster Local AI)](#version-160-prg-addresses-2026-data-population--faster-local-ai)
-  * [Prerequisites](#prerequisites)
-  * [Getting Started](#getting-started)
-  * [API Endpoints & Usage](#api-endpoints--usage)
+🇵🇱 Sprawdza polskie adresy, pokazuje gminy, powiaty i ich granice oraz odpowiada na pytania zadane zwykłym językiem. Dane pochodzą z GUS i GUGiK.
+
+🇬🇧 Checks Polish addresses, shows administrative units with their borders and answers questions in natural language. The data comes from Statistics Poland and GUGiK.
+
+### [▶ Demo](https://piratusss.github.io/Teryt/) · [🇵🇱 Dokumentacja](#-wersja-polska) · [🇬🇧 Documentation](#-english-version) · [ADR](docs/adr/) · [Changelog](CHANGELOG.md)
+
+Demo działa w przeglądarce na nagranych odpowiedziach API. / The demo runs in the browser on recorded API answers.
+
+![Asystent AI z mapą / AI assistant with a map](docs/assets/ai-map-demo.gif)
+
+**Najważniejsze cechy**
+
+- **8,6 mln adresów** z państwowego rejestru PRG: sprawdzanie adresów, także wpisanych jako zwykły tekst, i wyszukiwanie współrzędnych.
+- **Asystent AI bez zmyślonych kodów:** model nie pisze zapytań SQL, tylko wybiera z 15 gotowych narzędzi. Odpowiedź z kodem spoza bazy jest blokowana ([ADR-001](docs/adr/001-tool-calling-vs-text-to-sql.md), [ADR-003](docs/adr/003-zero-hallucination-guardrails.md)).
+- **Historia rejestrów:** stary kod prowadzi do jednostki, która go zastąpiła.
+- **Wyszukiwanie hybrydowe** łączy wyniki wektorowe (`pgvector`) i tekstowe (`pg_trgm`), więc radzi sobie z literówkami ([ADR-006](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md)).
+- **Przygotowane do działania na serwerze:** limity zapytań, circuit breaker, metryki Prometheus z dashboardem Grafana i serwer MCP dla innych asystentów.
+
+**Highlights**
+
+- **8.6 million addresses** from the official PRG register: checking addresses, also typed as free text, and finding their coordinates.
+- **AI assistant without made-up codes:** the model writes no SQL and only chooses from 15 ready tools. An answer with a code that is not from the database is blocked ([ADR-001](docs/adr/001-tool-calling-vs-text-to-sql.md), [ADR-003](docs/adr/003-zero-hallucination-guardrails.md)).
+- **History of the registers:** an old code leads to the unit that replaced it.
+- **Hybrid search** joins vector (`pgvector`) and text (`pg_trgm`) results, so it copes with typos ([ADR-006](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md)).
+- **Ready to run on a server:** rate limits, a circuit breaker, Prometheus metrics with a Grafana dashboard and an MCP server for other assistants.
 
 ---
 
 # 🇵🇱 Wersja Polska
+
+- [O projekcie](#o-projekcie)
+- [Główne moduły](#główne-moduły)
+- [Architektura i stos technologiczny](#architektura-i-stos-technologiczny)
+- [Architektura AI (C4 Container & ADR)](#architektura-ai-c4-container--adr)
+- [Podłączenie klienta MCP (Claude Desktop / Cursor / Roo Code)](#podłączenie-klienta-mcp-claude-desktop--cursor--roo-code)
+- [Strona demo](#strona-demo)
+- [Interaktywne Demo (Spatial AI + Mapa Leaflet)](#interaktywne-demo-spatial-ai--mapa-leaflet)
+- [Obserwowalność AI (Prometheus & Grafana)](#obserwowalność-ai-prometheus--grafana)
+- [Źródła danych](#źródła-danych)
+- [Wymagania systemowe](#wymagania-systemowe)
+- [Uruchomienie projektu](#uruchomienie-projektu)
+- [Benchmark modeli AI (Eval)](#benchmark-modeli-ai-eval)
+- [Endpointy API i przykłady](#endpointy-api-i-przykłady)
 
 ## O projekcie
 
@@ -290,6 +290,8 @@ Dla wersji Claude Desktop obsługujących w pliku `claude_desktop_config.json` t
 
 Bez działającego API ta sama strona pokazuje przykłady z nagranych odpowiedzi, więc można ją umieścić na zwykłym serwerze plików. Adres API wpisuje się wtedy w `<meta name="api-base">`. Nagrania odświeża `python scripts/record-demo.py http://localhost:8080`.
 
+Ta strona z nagranymi odpowiedziami jest też na GitHub Pages: [piratusss.github.io/Teryt](https://piratusss.github.io/Teryt/). Publikuje ją `.github/workflows/pages.yml`.
+
 Na serwerze dostępnym z internetu użyj profili `local,demo`. Wymagają `POSTGRESQL_DB_USER`, `POSTGRESQL_DB_PASSWORD` i `APP_ADMIN_PASSWORD`, a za reverse proxy także `TRUSTED_PROXIES`. Sam profil `local` przyjmuje połączenia tylko z tego komputera (zmiana: `SERVER_ADDRESS`). W Dockerze port aplikacji też jest tylko lokalny, a otwiera go `APP_BIND_ADDRESS=0.0.0.0`.
 
 ## Interaktywne Demo (Spatial AI + Mapa Leaflet)
@@ -297,8 +299,6 @@ Na serwerze dostępnym z internetu użyj profili `local,demo`. Wymagają `POSTGR
 Po uruchomieniu aplikacji dostępny jest gotowy, publiczny interfejs webowy (bez dodatkowego kroku builda frontendu):
 
 👉 **`http://localhost:8080/ai-map.html`**
-
-![Spatial AI Map Demo](docs/assets/ai-map-demo.gif)
 
 [Nagranie MP4 w Full HD](docs/assets/ai-map-demo.mp4). Model działał lokalnie (Ollama, `qwen3.5:9b`), a oczekiwanie na jego odpowiedzi (4–30 s) jest przyspieszone. / [Full HD MP4 recording](docs/assets/ai-map-demo.mp4). The model ran locally and the wait for its answers (4–30 s) is sped up.
 
@@ -329,271 +329,6 @@ W repozytorium znajduje się gotowy do zaimportowania szablon dashboardu (*Teryt
 📊 **[`docs/monitoring/grafana-spatial-ai-dashboard.json`](docs/monitoring/grafana-spatial-ai-dashboard.json)**
 
 Szczegółowe uzasadnienie architektury telemetrii i odporności znajduje się w [ADR-007](docs/adr/007-llmops-observability-prometheus-grafana.md) oraz [ADR-008](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md).
-
----
-
-## Wersje i historia zmian
-
-### Wersja 1.0.0 (Wydanie bazowe)
-*Wersja bazowa zarejestrowana w historii repozytorium git.*
-
-- **Fundament aplikacji**: Wstępna implementacja oparta o Spring Boot 3.2.3 i Java 21.
-- **Implementacja modułów**: Bazowe kontrolery i serwisy dla TERC, SIMC, ULIC, Border, PostCode, Country, Geocoding, Search, Verification.
-- **Model danych TERC**: Tradycyjny klucz złożony `(code, year)` — każdy rok importu tworzył pełną kopię danych w tabeli `terc`.
-- **Pamięć podręczna**: Własna generyczna klasa pomocnicza `CacheStore<T>` bazująca na Google Guava Cache.
-- **Baza danych**: Skrypty migracyjne Flyway tworzące podstawowe tabele terytorialne w PostgreSQL.
-- **Brak autoryzacji**: Endpointy administracyjne importu danych były otwarte.
-- **Testy**: Testy jednostkowe oraz integracyjne z wykorzystaniem kontenerów Testcontainers (PostgreSQL).
-
----
-
-### Wersja 1.1.0 (Optymalizacje, Temporal TERC & Security)
-*Wydanie wprowadzające architekturę temporalną TERC, zabezpieczenia Spring Security, nowoczesną pamięć podręczną oraz reguły ArchUnit.*
-
-#### 🔒 Bezpieczeństwo (Spring Security)
-- Wprowadzono konfigurację `WebSecurityConfig` z bezstanowym zarządzaniem sesjami (`SessionCreationPolicy.STATELESS`).
-- Publiczny dostęp dla operacji odczytu: `GET /v1/**`, weryfikacji adresów `POST /v1/verify-address/**`, dokumentacji OpenAPI `/swagger-ui/**` oraz metryk `/actuator/**`.
-- Zabezpieczenie endpointów importu danych (`/v1/**/csv/**`, `/v1/**/import/**`) — wymagana rola `ADMIN` oraz autoryzacja HTTP Basic.
-
-#### ⏳ Model Temporalny TERC & Import Różnicowy (SCD Type 2 / Delta)
-- **Nowa migracja Flyway (`V202611241530__Convert_terc_to_temporal.sql`)**:
-  - Przejście ze sztywnego klucza `(code, year)` na model przedziałów ważności `year_from` i `year_to` z kluczem głównym UUID.
-  - Tabela `terc_year` ewidencjonująca zaimportowane roczniki.
-  - Zastosowanie indeksów temporalnych i hierarchicznych: `idx_terc_temporal`, `idx_terc_hierarchy`, `idx_terc_name`.
-- **Inteligentny import różnicowy (`TercImportService`)**:
-  - Rekordy niezmienione nie są powielane pomiędzy rocznikami (drastyczna redukcja rozmiaru bazy).
-  - Wykrywanie zmian: modyfikacje jednostki powodują zamknięcie `year_to` poprzedniego wpisu i utworzenie nowego wiersza.
-  - Usunięcie jednostki powoduje zamknięcie jej ważności.
-- Dodano dedykowany test integracyjny weryfikujący logikę delty: `TercTemporalDeltaTestIT`.
-- Przygotowano zarys kontrolera nowej generacji `TercV2Controller` (`/v2/terc`).
-
-#### ⚡ Modernizacja pamięci podręcznej (Spring Cache + Caffeine)
-- Usunięto przestarzały `CacheStore` i zależność do biblioteki Guava.
-- Wdrożono natywny `CaffeineCacheManager` z adnotacją `@EnableCaching`.
-- Dodano deklaratywne `@Cacheable` w serwisach (m.in. `TercService`) z buforowaniem województw, szczegółów TERC oraz granic i państw.
-
-#### 🏛️ Jakość kodu i Architektura (ArchUnit)
-- Dodano testy architektoniczne **ArchUnit** (`ArchitectureTest`), gwarantujące niezależność warstwy domenowej (`domain`) od warstwy prezentacji (`endpoint`) oraz spójne nazewnictwo kontrolerów.
-- Naprawiono literówkę w nazwach pakietów: `enpoint` → `endpoint`.
-- Przeniesiono mappery DTO (np. `AddressVerificationResponseMapper`) z domeny do warstwy endpoint.
-- Rozszerzono klasę narzędziową `TerytCodeUtil` oraz dodano wyczerpujący zestaw testów `TerytCodeUtilTest`.
-
-#### 📦 Aktualizacja zależności i bibliotek
-- Spring Boot: `3.2.3` → `3.5.16`
-- Spring Cloud: `2023.0.0` → `2025.0.3`
-- MapStruct: `1.5.5.Final` → `1.6.3`
-- Testcontainers: `1.19.6` → `1.21.4`
-- OWASP Dependency Check: `9.0.9` → `13.0.0`
-- Zaktualizowano biblioteki pomocnicze: `commons-io` (2.22.0), `commons-csv` (1.14.1), `commons-lang3` (3.22.0), `gson` (2.15.0).
-- Dodano `micrometer-registry-prometheus` dla metryk Prometheus.
-
-#### 🐳 Środowisko i konteneryzacja
-- Zoptymalizowano `Dockerfile`: wieloetapowy build (multi-stage), buforowanie zależności `dependency:go-offline`, uruchamianie aplikacji z prawami nieuprzywilejowanego użytkownika (`appuser`).
-- Zaktualizowano `docker-compose.yml`: wykorzystanie obrazu bazy danych `postgis/postgis:16-3.4-alpine`, dodanie `healthcheck` dla PostgreSQL.
-
----
-
-### Wersja 1.2.0 (Temporal SIMC/ULIC, PostGIS & Import Asynchroniczny)
-*Najnowsza wersja wprowadzająca pełny model temporalny dla SIMC i ULIC, silnik zapytań przestrzennych PostGIS oraz asynchroniczny import danych ze śledzeniem zadań.*
-
-#### ⏳ Pełny Model Temporalny dla SIMC i ULIC (SCD Type 2 / Delta)
-- **Migracja Flyway (`V202611251610__Convert_simc_and_ulic_to_temporal.sql`)**:
-  - Rozszerzono architekturę temporalną na katalogi **SIMC** (miejscowości) i **ULIC** (ulice).
-  - Usunięto przestarzałe klucze złożone (`SimcEntityPK`, `UlicEntityPK`) i zastąpiono je dedykowanym kluczem głównym `UUID` oraz atrybutami przedziałów ważności `year_from` i `year_to`.
-  - Wprowadzono tabele ewidencjonujące roczniki: `simc_year` oraz `ulic_year` wraz z repozytoriami `SimcYearRepository` i `UlicYearRepository`.
-  - Utworzono zoptymalizowane indeksy temporalne, kodowe, nazewnicze i hierarchiczne:
-    - SIMC: `idx_simc_temporal`, `idx_simc_code`, `idx_simc_name`, `idx_simc_hierarchy`.
-    - ULIC: `idx_ulic_temporal`, `idx_ulic_code`, `idx_ulic_name`, `idx_ulic_hierarchy`.
-- **Inteligentny import różnicowy (Delta Import)**:
-  - Zaimplementowano algorytm delty w `SimcImportService` i `UlicImportService`: rekordy niezmienione nie są powielane, zmiany powodują zamknięcie `year_to` poprzedniego wpisu, a brakujące rekordy są zamykane.
-  - Zoptymalizowano zapis wsadowy (`saveInBatches`) z okresowym wywoływaniem `EntityManager.flush()` i `clear()`, eliminując narzut pamięciowy przy setkach tysięcy rekordów.
-  - Zaktualizowano metody serwisów domenowych `SimcService` i `UlicService` (`findBy...AndYear`, fallback do najnowszego dostępnego rocznika).
-
-#### 🗺️ Wyszukiwanie Przestrzenne PostGIS (Point-in-Polygon / GIS)
-- **Migracja Flyway (`V202611251600__Add_postgis_to_border.sql`)**:
-  - Aktywowano rozszerzenie PostGIS (`CREATE EXTENSION IF NOT EXISTS postgis`).
-  - Dodano do tabeli `border` kolumnę geometrii `geom GEOMETRY(Geometry, 4326)` oraz przestrzenny indeks GiST `idx_border_geom_gist`.
-  - Wdrożono procedurę i trigger `trg_border_update_geom`, automatycznie synchronizujący kolumnę `geom` na podstawie tekstu GeoJSON podczas operacji `INSERT` i `UPDATE`.
-- **Nowy endpoint geolokalizacyjny (`BorderController`)**:
-  - `GET /v1/border/locate?lat={lat}&lon={lon}` — natychmiastowe wyszukiwanie jednostek administracyjnych (województwo, powiat, gmina) pokrywających podane współrzędne GPS z użyciem zapytania natywnego `ST_Contains`.
-  - Zabezpieczono maper `BorderResponseMapper` przed wartościami `null` przy brakujących powiązaniach TERC.
-
-#### ⚡ Asynchroniczny Import Danych i Monitorowanie Zadań (ImportJobTracker)
-- **Wielowątkowość i asynchroniczność (`AsyncConfig`)**:
-  - Skonfigurowano pulę wątków `importTaskExecutor` (`ThreadPoolTaskExecutor`, `@EnableAsync`) dedykowaną do czasochłonnych importów danych terytorialnych w tle.
-- **Śledzenie zadań w tle (`ImportJobTracker` & `ImportJobInfo`)**:
-  - Wprowadzono bezpieczny współbieżnie rejestr zadań importu ze statusami: `PENDING`, `IN_PROGRESS`, `COMPLETED`, `FAILED`.
-  - Zapewniono monitorowanie liczby przetworzonych i całkowitych rekordów oraz komunikatów postępu.
-- **Nowe endpointy asynchroniczne i administracyjne**:
-  - `POST /v1/simc/csv/upload-async` — asynchroniczne rozpoczęcie importu SIMC (zwraca `jobId`).
-  - `GET /v1/simc/csv/status/{jobId}` — pobranie aktualnego stanu i postępu importu SIMC.
-  - `POST /v1/ulic/csv/upload-async` — asynchroniczne rozpoczęcie importu ULIC.
-  - `GET /v1/ulic/csv/status/{jobId}` — pobranie stanu i postępu importu ULIC.
-  - `POST /v1/terc/csv` — automatyczny import wszystkich dostępnych plików urzędowych TERC z zasobów (`importAllTerc`).
-  - `POST /v1/terc/csv/reimport` — wyczyszczenie tabel i pełny ponowny import TERC (`reimportAllTerc`).
-
-#### 🔍 Architektura i Refaktoryzacja Wyszukiwarki (SearchService)
-- **Separacja odpowiedzialności**:
-  - Logika wyszukiwania jednostek terytorialnych wraz z rozwiązywaniem ścieżek hierarchicznych została przeniesiona z `SearchController` do dedykowanego serwisu domenowego `SearchService`.
-  - Wprowadzono model domenowy `SearchItem` oraz mapper `SearchResponseMapper` wygenerowany przez MapStruct.
-- **Optymalizacja zapytań (Batch TERC Lookup)**:
-  - Wzbogacono `TercService` o metodę `getNamesByTercCodes`, która hurtowo pobiera nazwy jednostek terytorialnych w jednym zapytaniu SQL, eliminując problem N+1.
-- **Pokrycie testami**:
-  - Dodano dedykowany zestaw testów jednostkowych `SearchServiceTest` weryfikujący wyszukiwanie, uzupełnianie ścieżek i obcinanie kodów gmin (`communesLimit`).
-
-#### 📂 Aktualizacja Danych Urzędowych TERYT i Narzędzia
-- **Nowe zbiory danych**:
-  - Dodano urzędowe pliki CSV TERC dla lat: 2017, 2018, 2019, 2020, 2022, 2023, 2025 oraz najnowszy `TERC_Urzedowy_2026-11-25.csv`.
-  - Dodano najnowszy plik urzędowy SIMC `SIMC_Urzedowy_2026-11-25.csv` (ponad 100 tys. miejscowości).
-  - Skompilowano gotową migrację danych temporalnych TERC: `V202611251430__Reimport_terc.sql`.
-- **Skrypty pomocnicze**:
-  - Utworzono skrypt Python `scripts/generate_terc_sql.py` automatyzujący przetwarzanie plików CSV TERC i generowanie zoptymalizowanych skryptów migracji SQL ze strukturą SCD Type 2.
-
-#### 🔒 Bezpieczeństwo i Testy
-- Zaktualizowano reguły bezpieczeństwa w `WebSecurityConfig` dla endpointów importowych: `/v1/*/csv/**` oraz `/v1/*/import/**` (wymagana autoryzacja HTTP Basic i rola `ADMIN`).
-- Dodano i zaktualizowano testy integracyjne i jednostkowe: `BorderControllerTestIT`, `BorderControllerTest`, `SearchServiceTest`, `SimcServiceTest`, `UlicServiceTest`, `TercControllerTestIT`, `TercTemporalDeltaTestIT`.
-
----
-
-### Wersja 1.3.0 (Wydajność, Autouzupełnianie, Drzewo TERYT, PostGIS & Parser Adresu)
-*Wersja przynosząca przełomową optymalizację szybkości zapytań, kompresję sieciową, endpointy autouzupełniania dla UI, hierarchiczne drzewo terytorialne, zaawansowaną analitykę PostGIS oraz moduł parsowania adresów.*
-
-#### ⚡ Wydajność i Baza Danych (pg_trgm, unaccent & Kompresja HTTP)
-- **Migracja Flyway (`V202611291400__Add_trgm_unaccent_and_spatial_indexes.sql`)**:
-  - Aktywacja rozszerzeń PostgreSQL: `pg_trgm` (trigramy) oraz `unaccent` (usuwanie znaków diakrytycznych).
-  - Utworzenie deterministycznej funkcji opakowującej `immutable_unaccent(text)`.
-  - Indeksy GIN Trigramowe dla tabel `simc`, `ulic` i `terc` przyspieszające wyszukiwanie podciągów `LIKE '%fraza%'` z kilkuset milisekund do pojedynczych milisekund.
-  - Wsparcie dla wyszukiwania bez polskich znaków: wpisanie *"Krakow"*, *"Lodz"*, *"Poznan"* automatycznie odnajduje *"Kraków"*, *"Łódź"*, *"Poznań"*.
-- **Kompresja odpowiedzi HTTP (GZIP)**:
-  - Włączono `server.compression.enabled=true` dla typów `application/json`, `application/geo+json` i `text/plain`.
-  - Drastyczna redukcja zużycia pasma o 75–85% przy transferze wielkich geometrii GeoJSON i list miejscowości/ulic.
-
-#### 🔍 Wyszukiwarka Autocomplete / Typeahead
-- Nowy endpoint `GET /v1/search/autocomplete?phrase={phrase}&limit=10&type=ALL` (obsługa parametru `?phrase=` oraz `?q=`):
-  - Lekka struktura odpowiedzi `AutocompleteResponse` (pola `id`, `label`, `sublabel`, `type`, `tercCode`, `simcCode`, `ulicCode`).
-  - Hierarchiczna ścieżka w `sublabel` (np. `"gm. Warszawa, pow. Warszawa, woj. MAZOWIECKIE"`).
-  - Wzbogacenie konfiguracji pamięci podręcznej Caffeine o cache `autocomplete`.
-
-#### 🏛️ Hierarchiczne Drzewo Terytorialne (Tree & Children API)
-- `GET /v1/terc/tree` oraz `GET /v2/terc/tree`:
-  - Zwraca w jednym zapytaniu kompletne drzewo podziału administracyjnego kraju (Województwo → Powiaty → Gminy) w postaci struktury `TercTreeNode`.
-  - Buforowane w Caffeine Cache (`tercTree`) z czasem odpowiedzi < 1 ms.
-- `GET /v1/terc/{code}/children` oraz `GET /v2/terc/{code}/children`:
-  - Pobieranie bezpośrednich jednostek podrzędnych dla wskazanego kodu TERC (województwo → powiaty, powiat → gminy).
-
-#### 🗺️ Rozszerzenie PostGIS (Centroid, BBOX, Simplify & Nearby)
-- **Uproszczenie geometrii (Simplify)**: `GET /v1/border/{tercCode}?simplify=0.005` z użyciem PostGIS `ST_SimplifyPreserveTopology` – redukuje wagę poligonów granic z 2 MB do kilkudziesięciu KB na potrzeby urządzeń mobilnych i map wektorowych.
-- **Wyszukiwanie w promieniu (Nearby)**: `GET /v1/border/nearby?lat={lat}&lon={lon}&radiusKm=10&limit=10` z użyciem `ST_DWithin` na sferze ziemskiej.
-- **BBOX i Centroid**: automatyczne wyznaczanie prostokąta otaczającego GeoJSON `bbox: [minLon, minLat, maxLon, maxLat]` oraz środka ciężkości `centroid: {lat, lon}` w odpowiedzi `BorderResponse`.
-
-#### 📮 Inteligentny Parser Adresów (`/v1/verify-address/parse`)
-- Nowy endpoint `POST /v1/verify-address/parse` przyjmujący dowolny surowy ciąg adresu (np. `{"rawAddress": "ul. Marszałkowska 10/12, 00-001 Warszawa"}`):
-  - Rozpoznaje kod pocztowy, cechę ulicy (`ul.`, `al.`, `pl.`), numer porządkowy budynku/lokalu.
-  - Dopasowuje miejscowość (SIMC) i ulicę (ULIC), rozwiązuje kody TERC i weryfikuje istnienie budynku w bazie referencyjnej.
-
----
-
-### Wersja 1.4.0 (Spatial AI, pgvector, Deterministyczne @Tool, Guardrails & Eval)
-*Wydanie wprowadzające warstwę Spatial AI / RAG nad rejestrem TERC i PostGIS z wykorzystaniem Spring AI 2.1.0, `pgvector`, deterministycznych narzędzi `@Tool`, wielowarstwowych guardraili (Zero-Hallucination), FinOps Fast-Path, automatycznego zestawu ewaluacyjnego (Eval) oraz dokumentacji ADR/C4.*
-
-#### 🧬 Wektoryzacja semantyczna TERC (`pgvector` + `bge-m3`)
-- **Migracja Flyway (`V202612071420__Create_terc_embeddings.sql`)**: aktywacja rozszerzenia `vector`, tabela `terc_embeddings` (`embedding vector(1024)`, `terc_code CHAR(7) UNIQUE`, `terc_id UUID FK ON DELETE CASCADE`) oraz indeks **HNSW** (`vector_cosine_ops`).
-- **Indeksowanie wsadowe (`TercEmbeddingIndexer`)**: pobieranie jednostek TERC w paczkach po 200 rekordów, generowanie bogatych opisów tekstowych, idempotentny `UPSERT` po `terc_code` oraz wyszukiwanie semantyczne `TercEmbeddingRepository.findTopKSimilar`.
-- **Endpointy administracyjne (`TercAdminController`, rola `ADMIN`)**: `POST /api/admin/terc/reindex` (tryb asynchroniczny `202 Accepted` i synchroniczny `200 OK`) oraz `GET /api/admin/terc/reindex/status/{jobId}`.
-
-#### 🧭 Deterministyczne narzędzia przestrzenne (`TercSpatialTools`)
-- Zestaw 4 narzędzi Spring AI `@Tool` z lekkimi DTO (bez surowych geometrii WKB/GeoJSON) i twardymi limitami bezpieczeństwa (`max 100 km`, `LIMIT 50`, `TOP 5`):
-  - `searchTercSemantic(query)` — wyszukiwanie `TOP 5` w `pgvector`.
-  - `getUnitDetails(tercCode)` — oficjalne dane jednostki + centroid WGS84 i powierzchnia z PostGIS.
-  - `findUnitsInRadius(tercCode, radiusKm)` — zapytanie PostGIS `ST_DWithin`.
-  - `findAdjacentUnits(tercCode)` — sąsiednie jednostki tego samego szczebla (`ST_Touches` / `ST_Intersects`).
-
-#### 🛡️ Orkiestracja AI, FinOps Fast-Path i Zero-Hallucination Guardrails
-- **`SpatialAiOrchestrator` + `POST /api/ai/query` (`SpatialAiController`)**: zwraca odpowiedź wraz z metadanymi `usedTools`, `fastPath`, `latencyMs`.
-- **FinOps Fast-Path**: dla samodzielnego 7-cyfrowego kodu TERC (`^\d{7}$`) całkowicie omija LLM i wywołuje bezpośrednio `getUnitDetails` (`fastPath = true`).
-- **Guardrail wejścia (`PromptInputGuardrail`)**: odrzuca puste zapytania, treści > 500 znaków oraz próby prompt injection / jailbreak / eksfiltracji promptu (PL/EN, HTTP `400 Bad Request`).
-- **Guardrail wyjścia Zero-Hallucination (`TercOutputGuardrail`)**: weryfikuje każdy 7-cyfrowy kod w odpowiedzi LLM względem kodów zwróconych przez narzędzia w ramach danego żądania; blokuje halucynacje i loguje incydent (`ERROR`).
-
-#### 📊 AI Eval, Profile `local` / `cloud` i Architektura (ADR + C4)
-- Profile AI: `local` (Ollama `qwen3.5:9b` + `bge-m3`) oraz `cloud` (OpenAI / API kompatybilne z OpenAI).
-- Zestaw ewaluacyjny 16 przypadków ([`teryt-eval-dataset.json`](src/test/resources/eval/teryt-eval-dataset.json)) i runner [`SpatialAiEvalTestIT`](src/test/java/pl/apiraszewski/app/teryt/ai/eval/SpatialAiEvalTestIT.java) (`@Tag("ai-eval")`) z metrykami `avg`/`p95` i raportem Markdown.
-- Dokumentacja architektoniczna w [`docs/adr/`](docs/adr/) (`001`, `002`, `003`) oraz diagram C4 (Container).
-
----
-
-### Wersja 1.4.1 (Rate Limiting OWASP LLM10 & FinOps Query Cache)
-*Wydanie wzmacniające bezpieczeństwo i ekonomię publicznego endpointu `POST /api/ai/query` przed atakiem Denial of Wallet (OWASP LLM10: Unbounded Consumption) oraz redukujące koszty powtarzalnych zapytań AI.*
-
-#### 🛡️ Rate-Limiting per IP (`Bucket4j` + `Caffeine`)
-- **Ochrona wyłącznie dla `POST /api/ai/query`**: interceptor [`AiRateLimitInterceptor`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/ratelimit/AiRateLimitInterceptor.java) zarejestrowany w [`AiRateLimitConfig`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/AiRateLimitConfig.java) na bazie `com.bucket4j:bucket4j_jdk17-core` (`8.23.0`).
-- **Rozpoznawanie IP klienta**: poprawne odczytywanie pierwszego wpisu z nagłówka `X-Forwarded-For` z bezpiecznym fallbackiem na `RemoteAddr`.
-- **Ochrona pamięci**: buckety przechowywane w ograniczonym cache Caffeine (`maximumSize` + `expireAfterAccess`), co zapobiega wyciekom pamięci przy losowych adresach IP.
-- **Konfiguracja w `application.yaml` (`ai.rate-limit.*`)**:
-  - `ai.rate-limit.enabled=true`
-  - `ai.rate-limit.requests-per-minute=10`
-  - `ai.rate-limit.burst=15`
-  - `ai.rate-limit.bucket-ttl=15m`
-  - `ai.rate-limit.max-buckets=10000`
-- **Centralna obsługa HTTP `429`**: przekroczenie limitu rzuca `RateLimitExceededException`, który `AppExceptionHandler` tłumaczy na `429 Too Many Requests` z nagłówkiem `Retry-After` i standardowym `ErrorResponse` (akceptowane żądania otrzymują nagłówek `X-Rate-Limit-Remaining`).
-
-#### ⚡ FinOps Query Cache (`aiQuery`)
-- **Dedykowany cache Caffeine w `CacheConfig`**: `aiQuery` z limitem `1000` wpisów i TTL `15 min` (`expireAfterWrite`), automatycznie ewakuowany przy imporcie danych TERC (`TercImportService`).
-- **Normalizacja klucza**: zapytania są normalizowane (`trim`, redukcja wielokrotnych białych znaków, `toLowerCase(Locale.ROOT)`), dzięki czemu warianty wielkości liter i spacji trafiają w ten sam wpis cache.
-- **Cachowanie wyłącznie zweryfikowanych odpowiedzi**: odpowiedzi odrzucone przez `PromptInputGuardrail`, zablokowane przez `TercOutputGuardrail` (halucynacje), puste odpowiedzi LLM oraz nieznalezione jednostki fast-path nigdy nie są zapisywane w cache.
-- **Metadane trafienia w cache**: dodano pole `boolean cached` w `SpatialAiQueryResult` i `SpatialAiQueryResponse`, pozwalające klientom i testom rozróżniać odpowiedzi z cache (`cached: true`) bez wywoływania `ChatModel`.
-
----
-
-### Wersja 1.4.2 (MCP Server, Hybrid Search RRF & Mapa AI)
-*Wydanie rozszerzające warstwę Spatial AI o natywny serwer MCP (Streamable HTTP), wyszukiwanie hybrydowe RRF (`pgvector` + `pg_trgm`), interaktywną mapę Leaflet (`ai-map.html`) oraz pełną dokumentację architektoniczną (`ADR-004`–`ADR-006`).*
-
-#### 🔌 Serwer MCP (`Model Context Protocol` — Streamable HTTP)
-- Dodano starter `spring-ai-starter-mcp-server-webmvc` oraz konfigurację [`McpServerConfig`](src/main/java/pl/apiraszewski/app/teryt/ai/mcp/McpServerConfig.java) wystawiającą istniejące 4 narzędzia `@Tool` z `TercSpatialTools` przez `ToolCallbackProvider` pod ścieżką **`/mcp`** (`protocol: STREAMABLE`, `name: teryt-spatial-mcp`, `capabilities.tool: true`).
-- Odseparowany model bezpieczeństwa w [`WebSecurityConfig`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/WebSecurityConfig.java): `/mcp` i `/mcp/**` wymagają roli `ROLE_ADMIN` (HTTP Basic) lub opcjonalnego klucza API (`mcp.security.api-key` / `MCP_API_KEY`) weryfikowanego przez [`McpApiKeyAuthenticationFilter`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/security/McpApiKeyAuthenticationFilter.java) (`X-API-Key` lub `Authorization: Bearer`) z zasadą najmniejszych uprawnień (`ROLE_MCP_CLIENT`).
-- Zachowanie wszystkich twardych limitów narzędzi (brak surowych geometrii, promień ≤ `100 km`, `LIMIT 50`, `TOP 5`, zapytanie ≤ `500` znaków) oraz ujawnienie nagłówków `Mcp-Session-Id` i `Retry-After` w CORS.
-
-#### 🔎 Hybrid Search RRF (`pgvector` + `pg_trgm` / `immutable_unaccent`)
-- Nowa metoda [`TercEmbeddingRepository.findTopKHybrid`](src/main/java/pl/apiraszewski/app/teryt/terc/domain/model/repository/TercEmbeddingRepository.java) i rekord [`TercHybridMatch`](src/main/java/pl/apiraszewski/app/teryt/terc/domain/model/TercHybridMatch.java) łączące w jednym zapytaniu SQL `TOP 20` z indeksu HNSW (`pgvector`) oraz `TOP 20` z indeksu GIN (`pg_trgm` + `immutable_unaccent`) metodą **Reciprocal Rank Fusion (`k = 60`)** z zachowaniem filtrowania temporalnego `latest_year` (SCD Type 2).
-- Zaktualizowano narzędzie `TercSpatialTools.searchTercSemantic` do wyszukiwania hybrydowego RRF (`TOP 5`), zachowując wsteczną kompatybilność kontraktu `TercSemanticCandidate`.
-
-#### 🗺️ Interaktywny frontend mapowy (`ai-map.html`) i `referencedTercCodes`
-- Rozszerzono `TercOutputGuardrail.VerificationResult` o `verifiedTercCodes` oraz `SpatialAiQueryResult` / `SpatialAiQueryResponse` o listę `referencedTercCodes` (zapisywaną także w cache `aiQuery`).
-- Dodano publiczną stronę demo [`src/main/resources/static/ai-map.html`](src/main/resources/static/ai-map.html) (`http://localhost:8080/ai-map.html`, reguła `permitAll()` w `WebSecurityConfig` dla `/`, `/index.html`, `/ai-map.html`) z mapą Leaflet 1.9.4 + OpenStreetMap, klikalnymi kodami TERC oraz automatycznym renderowaniem uproszczonych granic z `GET /v1/border/{tercCode}?simplify=0.005`.
-
-#### 📐 Dokumentacja architektoniczna (ADR-004 – ADR-006)
-- Utworzono dokumenty [`ADR-004`](docs/adr/004-owasp-llm10-rate-limiting-and-caching.md), [`ADR-005`](docs/adr/005-mcp-server-for-spatial-tools.md) oraz [`ADR-006`](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md) i zaktualizowano diagram C4 (Container), konfigurację klientów MCP oraz instrukcję demo.
-
----
-
-### Wersja 1.5.0 (Obserwowalność LLMOps Prometheus/Grafana & Resilience4j Circuit Breaker)
-*Wydanie wprowadzające produkcyjną obserwowalność LLMOps/FinOps (Micrometer Prometheus + gotowy dashboard Grafany) oraz odporność warstwy LLM opartą o Resilience4j (`CircuitBreaker` + `TimeLimiter` + Graceful Degradation).*
-
-#### 📊 Obserwowalność LLMOps / FinOps (Prometheus & Grafana)
-- Nowy komponent [`SpatialAiMetrics`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/metrics/SpatialAiMetrics.java) publikujący pod `/actuator/prometheus` 5 dedykowanych metryk o niskiej kardynalności:
-  - `teryt_ai_requests_total{outcome, path}` (`success`, `input_blocked`, `output_blocked`, `rate_limited`, `error` × `llm`, `fast_path`, `cache`),
-  - `teryt_ai_guardrail_blocks_total{layer}` (`input`, `output`, `rate_limit`),
-  - `teryt_ai_tool_calls_total{tool}` (audyt wywołań `@Tool` w ścieżce LLM i Fast-Path),
-  - `teryt_ai_query_duration_seconds{path}` z percentylami `p50` / `p95` / `p99`,
-  - `teryt_ai_tokens_total{type}` (`prompt`, `completion`).
-- Zintegrowano instrumentację w `SpatialAiOrchestrator`, `PromptInputGuardrail`, `TercOutputGuardrail` oraz `AiRateLimitInterceptor`, a także dodano gotowy dashboard Grafany [`docs/monitoring/grafana-spatial-ai-dashboard.json`](docs/monitoring/grafana-spatial-ai-dashboard.json) (10 paneli LLMOps/FinOps).
-
-#### 🛡️ Odporność AI — Resilience4j Circuit Breaker, Timeout i Graceful Degradation
-- Dodano moduły **Resilience4j `2.3.0`** (`resilience4j-circuitbreaker`, `resilience4j-timelimiter`, `resilience4j-micrometer`) oraz konfigurację [`AiResilienceConfig`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/AiResilienceConfig.java) i [`AiResilienceProperties`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/AiResilienceProperties.java) dla instancji `spatialAiLlm` (okno `10`, min. `5` wywołań, próg awarii `50%`, `OPEN` `30s`, `3` wywołania w `HALF_OPEN`, timeout `45s` na Virtual Threads Java 25 `spatialAiLlmExecutor`, eksport metryk Resilience4j do Prometheusa).
-- **Ciągłość działania FinOps przy otwartym bezpieczniku:** `Query Cache` (`aiQuery`) oraz `Fast-Path` (7-cyfrowy kod TERC) działają całkowicie niezależnie od stanu `CircuitBreaker` i nadal zwracają HTTP `200 OK`, gdy dostawca LLM jest niedostępny.
-- **Kontrolowany HTTP `503` i opcjonalny fallback hybrydowy:** wprowadzono wyjątek [`AiServiceUnavailableException`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/exception/AiServiceUnavailableException.java) (mapowany w `AppExceptionHandler` na HTTP `503 Service Unavailable` z bezpiecznym komunikatem użytkownika) oraz opcjonalny `fallbackChatModel` Ollama (`ai.resilience.ollama-fallback-enabled=true`, `defaultCandidate=false`), oznaczający odpowiedzi flagą `degraded: true` w `SpatialAiQueryResponse` (z pełną weryfikacją `TercOutputGuardrail` i bez zapisu do cache `aiQuery`).
-
-#### 📐 Dokumentacja architektoniczna (ADR-007 – ADR-008)
-- Dodano dokumenty [`ADR-007`](docs/adr/007-llmops-observability-prometheus-grafana.md) (obserwowalność Prometheus & Grafana) oraz [`ADR-008`](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md) (Resilience4j Circuit Breaker i Graceful Degradation), zaktualizowano `README.md`, `AGENTS.md`, `OpenApiConfig` i wersję serwera MCP (`1.5.0`).
-
----
-
-### Wersja 1.6.0 (Adresy PRG, dane 2026, ludność i szybsze lokalne AI)
-*Pełna lista zmian: [CHANGELOG.md](CHANGELOG.md).*
-
-- **Adresy PRG:** import urzędowych adresów w tle (`POST /api/admin/buildings/import`), weryfikacja adresów na tych danych i dokładniejszy parser ([`ADR-009`](docs/adr/009-prg-address-import.md)).
-- **Dane 2026:** SIMC, ULIC, granice i kody pocztowe, a także współrzędne i odmiana nazw miejscowości oraz powierzchnia i ludność jednostek (`/v1/terc/{tercCode}/statistics`).
-- **Asystent AI:** odpowiada na pytania o ludność i powierzchnię, skraca długie listy, a profil `local` liczy embeddingi na procesorze.
-- **Zmiany wymagające uwagi:** `exists` może mieć wartość `null`, wyszukiwarki zwracają domyślnie do 500 wyników, import starszego rocznika kończy się błędem `409`, usunięto `GET /v1/border/import`, a wdrożenie za reverse proxy wymaga `TRUSTED_PROXIES`.
 
 ---
 
@@ -864,6 +599,15 @@ curl -X POST "http://localhost:8080/api/ai/query" \
 
 # 🇬🇧 English Version
 
+- [About the Project](#about-the-project)
+- [Core Modules](#core-modules)
+- [Architecture & Tech Stack](#architecture--tech-stack)
+- [Data Sources](#data-sources)
+- [Demo Page](#demo-page)
+- [Prerequisites](#prerequisites)
+- [Getting Started](#getting-started)
+- [API Endpoints & Usage](#api-endpoints--usage)
+
 ## About the Project
 
 **Teryt** is an enterprise-grade backend service built with **Spring Boot 4.2**, **Java 25 (LTS)**, and **Spring AI 2.1.0**. It delivers a high-performance REST API and a guarded Spatial AI layer for managing, querying, importing, analyzing spatial boundaries, and verifying data from Poland's **National Official Register of Territorial Division (TERYT)** maintained by the Central Statistical Office of Poland (GUS), as well as related postal (PNA) and address registers (PRG, EMUiA) and geocoding services (OpenStreetMap / Nominatim).
@@ -939,213 +683,7 @@ Key problems solved:
 - **Observability**: Spring Boot Actuator, Micrometer Prometheus (`SpatialAiMetrics`, Resilience4j metrics), and a ready-to-import Grafana dashboard ([`docs/monitoring/grafana-spatial-ai-dashboard.json`](docs/monitoring/grafana-spatial-ai-dashboard.json))
 - **Containerization**: Multi-stage Dockerfile, Docker Compose
 - **Testing**: JUnit 5, Mockito, Testcontainers (PostgreSQL), ArchUnit (architecture boundary rules), JaCoCo, AI Eval (`@Tag("ai-eval")`)
-- **Architecture Decision Records**: [`docs/adr/`](docs/adr/) (`001`, `002`, `003`, `004`, `005`, `006`, `007`, `008`)
-
----
-
-## Versions & Changelog
-
-### Version 1.0.0 (Baseline Release)
-*The baseline release recorded in the repository commit history.*
-
-- **Foundation**: Initial architecture on Spring Boot 3.2.3 and Java 21.
-- **Module Set**: Initial implementations of TERC, SIMC, ULIC, Border, PostCode, Country, Geocoding, Search, and Verification modules.
-- **Data Model**: Classical composite key `(code, year)` for TERC — importing a new year created a full duplicate set of all territorial rows.
-- **Caching**: Custom `CacheStore<T>` wrapper implemented using Google Guava Cache.
-- **Flyway Migrations**: Baseline database schemas for territorial registers.
-- **Security**: Unrestricted administrative endpoints.
-- **Testing**: Integration tests running against real PostgreSQL containers via Testcontainers.
-
----
-
-### Version 1.1.0 (Optimizations, Temporal TERC & Security)
-*Stable release introducing TERC temporal data modeling, Spring Security, Caffeine caching, and ArchUnit architecture rules.*
-
-#### 🔒 Security (Spring Security)
-- Implemented `WebSecurityConfig` with stateless session management.
-- Public read access for `GET /v1/**`, address verification `POST /v1/verify-address/**`, OpenAPI docs `/swagger-ui/**`, and `/actuator/**`.
-- Secured CSV and data import endpoints (`/v1/**/csv/**`, `/v1/**/import/**`) behind `ADMIN` role with HTTP Basic authentication.
-
-#### ⏳ Temporal TERC Model & Delta Import (SCD Type 2)
-- **Flyway Migration (`V202611241530__Convert_terc_to_temporal.sql`)**:
-  - Replaced composite `(code, year)` key with temporal validity intervals `(year_from, year_to)` and dedicated UUID primary keys.
-  - Added `terc_year` table to track imported vintage years.
-  - Added specialized indexes: `idx_terc_temporal`, `idx_terc_hierarchy`, and `idx_terc_name`.
-- **Smart Delta Import (`TercImportService`)**:
-  - Unchanged entities across years are no longer duplicated, saving vast amounts of database storage.
-  - Modified entities close the prior record's `year_to` and create a new active record.
-  - Entities absent in subsequent releases are marked as closed.
-- Added comprehensive integration test: `TercTemporalDeltaTestIT`.
-- Scaffolded next-generation API: `TercV2Controller` (`/v2/terc`).
-
-#### ⚡ Cache Modernization (Spring Cache + Caffeine)
-- Removed legacy Guava-based `CacheStore`.
-- Implemented Spring standard `@EnableCaching` with `CaffeineCacheManager`.
-- Configured declarative `@Cacheable` methods with composite cache keys (e.g. `CACHE_VOIVODESHIPS`, `CACHE_TERC_DETAILS`).
-
-#### 🏛️ Code Quality & Architecture (ArchUnit)
-- Added **ArchUnit** tests (`ArchitectureTest`) verifying that the `domain` layer has no dependencies on `endpoint` controllers and ensuring naming conventions.
-- Corrected package typo across classes: `enpoint` → `endpoint`.
-- Decoupled domain models by moving response mappers (such as `AddressVerificationResponseMapper`) to the endpoint layer.
-- Enhanced `TerytCodeUtil` and `@Teryt` validation logic with thorough unit test coverage.
-
-#### 📦 Dependency Upgrades
-- Spring Boot: `3.2.3` → `3.5.16`
-- Spring Cloud: `2023.0.0` → `2025.0.3`
-- MapStruct: `1.5.5.Final` → `1.6.3`
-- Testcontainers: `1.19.6` → `1.21.4`
-- OWASP Dependency Check: `9.0.9` → `13.0.0`
-- Helper libraries: `commons-io` (2.22.0), `commons-csv` (1.14.1), `commons-lang3` (3.22.0), `gson` (2.15.0).
-- Added `micrometer-registry-prometheus` for metric scraping.
-
-#### 🐳 Docker & Environment
-- Optimized multi-stage `Dockerfile` with `dependency:go-offline` caching and execution under a non-root `appuser`.
-- Updated `docker-compose.yml` to use `postgis/postgis:16-3.4-alpine` and container healthchecks.
-
----
-
-### Version 1.2.0 (Temporal SIMC/ULIC, PostGIS & Async Import)
-*Latest release delivering full temporal modeling for SIMC and ULIC, PostGIS spatial search, asynchronous import processing with job tracking, and search refactoring.*
-
-#### ⏳ Full Temporal Modeling for SIMC & ULIC (SCD Type 2 / Delta)
-- **Flyway Migration (`V202611251610__Convert_simc_and_ulic_to_temporal.sql`)**:
-  - Extended temporal architecture to **SIMC** (localities) and **ULIC** (streets) registries.
-  - Replaced legacy composite primary keys (`SimcEntityPK`, `UlicEntityPK`) with dedicated `UUID` identifiers and validity intervals (`year_from`, `year_to`).
-  - Added vintage tracking tables: `simc_year` and `ulic_year` with corresponding repositories `SimcYearRepository` and `UlicYearRepository`.
-  - Added high-performance temporal, code, name, and hierarchy indexes:
-    - SIMC: `idx_simc_temporal`, `idx_simc_code`, `idx_simc_name`, `idx_simc_hierarchy`.
-    - ULIC: `idx_ulic_temporal`, `idx_ulic_code`, `idx_ulic_name`, `idx_ulic_hierarchy`.
-- **Smart Delta Import**:
-  - Implemented differential import logic in `SimcImportService` and `UlicImportService`: unchanged records are deduplicated, modified records close the prior record's validity window (`year_to`), and dropped records are closed.
-  - Implemented batch persistence (`saveInBatches`) with periodic `EntityManager.flush()` and `clear()`, ensuring low memory footprint during imports of 100k+ records.
-  - Updated domain services `SimcService` and `UlicService` with temporal queries and fallback to the latest imported year.
-
-#### 🗺️ PostGIS Spatial Search (Point-in-Polygon / GIS)
-- **Flyway Migration (`V202611251600__Add_postgis_to_border.sql`)**:
-  - Activated PostGIS database extension (`CREATE EXTENSION IF NOT EXISTS postgis`).
-  - Added native spatial geometry column `geom GEOMETRY(Geometry, 4326)` to `border` table, indexed with GiST (`idx_border_geom_gist`).
-  - Implemented trigger `trg_border_update_geom` to automatically synchronize the binary PostGIS geometry from GeoJSON text upon `INSERT` or `UPDATE`.
-- **New Reverse Geolocation Endpoint (`BorderController`)**:
-  - `GET /v1/border/locate?lat={lat}&lon={lon}` — locates territorial units (voivodeship, district, commune) enclosing the provided GPS coordinates using PostGIS `ST_Contains`.
-  - Hardened `BorderResponseMapper` against missing hierarchical relationships.
-
-#### ⚡ Asynchronous Data Import & Job Tracking (`ImportJobTracker`)
-- **Multithreading & Async Execution (`AsyncConfig`)**:
-  - Configured `@EnableAsync` with a dedicated thread pool `importTaskExecutor` (`ThreadPoolTaskExecutor`) for heavy import workloads.
-- **Background Task Management (`ImportJobTracker` & `ImportJobInfo`)**:
-  - Thread-safe job tracker managing statuses: `PENDING`, `IN_PROGRESS`, `COMPLETED`, `FAILED`.
-  - Tracks total and processed records with progress messages.
-- **New Endpoints**:
-  - `POST /v1/simc/csv/upload-async` — initiates background SIMC CSV import (returns `jobId`).
-  - `GET /v1/simc/csv/status/{jobId}` — checks SIMC import status and progress.
-  - `POST /v1/ulic/csv/upload-async` — initiates background ULIC CSV import.
-  - `GET /v1/ulic/csv/status/{jobId}` — checks ULIC import status and progress.
-  - `POST /v1/terc/csv` — imports all available official TERC CSV files from classpath resources (`importAllTerc`).
-  - `POST /v1/terc/csv/reimport` — clears TERC tables and re-imports all years from scratch (`reimportAllTerc`).
-
-#### 🔍 Global Search Engine Refactoring (SearchService)
-- **Separation of Concerns**:
-  - Extracted hierarchical search logic and path resolution out of `SearchController` into a dedicated domain service `SearchService`.
-  - Introduced `SearchItem` domain model and MapStruct-based `SearchResponseMapper`.
-- **Batch Resolution Optimization**:
-  - Added `TercService.getNamesByTercCodes` for bulk name resolution, eliminating N+1 queries during hierarchical path building.
-- **Test Coverage**:
-  - Added comprehensive unit tests in `SearchServiceTest` validating name enrichment and `communesLimit` filtering.
-
-#### 📂 Updated Official TERYT Data & Automation Tooling
-- **New Data Files**:
-  - Official TERC CSV datasets for 2017, 2018, 2019, 2020, 2022, 2023, 2025, and `TERC_Urzedowy_2026-11-25.csv`.
-  - Official SIMC CSV file `SIMC_Urzedowy_2026-11-25.csv` (100k+ localities).
-  - Precompiled Flyway migration `V202611251430__Reimport_terc.sql`.
-- **Scripts**:
-  - Added `scripts/generate_terc_sql.py` Python script to generate SCD Type 2 SQL migrations directly from official CSV files.
-
-#### 🔒 Security & Testing
-- Updated `WebSecurityConfig` path matchers (`/v1/*/csv/**`, `/v1/*/import/**` strictly require `ADMIN` role).
-- Added and updated tests: `BorderControllerTestIT`, `BorderControllerTest`, `SearchServiceTest`, `SimcServiceTest`, `UlicServiceTest`, `TercControllerTestIT`, `TercTemporalDeltaTestIT`.
-
----
-
-### Version 1.3.0 (Performance, Autocomplete, TERYT Tree, PostGIS & Address Parser)
-*Performance and developer-experience release adding trigram/unaccent indexes, GZIP compression, typeahead autocomplete, hierarchical TERC tree endpoints, enhanced PostGIS spatial utilities, and a raw address parser.*
-
-- **PostgreSQL `pg_trgm` & `unaccent` (`V202611291400__Add_trgm_unaccent_and_spatial_indexes.sql`)**: GIN trigram indexes and diacritic-insensitive search across `simc`, `ulic`, and `terc`.
-- **HTTP GZIP Compression**: Enabled response compression for JSON/GeoJSON payloads (75–85% bandwidth reduction).
-- **Autocomplete API**: `GET /v1/search/autocomplete` with Caffeine caching and hierarchical `sublabel`.
-- **Hierarchical TERC Tree**: `GET /v1/terc/tree`, `GET /v2/terc/tree`, and `/{code}/children` endpoints cached in Caffeine.
-- **PostGIS Enhancements**: `ST_SimplifyPreserveTopology` (`?simplify=`), `GET /v1/border/nearby` (`ST_DWithin`), and `bbox` + `centroid` in `BorderResponse`.
-- **Address Parser**: `POST /v1/verify-address/parse` extracting postal codes, street types, localities, and house numbers from free-text addresses.
-
----
-
-### Version 1.4.0 (Spatial AI, pgvector, Deterministic @Tool, Guardrails & Eval)
-*Enterprise Spatial AI release introducing Spring AI 2.1.0, `pgvector` semantic indexing over TERC, deterministic PostGIS `@Tool` execution, Zero-Hallucination guardrails, FinOps Fast-Path, automated AI evaluation (`@Tag("ai-eval")`), and ADR/C4 architecture documentation.*
-
-- **TERC Semantic Embeddings (`pgvector` + `bge-m3`)**: Flyway migration `V202612071420__Create_terc_embeddings.sql` (`vector(1024)` + HNSW cosine index), batch `TercEmbeddingIndexer` (batch size 200, idempotent `UPSERT`), admin endpoints `POST /api/admin/terc/reindex` & `GET /api/admin/terc/reindex/status/{jobId}`, and `TercEmbeddingRepository.findTopKSimilar`.
-- **Deterministic PostGIS `@Tool` Suite (`TercSpatialTools`)**: `searchTercSemantic` (`TOP 5`), `getUnitDetails` (centroid + area), `findUnitsInRadius` (`ST_DWithin`, hard limits `max 100 km` & `LIMIT 50`), and `findAdjacentUnits` (`ST_Touches` / `ST_Intersects`) returning lightweight DTOs without raw WKB/GeoJSON.
-- **Guarded Orchestration & FinOps (`SpatialAiOrchestrator`, `POST /api/ai/query`)**:
-  - **Input Guardrail (`PromptInputGuardrail`)**: rejects blank inputs, > 500 chars, and PL/EN prompt injection attempts (`400 Bad Request`).
-  - **FinOps Fast-Path**: bypasses LLM completely for standalone 7-digit TERC codes (`^\d{7}$`, `fastPath = true`).
-  - **Zero-Hallucination Output Guardrail (`TercOutputGuardrail`)**: audits per-request tool outputs and blocks any LLM answer containing unverified 7-digit TERC codes.
-- **AI Profiles, Eval & Architecture Docs**: `local` (Ollama `qwen3.5:9b` + `bge-m3`) and `cloud` (OpenAI-compatible) profiles, 16-case JUnit 5 `@Tag("ai-eval")` suite (`SpatialAiEvalTestIT`) with avg/p95 latency and Markdown reporting, plus [`docs/adr/`](docs/adr/) and C4 Container diagram.
-
----
-
-### Version 1.4.1 (OWASP LLM10 Rate Limiting & FinOps Query Cache)
-*Security and FinOps hardening release protecting the public `POST /api/ai/query` endpoint against Denial-of-Wallet attacks (OWASP LLM10: Unbounded Consumption) and eliminating redundant LLM invocations for repeated queries.*
-
-- **Per-IP Rate Limiting (`Bucket4j 8.23.0` + `Caffeine`)**:
-  - Dedicated `AiRateLimitInterceptor` registered exclusively for `POST /api/ai/query` (`AiRateLimitConfig`) resolving client IPs from `X-Forwarded-For` with fallback to `RemoteAddr`.
-  - Token buckets stored in a bounded TTL Caffeine cache (`maximumSize` + `expireAfterAccess`) to prevent memory leaks under random IP floods.
-  - Configurable via `application.yaml` (`ai.rate-limit.enabled=true`, `requests-per-minute=10`, `burst=15`, `bucket-ttl=15m`, `max-buckets=10000`).
-  - Central handling of `RateLimitExceededException` in `AppExceptionHandler` returning HTTP `429 Too Many Requests`, `Retry-After` header, and standard `ErrorResponse` (with `X-Rate-Limit-Remaining` header on allowed calls).
-- **FinOps Query Cache (`aiQuery`)**:
-  - Custom Caffeine cache `aiQuery` registered in `CacheConfig` (`maximumSize = 1000`, `expireAfterWrite = 15 min`, evicted automatically on TERC imports in `TercImportService`).
-  - Normalizes queries (`trim`, whitespace collapse, `toLowerCase(Locale.ROOT)`) as cache keys and caches **only** verified successful answers (never guardrail-blocked hallucinations, empty LLM outputs, or missing fast-path units).
-  - Exposes `boolean cached` in `SpatialAiQueryResult` and `SpatialAiQueryResponse` so clients and tests can observe cache hits without re-invoking `ChatModel`.
-
----
-
-### Version 1.4.2 (MCP Server, Hybrid Search RRF & Interactive AI Map)
-*Release extending the Spatial AI layer with a Streamable HTTP MCP Server, Hybrid Search RRF (`pgvector` + `pg_trgm`), an interactive Leaflet map frontend (`ai-map.html`), and architecture decision records (`ADR-004`–`ADR-006`).*
-
-- **MCP Server (`Model Context Protocol` — Streamable HTTP)**:
-  - Added `spring-ai-starter-mcp-server-webmvc` and [`McpServerConfig`](src/main/java/pl/apiraszewski/app/teryt/ai/mcp/McpServerConfig.java) exposing all 4 existing `TercSpatialTools` `@Tool` methods via `ToolCallbackProvider` at **`/mcp`** (`protocol: STREAMABLE`, `name: teryt-spatial-mcp`, `capabilities.tool: true`).
-  - Separated MCP security in [`WebSecurityConfig`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/WebSecurityConfig.java): `/mcp` and `/mcp/**` require `ROLE_ADMIN` (HTTP Basic) or an optional static API key (`mcp.security.api-key` / `MCP_API_KEY`) authenticated by [`McpApiKeyAuthenticationFilter`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/security/McpApiKeyAuthenticationFilter.java) (`X-API-Key` or `Authorization: Bearer`) with least-privilege `ROLE_MCP_CLIENT`.
-  - Preserves all deterministic tool safety limits (no raw geometries, `radiusKm <= 100`, `LIMIT 50`, `TOP 5`, query `<= 500` chars) and exposes `Mcp-Session-Id` and `Retry-After` in CORS.
-- **Hybrid Search RRF (`pgvector` + `pg_trgm` / `immutable_unaccent`)**:
-  - Added [`TercEmbeddingRepository.findTopKHybrid`](src/main/java/pl/apiraszewski/app/teryt/terc/domain/model/repository/TercEmbeddingRepository.java) and [`TercHybridMatch`](src/main/java/pl/apiraszewski/app/teryt/terc/domain/model/TercHybridMatch.java) combining TOP 20 `pgvector` HNSW matches and TOP 20 `pg_trgm` + `immutable_unaccent` GIN matches via **Reciprocal Rank Fusion (`k = 60`)** in a single native SQL query while respecting temporal `latest_year` SCD Type 2 filtering.
-  - Upgraded `TercSpatialTools.searchTercSemantic` to use Hybrid Search RRF (`TOP 5`) while preserving the `TercSemanticCandidate` DTO contract.
-- **Interactive Spatial AI Map (`ai-map.html`) & `referencedTercCodes`**:
-  - Extended `TercOutputGuardrail.VerificationResult` with `verifiedTercCodes` and `SpatialAiQueryResult` / `SpatialAiQueryResponse` with `referencedTercCodes` (also stored in the `aiQuery` cache).
-  - Added public static frontend [`src/main/resources/static/ai-map.html`](src/main/resources/static/ai-map.html) (`http://localhost:8080/ai-map.html`) powered by Leaflet 1.9.4 + OpenStreetMap, automatically rendering simplified GeoJSON polygons from `GET /v1/border/{tercCode}?simplify=0.005` for every verified code in `referencedTercCodes`.
-- **Architecture Documentation (`ADR-004`–`ADR-006`)**:
-  - Added [`ADR-004`](docs/adr/004-owasp-llm10-rate-limiting-and-caching.md), [`ADR-005`](docs/adr/005-mcp-server-for-spatial-tools.md), and [`ADR-006`](docs/adr/006-hybrid-search-rrf-pgvector-pgtrgm.md), updated the C4 Container diagram, and added MCP client JSON snippets & interactive map demo documentation.
-
----
-
-### Version 1.5.0 (LLMOps Prometheus/Grafana Observability & Resilience4j Circuit Breaker)
-*Production-readiness release introducing dedicated LLMOps/FinOps Prometheus telemetry, a ready-to-import Grafana dashboard, and Resilience4j Circuit Breaker / TimeLimiter protection with graceful degradation.*
-
-- **LLMOps / FinOps Observability (Prometheus & Grafana)**:
-  - Added [`SpatialAiMetrics`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/metrics/SpatialAiMetrics.java) exposing 5 low-cardinality Micrometer/Prometheus metrics under `/actuator/prometheus`: `teryt_ai_requests_total{outcome, path}`, `teryt_ai_guardrail_blocks_total{layer}`, `teryt_ai_tool_calls_total{tool}`, `teryt_ai_query_duration_seconds{path}` (with `p50`/`p95`/`p99` percentiles), and `teryt_ai_tokens_total{type}` (`prompt`/`completion`).
-  - Instrumented `SpatialAiOrchestrator`, `PromptInputGuardrail`, `TercOutputGuardrail`, and `AiRateLimitInterceptor`, and bundled a 10-panel Grafana dashboard at [`docs/monitoring/grafana-spatial-ai-dashboard.json`](docs/monitoring/grafana-spatial-ai-dashboard.json).
-- **Resilience4j Circuit Breaker, Timeout & Graceful Degradation**:
-  - Added **Resilience4j `2.3.0`** (`resilience4j-circuitbreaker`, `resilience4j-timelimiter`, `resilience4j-micrometer`) configured via [`AiResilienceConfig`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/AiResilienceConfig.java) and [`AiResilienceProperties`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/config/AiResilienceProperties.java) for `spatialAiLlm` (`sliding-window-size=10`, `minimum-number-of-calls=5`, `failure-rate-threshold=50%`, `wait-duration-in-open-state=30s`, `3` half-open calls, `45s` timeout on Java 25 Virtual Threads `spatialAiLlmExecutor`, Micrometer metrics binding).
-  - **FinOps continuity while circuit breaker is `OPEN`**: Query Cache (`aiQuery`) and 7-digit TERC Fast-Path bypass the LLM circuit breaker and continue serving HTTP `200 OK` responses during upstream AI provider outages.
-  - **Controlled HTTP `503` & optional hybrid Ollama fallback**: added [`AiServiceUnavailableException`](src/main/java/pl/apiraszewski/app/teryt/infrastructure/exception/AiServiceUnavailableException.java) mapped centrally in `AppExceptionHandler` to HTTP `503 Service Unavailable` with a safe user-facing message, plus optional `fallbackChatModel` (`ai.resilience.ollama-fallback-enabled=true`, `defaultCandidate=false`) returning `degraded: true` in `SpatialAiQueryResponse` (still verified by `TercOutputGuardrail` and intentionally excluded from `aiQuery` cache).
-- **Architecture Documentation (`ADR-007`–`ADR-008`)**:
-  - Added [`ADR-007`](docs/adr/007-llmops-observability-prometheus-grafana.md) and [`ADR-008`](docs/adr/008-resilience-circuit-breaker-and-graceful-degradation.md), updated `README.md`, `AGENTS.md`, `OpenApiConfig`, and MCP server version (`1.5.0`).
-
----
-
-### Version 1.6.0 (PRG Addresses, 2026 Data, Population & Faster Local AI)
-*Full list of changes: [CHANGELOG.md](CHANGELOG.md).*
-
-- **PRG addresses**: background import of official addresses (`POST /api/admin/buildings/import`), address verification based on them and a more accurate parser ([`ADR-009`](docs/adr/009-prg-address-import.md)).
-- **2026 data**: SIMC, ULIC, borders and post codes, plus coordinates and inflection of locality names, and area and population of units (`/v1/terc/{tercCode}/statistics`).
-- **AI assistant**: answers questions about population and area, shortens long lists, and the `local` profile computes embeddings on the CPU.
-- **Changes that need attention**: `exists` can be `null`, searches return up to 500 results by default, importing an older year fails with `409`, `GET /v1/border/import` is gone, and a deployment behind a reverse proxy needs `TRUSTED_PROXIES`.
+- **Architecture Decision Records**: [`docs/adr/`](docs/adr/) (`001`, `002`, `003`, `004`, `005`, `006`, `007`, `008`, `009`, `010`, `011`)
 
 ---
 
@@ -1168,6 +706,8 @@ The data was processed for this project (e.g. simplified borders, population sum
 **`http://localhost:8080/`** shows the whole API: address checking, units with their history and population, addresses at a chosen point, rankings and the assistant. The bar below the map has the exact request, the JSON response and a `curl` command.
 
 Without a running API the same page shows examples with recorded answers, so it can be placed on any file server. Put the address of the API in `<meta name="api-base">`. Refresh the recordings with `python scripts/record-demo.py http://localhost:8080`.
+
+This page with recorded answers is also on GitHub Pages: [piratusss.github.io/Teryt](https://piratusss.github.io/Teryt/). `.github/workflows/pages.yml` publishes it.
 
 On a server available from the internet use the profiles `local,demo`. They need `POSTGRESQL_DB_USER`, `POSTGRESQL_DB_PASSWORD` and `APP_ADMIN_PASSWORD`, and behind a reverse proxy also `TRUSTED_PROXIES`. The `local` profile alone accepts connections only from this computer (change it with `SERVER_ADDRESS`). In Docker the application port is local too, and `APP_BIND_ADDRESS=0.0.0.0` opens it.
 
