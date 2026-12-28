@@ -9,13 +9,17 @@ import pl.apiraszewski.app.teryt.border.endpoint.model.BorderResponse;
 import pl.apiraszewski.app.teryt.border.domain.model.Border;
 import pl.apiraszewski.app.teryt.border.endpoint.model.BorderListResponse;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercCode;
-import pl.apiraszewski.app.teryt.terc.domain.model.TercDetails;
 import pl.apiraszewski.app.teryt.terc.domain.service.TercService;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Component
 @Slf4j
@@ -30,48 +34,58 @@ public class BorderResponseMapper {
   }
 
   public BorderListResponse mapBorderToBorderListResponse(Collection<Border> borders) {
+    Map<String, String> names = findNames(borders);
     List<BorderResponse> items = borders.stream()
-        .map(this::mapBorderToBorderListResponse)
+        .map(border -> toResponse(border, names))
         .toList();
     BorderListResponse response = new BorderListResponse();
     response.setFeatures(items);
     return response;
   }
 
-  @SneakyThrows
   public BorderResponse mapBorderToBorderListResponse(Border border) {
+    return toResponse(border, findNames(List.of(border)));
+  }
+
+  /** Names of the units and of their districts and voivodeships, read together because lists have hundreds of units. */
+  private Map<String, String> findNames(Collection<Border> borders) {
+    Set<TercCode> codes = borders.stream()
+        .map(Border::getTercCode)
+        .flatMap(code -> Stream.of(code, voivodeshipOf(code), districtOf(code)))
+        .filter(Objects::nonNull)
+        .collect(Collectors.toSet());
+    return tercService.getNamesByTercCodes(codes, Optional.empty());
+  }
+
+  private static TercCode voivodeshipOf(TercCode code) {
+    return new TercCode(code.voivodeshipPart().trim());
+  }
+
+  private static TercCode districtOf(TercCode code) {
+    String district = code.districtPart().trim();
+    return district.isEmpty() ? null : new TercCode(code.voivodeshipPart().trim() + district);
+  }
+
+  @SneakyThrows
+  private BorderResponse toResponse(Border border, Map<String, String> names) {
     BorderResponse borderResponse = new BorderResponse();
     JsonNode sourceObject = objectMapper.readTree(border.getGeometry());
     // Plain Map: Spring MVC writes responses with Jackson 3, which serializes a Jackson 2 JsonNode as a bean
     borderResponse.setGeometry(objectMapper.convertValue(sourceObject, Map.class));
-    TercDetails byTercCode = tercService.getByTercCode(border.getTercCode(), Optional.empty());
-    String wojId = byTercCode != null ? byTercCode.code().voivodeshipPart().trim() : "";
-    String powId = byTercCode != null ? byTercCode.code().districtPart().trim() : "";
-    String wojName = "";
-    String powName = "";
-    if (!wojId.isEmpty()) {
-      TercDetails tercWoj = tercService.getByTercCode(new TercCode(wojId), Optional.empty());
-      if (tercWoj != null) {
-        wojName = tercWoj.name();
-      }
-    }
-    if (!powId.isEmpty()) {
-      TercDetails tercPow = tercService.getByTercCode(new TercCode(wojId + powId), Optional.empty());
-      if (tercPow != null) {
-        powName = tercPow.name();
-      }
-    }
+    TercCode code = border.getTercCode();
+    String name = names.get(code.toString());
+    TercCode district = districtOf(code);
 
-    java.util.Map<String, Object> properties = new java.util.HashMap<>();
-    properties.put("tercCode", border.getTercCode().toString());
-    properties.put("tercName", byTercCode != null ? byTercCode.name() : "");
-    properties.put("tercVoiName", wojName);
-    properties.put("tercDisName", powName);
+    Map<String, Object> properties = new HashMap<>();
+    properties.put("tercCode", code.toString());
+    properties.put("tercName", name != null ? name : "");
+    properties.put("tercVoiName", name != null ? names.getOrDefault(voivodeshipOf(code).toString(), "") : "");
+    properties.put("tercDisName", name != null && district != null ? names.getOrDefault(district.toString(), "") : "");
 
     double[] bbox = computeBbox(sourceObject);
     if (bbox != null) {
       borderResponse.setBbox(bbox);
-      java.util.Map<String, Double> centroid = new java.util.HashMap<>();
+      Map<String, Double> centroid = new HashMap<>();
       centroid.put("lon", (bbox[0] + bbox[2]) / 2.0);
       centroid.put("lat", (bbox[1] + bbox[3]) / 2.0);
       properties.put("centroid", centroid);
