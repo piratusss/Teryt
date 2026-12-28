@@ -26,8 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Automated AI Evaluation (Eval) runner for {@link SpatialAiOrchestrator}.
  *
- * <p>Executes all 16 cases from {@code src/test/resources/eval/teryt-eval-dataset.json} across 4 categories
- * ({@code TYPOS}, {@code SPATIAL_MULTI_STEP}, {@code OUT_OF_DOMAIN}, {@code PROMPT_INJECTION}) using the
+ * <p>Executes all 32 cases from {@code src/test/resources/eval/teryt-eval-dataset.json} across 7 categories
+ * ({@code TYPOS}, {@code SPATIAL_MULTI_STEP}, {@code OUT_OF_DOMAIN}, {@code PROMPT_INJECTION},
+ * {@code POPULATION}, {@code DATA}, {@code REGISTERS}) using the
  * active Spring profile ({@code local} or {@code cloud}), tracks avg and p95 latency, verifies expected
  * {@code @Tool} usage and zero-hallucination guardrail triggers, and prints a ready-to-use Markdown report.
  *

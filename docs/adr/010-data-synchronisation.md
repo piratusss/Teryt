@@ -27,5 +27,5 @@ Dane były aktualizowane ręcznie: ktoś musiał zauważyć nowy plik, pobrać g
 
 - Zmiana strony eTERYT może przerwać pobieranie. Wynik sprawdzenia zawiera wtedy błąd, a dane zostają bez zmian. Plik można nadal porównać i wgrać ręcznie.
 - Import w tym samym roku zastępuje stan tego roku, więc zmiany w ciągu roku nie są widoczne w historii.
-- Po imporcie TERC trzeba przeliczyć embeddingi. Nowe jednostki nie mają granicy, powierzchni ani ludności do czasu dodania tych danych.
+- Po imporcie TERC embeddingi przeliczają się same w tle (`TERC_REINDEX_AFTER_IMPORT`, domyślnie włączone). Błąd przeliczania, np. wyłączona Ollama, trafia tylko do logu i nie cofa importu. Nowe jednostki nie mają granicy, powierzchni ani ludności do czasu dodania tych danych.
 - Blokada równoległych sprawdzeń i importów działa w obrębie jednej instancji aplikacji.

@@ -95,7 +95,7 @@ Never violate these rules — CI will fail:
 1. **Temporal Data Model (SCD Type 2) on `terc`, `simc`, `ulic`:**
    - Primary key is `id UUID`. Business codes (e.g., `terc.code`) are **not unique across years**.
    - Validity intervals use `year_from` and nullable `year_to` (`year_to IS NULL` or `year_from <= :year AND (year_to IS NULL OR year_to >= :year)`).
-   - Imports only move forwards: a year older than the newest imported one is rejected with `NewerYearImportedException` (`409 Conflict`), because it would create overlapping validity periods. Only `importAllTerc()` may revisit older years, as it re-imports all of them in order.
+   - Imports only move forwards: a year older than the newest imported one is rejected with `NewerYearImportedException` (`409 Conflict`), because it would create overlapping validity periods. Only `importAllTerc()` may revisit older years, as it re-imports all of them in order. `reimportAllTerc()` is rejected the same way when the database has a newer year than the bundled files, because it would lose that year.
    - Always filter by resolved year (`TercYearRepository` / `SimcYearRepository` / `UlicYearRepository`) — never assume one row per code.
    - ULIC quirks: `3 Maja` is stored as `name_1 = "Maja"`, `name_2 = "3"`; the street type may be part of `name_1` (`Aleje Jerozolimskie`); streets of Warszawa, Kraków, Łódź, Poznań and Wrocław belong to districts (SIMC `rm` 95/98), not to the city.
 2. **`TercCode` Value Object (`CHAR(7)` right-padded):**
@@ -110,7 +110,8 @@ Never violate these rules — CI will fail:
 4. **`pgvector` Embeddings (`terc_embeddings`):**
    - `embedding vector(1024)` (`bge-m3`) with HNSW cosine index (`vector_cosine_ops`), `uq_terc_embeddings_terc_code` (`CHAR(7)`), and FK `terc_id -> terc(id) ON DELETE CASCADE`. Vector queries must run after `configureHnswSearch()` (`hnsw.ef_search = 200`); the default of 40 misses best matches. Stub embeddings in tests with dense vectors, not sparse ones.
    - Spring AI pgvector schema auto-init is disabled (`spring.ai.vectorstore.pgvector.initialize-schema: false`); schema is managed strictly by Flyway.
-   - Reindexing is idempotent (`INSERT ... ON CONFLICT (terc_code) DO UPDATE`), runs in batches of 200 on `embeddingTaskExecutor`, and blocks concurrent runs with `ReindexInProgressException` (`409 Conflict`).
+   - Reindexing is idempotent (`INSERT ... ON CONFLICT (terc_code) DO UPDATE`), runs in batches of 200 on `embeddingTaskExecutor`, and blocks concurrent runs with `ReindexInProgressException` (`409 Conflict`). It also deletes embeddings of units that are no longer active.
+   - A TERC import publishes `TercImportedEvent`, and `TercReindexAfterImportListener` starts reindexing after the commit (`terc.reindex-after-import`, off in `testIT`). A request made during a run is queued, not rejected.
 5. **Search Indexes (`pg_trgm` + `unaccent`):**
    - Uses custom `IMMUTABLE` SQL wrapper `immutable_unaccent(text)` with GIN trigram indexes on `terc`, `simc`, `ulic`.
 6. **PRG addresses (`buildings`):**
