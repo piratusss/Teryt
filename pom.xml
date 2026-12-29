@@ -5,7 +5,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.2.0</version>
+    <version>4.2.1</version>
     <relativePath/> <!-- lookup parent from repository -->
   </parent>
   <groupId>pl.apiraszewski.app</groupId>
@@ -18,7 +18,7 @@
     <java.version>25</java.version>
     <maven.compiler.source>${java.version}</maven.compiler.source>
     <maven.compiler.target>${java.version}</maven.compiler.target>
-    <mapstruct.version>1.6.3</mapstruct.version>
+    <mapstruct.version>1.7.0</mapstruct.version>
     <packaging.type>jar</packaging.type>
     <scope.type>compile</scope.type>
     <maven.test.skip>false</maven.test.skip>
@@ -27,9 +27,9 @@
     <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     <tomcat.version>11.0.29</tomcat.version>
     <postgresql.version>42.7.15</postgresql.version>
-    <spring-ai.version>2.1.0</spring-ai.version>
+    <spring-ai.version>2.1.1</spring-ai.version>
     <bucket4j.version>8.23.0</bucket4j.version>
-    <resilience4j.version>2.3.0</resilience4j.version>
+    <resilience4j.version>2.4.0</resilience4j.version>
     <surefire.excludedGroups>ai-smoke,ai-eval</surefire.excludedGroups>
     <nvd.api.key>${env.NVD_API_KEY}</nvd.api.key>
   </properties>
@@ -39,7 +39,7 @@
       <dependency>
         <groupId>org.springframework.cloud</groupId>
         <artifactId>spring-cloud-dependencies</artifactId>
-        <version>2026.0.0</version>
+        <version>2026.0.1</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -105,7 +105,7 @@
     <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-      <version>3.2.1</version>
+      <version>3.3.1</version>
     </dependency>
     <dependency>
       <groupId>commons-io</groupId>
@@ -210,7 +210,7 @@
     <dependency>
       <groupId>com.tngtech.archunit</groupId>
       <artifactId>archunit-junit5</artifactId>
-      <version>1.4.1</version>
+      <version>1.5.1</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -249,7 +249,7 @@
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-war-plugin</artifactId>
-            <version>3.3.2</version>
+            <version>3.5.1</version>
             <configuration>
               <archive>
                 <manifestEntries>
@@ -350,7 +350,7 @@
         <plugin>
           <groupId>org.owasp</groupId>
           <artifactId>dependency-check-maven</artifactId>
-          <version>13.0.0</version>
+          <version>13.1.0</version>
           <configuration>
             <nvdApiKey>${nvd.api.key}</nvdApiKey>
             <ossIndexAnalyzerEnabled>false</ossIndexAnalyzerEnabled>
@@ -364,7 +364,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-enforcer-plugin</artifactId>
-        <version>3.6.3</version>
+        <version>3.8.0</version>
         <executions>
           <execution>
             <id>require-jdk</id>
