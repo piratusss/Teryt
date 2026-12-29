@@ -224,6 +224,78 @@ class AddressVerificationTestIT extends BaseIT {
     assertThat(unknownNumber.buildingExists()).isNull();
   }
 
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+      "'ul. Ponla 7a, 59-700 Bolesławiec',  0935989, 17011",
+      "'ul. Polnaa 7a, Bolesławiec',        0935989, 17011",
+      "'ul. Polna 7a, 59-998 Bolesławeic',  0935989, 17011",
+      "'Tomisłw 5, 59-999',                 0191856,",
+      "'Plna 7a, 59-700 Bolesławiec',       0935989, 17011",
+      "'Tomisław Wilki 5, 59-997',           9000002,",
+      "'Tomislav 5, 59-999 Tomislav',       0191856,"
+  })
+  void parseCorrectsATypoOnlyWhenTheBuildingExists(String rawAddress, String simc, String ulic) {
+    jdbcTemplate.update("INSERT INTO post_code (post_code, terc_code, simc_code, year) VALUES ('59-999', '0201052', '0191856', 2021)");
+
+    jdbcTemplate.update("INSERT INTO post_code (post_code, terc_code, simc_code, year) VALUES ('59-998', '0201011', '0935989', 2021)");
+    // two villages "Tomisław" fit the misspelled name of the third one, but not its postal code
+    for (String[] village : new String[][]{{"9000001", "Tomisław"}, {"9000002", "Tomisław Wielki"}}) {
+      jdbcTemplate.update("""
+          INSERT INTO simc (id, code, voivodeship, district, community, category, rm, mz, name, symbol, symbol_pod, year_from)
+          VALUES (gen_random_uuid(), '0201022', '02', '01', '02', '2', '01', '1', ?, ?, ?, 2021)
+          """, village[1], village[0], village[0]);
+    }
+    jdbcTemplate.update("INSERT INTO post_code (post_code, terc_code, simc_code, year) VALUES ('59-997', '0201022', '9000002', 2021)");
+    jdbcTemplate.update("""
+        INSERT INTO buildings (prg_id, teryt, voivodeship, district, community, simc, location, house_no, house_no_norm, geom)
+        VALUES (gen_random_uuid(), '0201022', '02', '01', '02', '9000002', 'Tomisław Wielki', '5', '5', ST_SetSRID(ST_MakePoint(17, 50), 4326))
+        """);
+
+    AddressParseResult result = service.parseAndVerifyAddress(rawAddress);
+
+    assertThat(result.simcCode()).isEqualTo(simc);
+    assertThat(result.ulicCode()).isEqualTo(ulic);
+    assertThat(result.buildingExists()).isTrue();
+    // a corrected address is never reported as a complete match
+    assertThat(result.status()).isEqualTo("PARTIAL");
+    assertThat(result.rawAddress()).isEqualTo(rawAddress);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {
+      "ul. Ponla 99, 59-700 Bolesławiec",
+      "ul. Dolna 7a, 59-700 Bolesławiec",
+      "ul. Polana 7a, 59-700 Bolesławiec",
+      "ul. Polna 7a, Bolesławeic",
+      "Tomisłw 5"
+  })
+  void parseDoesNotGuessWithoutEvidence(String rawAddress) {
+    // "Polana" is a real street name elsewhere, so it is not a misspelled "Polna"
+    jdbcTemplate.update("""
+        INSERT INTO ulic (id, code, voivodeship, district, community, category, sym, sym_ul, type, name_1, name_2, year_from)
+        VALUES (gen_random_uuid(), '0201052', '02', '01', '05', '2', '0191856', '99901', 'ul.', 'Polana', NULL, 2021)
+        """);
+
+    AddressParseResult result = service.parseAndVerifyAddress(rawAddress);
+
+    assertThat(result.buildingExists()).isNull();
+    assertThat(result.ulicCode()).isNull();
+    assertThat(result.status()).isIn("PARTIAL", "NOT_FOUND");
+  }
+
+  @Test
+  void parseDoesNotTakeAPartOfAnotherLocalityNameForTheLocality() {
+    // "Góra Pułaska" with a typo is not the village Góra: the postal code belongs elsewhere
+    jdbcTemplate.update("INSERT INTO post_code (post_code, terc_code, simc_code, year) VALUES ('59-999', '0201052', '0191856', 2021)");
+
+    AddressParseResult result = service.parseAndVerifyAddress("ul. Polna 7a, 59-999 Bolesławiec Pułaska");
+    assertThat(result.buildingExists()).isNull();
+    assertThat(result.status()).isEqualTo("PARTIAL");
+
+    assertThat(service.parseAndVerifyAddress("ul. Polna 7a, 59-700 Bolesławiec Centrum").status()).isEqualTo("SUCCESS");
+    assertThat(service.parseAndVerifyAddress("ul. Polna 7a, Bolesławiec Centrum").status()).isEqualTo("SUCCESS");
+  }
+
   @Test
   void parseRecognisesNumberWithTwoLetters() {
     jdbcTemplate.update("UPDATE buildings SET house_no = '1EJ', house_no_norm = '1EJ' WHERE simc = '0191856'");

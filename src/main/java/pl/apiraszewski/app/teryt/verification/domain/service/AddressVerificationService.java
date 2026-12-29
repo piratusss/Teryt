@@ -32,6 +32,7 @@ public class AddressVerificationService {
 
   private final AddressVerificationRepository repository;
   private final AddressParser addressParser;
+  private final AddressTypoCorrector typoCorrector;
   private final TercService tercService;
   private final SimcService simcService;
   private final BuildingImportRepository buildingImportRepository;
@@ -110,29 +111,13 @@ public class AddressVerificationService {
       throw new IllegalArgumentException("rawAddress must not exceed " + MAX_RAW_ADDRESS_LENGTH + " characters");
     }
 
-    ParsedAddress parsed = addressParser.parse(rawAddress);
-    SimcEntity city = parsed.city();
-    UlicDetails street = parsed.street();
-    boolean chosenByBuilding = false;
-    BuildingCheck building = new BuildingCheck(parsed.houseNumber(), parsed.apartmentNumber(), null);
-    if (city != null && !parsed.ambiguous() && !parsed.unrecognisedWords()) {
-      building = checkBuilding(city, street, parsed);
-    } else if (!parsed.candidates().isEmpty()) {
-      Map<ParsedAddress.Match, BuildingCheck> confirmed = new LinkedHashMap<>();
-      for (ParsedAddress.Match candidate : parsed.candidates()) {
-        BuildingCheck check = checkBuilding(candidate.city(), candidate.street(), parsed);
-        if (Boolean.TRUE.equals(check.exists())) {
-          confirmed.put(candidate, check);
-        }
-      }
-      if (confirmed.size() == 1) {
-        ParsedAddress.Match match = confirmed.keySet().iterator().next();
-        chosenByBuilding = true;
-        city = match.city();
-        street = match.street();
-        building = confirmed.get(match);
-      }
-    }
+    ResolvedAddress original = resolve(addressParser.parse(rawAddress));
+    Optional<ResolvedAddress> correction = correctTypo(rawAddress, original.parsed());
+    ResolvedAddress address = correction.orElse(original);
+    ParsedAddress parsed = address.parsed();
+    SimcEntity city = address.city();
+    UlicDetails street = address.street();
+    BuildingCheck building = address.building();
     String tercCode = city != null ? city.getCode() : null;
     String simcCode = city != null ? city.getSymbol() : null;
     String ulicCode = street != null ? street.getSymUl() : null;
@@ -161,14 +146,15 @@ public class AddressVerificationService {
     }
 
     String status;
-    if (parsed.ambiguous() && !chosenByBuilding) {
+    if (address.ambiguous()) {
       status = "AMBIGUOUS";
     } else if (city == null) {
       status = "NOT_FOUND";
     } else {
       // a confirmed address without a street is complete: many localities have house numbers only
       boolean complete = street != null ? houseNumber != null : Boolean.TRUE.equals(buildingExists);
-      status = complete ? "SUCCESS" : "PARTIAL";
+      // a corrected typo is a guess, so the client has to look at the names
+      status = complete && !parsed.unrecognisedWords() && correction.isEmpty() ? "SUCCESS" : "PARTIAL";
     }
 
     GeoPoint location = Boolean.TRUE.equals(buildingExists)
@@ -178,7 +164,7 @@ public class AddressVerificationService {
     return AddressParseResult.builder()
         .rawAddress(rawAddress)
         .postalCode(parsed.postalCode())
-        .cityName(parsed.cityName())
+        .cityName(city != null ? city.getName() : parsed.cityName())
         .simcCode(simcCode)
         .streetName(street != null ? street.getStreetName() : null)
         .streetType(street != null ? street.getType() : parsed.streetType())
@@ -194,6 +180,42 @@ public class AddressVerificationService {
         .latitude(location != null ? location.latitude() : null)
         .longitude(location != null ? location.longitude() : null)
         .build();
+  }
+
+  /** Checks the building and uses it to choose between equally good places. */
+  private ResolvedAddress resolve(ParsedAddress parsed) {
+    if (parsed.city() != null && !parsed.ambiguous() && !parsed.unrecognisedWords()) {
+      return new ResolvedAddress(parsed, parsed.city(), parsed.street(), checkBuilding(parsed.city(), parsed.street(), parsed), false);
+    }
+    List<ResolvedAddress> confirmed = parsed.candidates().stream()
+        .map(match -> new ResolvedAddress(parsed, match.city(), match.street(), checkBuilding(match.city(), match.street(), parsed), false))
+        .filter(ResolvedAddress::isConfirmed)
+        .toList();
+    if (confirmed.size() == 1) {
+      return confirmed.getFirst();
+    }
+    BuildingCheck unchecked = new BuildingCheck(parsed.houseNumber(), parsed.apartmentNumber(), null);
+    return new ResolvedAddress(parsed, parsed.city(), parsed.street(), unchecked, parsed.ambiguous());
+  }
+
+  /** Accepts a corrected typo only when it leads to exactly one existing building. */
+  private Optional<ResolvedAddress> correctTypo(String rawAddress, ParsedAddress parsed) {
+    Map<String, ResolvedAddress> confirmed = new LinkedHashMap<>();
+    typoCorrector.propose(rawAddress, parsed).stream()
+        .map(this::resolve)
+        .filter(ResolvedAddress::isConfirmed)
+        .forEach(address -> confirmed.put(address.codes(), address));
+    return confirmed.size() == 1 ? confirmed.values().stream().findFirst() : Optional.empty();
+  }
+
+  private record ResolvedAddress(ParsedAddress parsed, SimcEntity city, UlicDetails street, BuildingCheck building, boolean ambiguous) {
+    boolean isConfirmed() {
+      return Boolean.TRUE.equals(building.exists());
+    }
+
+    String codes() {
+      return city.getSymbol() + "/" + (street != null ? street.getSymUl() : "");
+    }
   }
 
   private record BuildingCheck(String houseNumber, String apartmentNumber, Boolean exists) {

@@ -14,8 +14,8 @@ import java.util.List;
  * @param ambiguous true when the text fits several localities or streets equally well
  * @param candidates equally good places that only the house number can tell apart: same-named localities that fit the
  *                   postal code, or same-named streets of one locality; empty when the text is not ambiguous in this way
- * @param unrecognisedWords true when no single street was found and some words are not a part of any other component, so the
- *                          text may name a street missing in the register
+ * @param unrecognisedWords true when some words are not a part of any component, so the text may name a street missing in
+ *                          the register; with a street, only when the words suggest another locality
  */
 @Builder
 public record ParsedAddress(

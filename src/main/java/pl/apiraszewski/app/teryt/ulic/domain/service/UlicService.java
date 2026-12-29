@@ -103,6 +103,18 @@ public class UlicService {
         .toList();
   }
 
+  /** Finds all streets of the given localities. */
+  public List<UlicDetails> findByLocalities(final Collection<String> syms, final Optional<Year> year) {
+    return repository.findBySymsAndYear(syms, getYear(year)).stream()
+        .map(UlicEntity::toUlicDetails)
+        .toList();
+  }
+
+  /** Checks whether any street in the country has this main name, given in lower case and without diacritics. */
+  public boolean existsByNormalizedName(final String name, final Optional<Year> year) {
+    return repository.existsByNormalizedName(name, getYear(year).getValue());
+  }
+
   /**
    * Retrieves the year to be used for data retrieval.
    */

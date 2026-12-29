@@ -40,6 +40,12 @@ public interface UlicRepository extends JpaRepository<UlicEntity, UUID> {
     @Query("SELECT u FROM ulic u WHERE u.sym = :sym AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
     Set<UlicEntity> findBySymAndYear(@Param("sym") String sym, @Param("year") Year year);
 
+    @Query("SELECT u FROM ulic u WHERE u.sym IN :syms AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
+    List<UlicEntity> findBySymsAndYear(@Param("syms") Collection<String> syms, @Param("year") Year year);
+
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM ulic WHERE immutable_unaccent(lower(name_1)) = :name AND year_from <= :year AND (year_to IS NULL OR year_to >= :year))", nativeQuery = true)
+    boolean existsByNormalizedName(@Param("name") String name, @Param("year") int year);
+
     @Query("SELECT u FROM ulic u WHERE u.sym = :sym AND u.symUl = :symUl AND u.yearFrom <= :year AND (u.yearTo IS NULL OR u.yearTo >= :year)")
     Optional<UlicEntity> findBySymAndSymUlAndYear(@Param("sym") String sym, @Param("symUl") String symUl, @Param("year") Year year);
 

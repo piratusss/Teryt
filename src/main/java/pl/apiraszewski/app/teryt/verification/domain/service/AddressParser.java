@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -52,10 +53,11 @@ class AddressParser {
   /** For a village whose postal code fits and whose name explains every word of the text. Must stay below a street. */
   private static final int COMPLETE_VILLAGE_ADDRESS_SCORE = 80;
   private static final int MAX_NAME_SPELLINGS = 32;
+  private static final int MIN_NAME_LENGTH = 3;
   private static final int MAX_SHORTENED_NAME = 2;
 
   /** SIMC kind of locality: a city. */
-  private static final String CITY_KIND = "96";
+  static final String CITY_KIND = "96";
 
   private static final Pattern DASH = Pattern.compile("[\u2010-\u2015\u2212]");
   private static final Pattern POSTAL_CODE = Pattern.compile("(?<![\\p{L}\\p{N}/-])(\\d{2})\\s*-\\s*(\\d{3})(?![\\p{N}/-])");
@@ -141,14 +143,31 @@ class AddressParser {
 
     result.city(first.city()).cityName(first.city().getName());
     if (first.street() != null) {
+      boolean otherLocality = isPartOfOtherLocalityName(tokens, first, houseNumber, postalCode);
+      result.unrecognisedWords(otherLocality);
       if (first.street().streets().size() > 1) {
-        result.ambiguous(true).candidates(first.matches().toList());
-      } else {
-        result.street(first.street().street()).streetType(first.street().street().getType());
-        return result.build();
+        return result.ambiguous(true).candidates(otherLocality ? List.of() : first.matches().toList()).build();
       }
+      return result.street(first.street().street()).streetType(first.street().street().getType()).build();
     }
     return result.unrecognisedWords(hasUnrecognisedWords(tokens, first, houseNumber)).build();
+  }
+
+  /**
+   * True for "24-100 Góra Pułaska" read as the village Góra: the postal code belongs elsewhere and the next word is unknown.
+   * Without the wrong postal code the word is taken for a district, as in "Warszawa Mokotów".
+   */
+  private boolean isPartOfOtherLocalityName(List<Token> tokens, Candidate candidate, int houseNumber, String postalCode) {
+    if (candidate.postalScore() > 0 || postCodeService.getByPostCode(postalCode, Optional.empty()).isEmpty()) {
+      return false;
+    }
+    Span city = candidate.span();
+    return IntStream.of(city.start() - 1, city.end())
+        .filter(i -> i >= 0 && i < tokens.size() && i != houseNumber)
+        .filter(i -> i < candidate.street().start() || i >= candidate.street().end())
+        .mapToObj(tokens::get)
+        .anyMatch(token -> token.segment() == city.segment() && token.streetType() == null && !token.isHouseNumber()
+            && token.normalized().length() >= MIN_NAME_LENGTH && !HIGHER_UNIT_WORDS.contains(token.normalized()));
   }
 
   /** True when words remain besides the locality, the house number, higher units and the post town. */
@@ -287,7 +306,7 @@ class AddressParser {
     return streets;
   }
 
-  private static String districtCode(SimcEntity city) {
+  static String districtCode(SimcEntity city) {
     return city.getVoivodeship() + city.getDistrict();
   }
 

@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Dodano / Added
+- **Literówki w adresach / Typos in addresses** (`POST /v1/verify-address/parse`): jedna pomyłka w nazwie ulicy lub miejscowości jest poprawiana, gdy prowadzi do dokładnie jednego istniejącego budynku. Taki adres ma status `PARTIAL`, a `cityName` i `streetName` nazwy z rejestru (ADR-012). / One mistake in the name of a street or locality is corrected when it leads to exactly one existing building. Such an address has the status `PARTIAL`, and `cityName` and `streetName` hold the names from the register (ADR-012).
+
+### Naprawiono / Fixed
+- **Parser adresów / Address parser**: sprawdzony na 8000 adresów z całej Polski, rozpoznaje 98,5% zamiast 77,0%, a złych odpowiedzi podanych jako pewne jest 7 zamiast 98 ([wyniki](docs/address-parser-quality-2026-12.md)). Rozpoznaje kod bez kreski (`59700` nie jest już numerem domu), kraj na końcu, `lokal` i `mieszkanie`, `Mickiewicza Adama`, skróty tytułów i miejscowości (`rtm.`, `św.`, `Ostrów Wlkp.`) oraz numery `8Ł`, `10/A` i `5-oficyna`. `Bystrzyca Nowa 33` nie jest już ulicą Nową w Bystrzycy. / Checked on 8000 addresses from the whole country, it recognises 98.5% instead of 77.0%, with 7 instead of 98 wrong answers given as certain ([results, in Polish](docs/address-parser-quality-2026-12.md)). It recognises postal codes without a dash (`59700` is no longer a house number), the country at the end, `lokal` and `mieszkanie`, `Mickiewicza Adama`, abbreviated titles and localities (`rtm.`, `św.`, `Ostrów Wlkp.`) and numbers such as `8Ł`, `10/A` and `5-oficyna`. `Bystrzyca Nowa 33` is no longer the street Nowa in Bystrzyca.
+- **Ulice o tej samej nazwie / Streets with the same name**: z kilku takich ulic w jednej miejscowości wybierana jest ta jedna, przy której PRG ma podany numer. / Of several such streets in one locality, the only one with the given number in PRG is chosen.
+
 ### Zmieniono / Changed
 - **Aktualizacja bibliotek / Library updates**: Spring Boot 4.2.1, Spring Cloud 2026.0.1, Spring AI 2.1.1, Resilience4j 2.4.0, springdoc-openapi 3.3.1, MapStruct 1.7.0, ArchUnit 1.5.1, Maven 3.10.3 (wrapper 3.4.0) i wtyczki Mavena. Wersje Tomcata i sterownika PostgreSQL znów wynikają ze Spring Boot, bo przypięty Tomcat 11.0.29 był starszy niż domyślny. / Spring Boot 4.2.1, Spring Cloud 2026.0.1, Spring AI 2.1.1, Resilience4j 2.4.0, springdoc-openapi 3.3.1, MapStruct 1.7.0, ArchUnit 1.5.1, Maven 3.10.3 (wrapper 3.4.0) and Maven plugins. The versions of Tomcat and the PostgreSQL driver come from Spring Boot again, because the pinned Tomcat 11.0.29 was older than the default one.
 

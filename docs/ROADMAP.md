@@ -15,6 +15,7 @@ Aktualizacja: 2026-12-28, wersja 1.7.0. Dokument powstał po przeglądzie kodu z
 | 4 | Nowe i aktualne dane | 6/6 | ✅ Zakończony |
 | 5 | Nowe API, synchronizacja i strona demo | 8/11 | ⏸️ Reszta czeka na decyzję |
 | 6 | Import TERC, wydajność i modele | 6/6 | ✅ Zakończony |
+| 7 | Jakość parsera adresów | 3/3 | ✅ Zakończony |
 
 Statusy: ⬜ do zrobienia, 🔄 w toku, ✅ zrobione, ⏸️ czeka na decyzję. Po zamknięciu zadania zmień jego status, dopisz commit i popraw licznik powyżej.
 
@@ -190,6 +191,14 @@ Uwagi:
 | P6-4 | Listy granic pobierają nazwy jednym zapytaniem, a parser adresów korzysta z indeksu dzielnic (migracja `V202612282300`). | ✅ |
 | P6-5 | Cotygodniowe propozycje aktualizacji bibliotek (Dependabot). | ✅ |
 | P6-6 | Porównanie nowych modeli lokalnych: [ai-models-2026-12.md](ai-models-2026-12.md). | ✅ |
+
+## Etap 7: jakość parsera adresów (2026-12-29)
+
+| ID | Zadanie | Status |
+|---|---|---|
+| P7-1 | Pomiar na 8000 adresów z całej Polski w 22 zapisach: [address-parser-quality-2026-12.md](address-parser-quality-2026-12.md). | ✅ |
+| P7-2 | Kod bez kreski, kraj, mieszkanie, odwrócone nazwiska, skróty i nietypowe numery (`06598fe`, `AddressParserTestIT`). | ✅ |
+| P7-3 | Poprawianie literówek potwierdzonych istniejącym budynkiem (ADR-012). | ✅ |
 
 ## Gdzie wznowić prace
 
