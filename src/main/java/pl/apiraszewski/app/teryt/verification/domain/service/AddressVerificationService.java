@@ -112,23 +112,27 @@ public class AddressVerificationService {
 
     ParsedAddress parsed = addressParser.parse(rawAddress);
     SimcEntity city = parsed.city();
+    UlicDetails street = parsed.street();
+    boolean chosenByBuilding = false;
     BuildingCheck building = new BuildingCheck(parsed.houseNumber(), parsed.apartmentNumber(), null);
-    if (city != null && !parsed.unrecognisedWords()) {
-      building = checkBuilding(city, parsed);
+    if (city != null && !parsed.ambiguous() && !parsed.unrecognisedWords()) {
+      building = checkBuilding(city, street, parsed);
     } else if (!parsed.candidates().isEmpty()) {
-      Map<SimcEntity, BuildingCheck> confirmed = new LinkedHashMap<>();
-      for (SimcEntity candidate : parsed.candidates()) {
-        BuildingCheck check = checkBuilding(candidate, parsed);
+      Map<ParsedAddress.Match, BuildingCheck> confirmed = new LinkedHashMap<>();
+      for (ParsedAddress.Match candidate : parsed.candidates()) {
+        BuildingCheck check = checkBuilding(candidate.city(), candidate.street(), parsed);
         if (Boolean.TRUE.equals(check.exists())) {
           confirmed.put(candidate, check);
         }
       }
       if (confirmed.size() == 1) {
-        city = confirmed.keySet().iterator().next();
-        building = confirmed.get(city);
+        ParsedAddress.Match match = confirmed.keySet().iterator().next();
+        chosenByBuilding = true;
+        city = match.city();
+        street = match.street();
+        building = confirmed.get(match);
       }
     }
-    UlicDetails street = parsed.street();
     String tercCode = city != null ? city.getCode() : null;
     String simcCode = city != null ? city.getSymbol() : null;
     String ulicCode = street != null ? street.getSymUl() : null;
@@ -157,7 +161,6 @@ public class AddressVerificationService {
     }
 
     String status;
-    boolean chosenByBuilding = parsed.city() == null && city != null;
     if (parsed.ambiguous() && !chosenByBuilding) {
       status = "AMBIGUOUS";
     } else if (city == null) {
@@ -178,7 +181,7 @@ public class AddressVerificationService {
         .cityName(parsed.cityName())
         .simcCode(simcCode)
         .streetName(street != null ? street.getStreetName() : null)
-        .streetType(parsed.streetType())
+        .streetType(street != null ? street.getType() : parsed.streetType())
         .ulicCode(ulicCode)
         .houseNumber(houseNumber)
         .apartmentNumber(apartmentNumber)
@@ -196,7 +199,7 @@ public class AddressVerificationService {
   private record BuildingCheck(String houseNumber, String apartmentNumber, Boolean exists) {
   }
 
-  private BuildingCheck checkBuilding(SimcEntity city, ParsedAddress parsed) {
+  private BuildingCheck checkBuilding(SimcEntity city, UlicDetails street, ParsedAddress parsed) {
     String houseNumber = parsed.houseNumber();
     BuildingCheck unchecked = new BuildingCheck(houseNumber, parsed.apartmentNumber(), null);
     if (houseNumber == null) {
@@ -206,7 +209,7 @@ public class AddressVerificationService {
       // "7/3" can be a building number or flat 3 in building 7, so the flat is assumed only when there is no building 7/3
       String[] parts = parsed.apartmentNumber() == null ? houseNumber.split("/") : new String[0];
       List<String> numbers = parts.length == 2 ? List.of(houseNumber, parts[0]) : List.of(houseNumber);
-      String ulic = parsed.street() != null ? parsed.street().getSymUl() : null;
+      String ulic = street != null ? street.getSymUl() : null;
       Map<String, Boolean> result = verifyAddressExists(city.getCode(), city.getSymbol(), ulic, numbers);
       if (Boolean.FALSE.equals(result.get(houseNumber)) && parts.length == 2 && Boolean.TRUE.equals(result.get(parts[0]))) {
         return new BuildingCheck(parts[0], parts[1], true);

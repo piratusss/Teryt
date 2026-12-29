@@ -12,8 +12,8 @@ import java.util.List;
  * @param cityName  recognised locality name; set also when several localities share it and {@code city} is null
  * @param street    matched street, or null when unknown or ambiguous
  * @param ambiguous true when the text fits several localities or streets equally well
- * @param candidates same-named localities without a matched street that fit both the text and its postal code equally well,
- *                   empty when the text is not ambiguous in this way
+ * @param candidates equally good places that only the house number can tell apart: same-named localities that fit the
+ *                   postal code, or same-named streets of one locality; empty when the text is not ambiguous in this way
  * @param unrecognisedWords true when no single street was found and some words are not a part of any other component, so the
  *                          text may name a street missing in the register
  */
@@ -28,8 +28,12 @@ public record ParsedAddress(
     String apartmentNumber,
     boolean ambiguous,
     boolean unrecognisedWords,
-    List<SimcEntity> candidates
+    List<Match> candidates
 ) {
+
+  /** @param street null for an address without a street */
+  public record Match(SimcEntity city, UlicDetails street) {
+  }
 
   public ParsedAddress {
     candidates = candidates == null ? List.of() : List.copyOf(candidates);

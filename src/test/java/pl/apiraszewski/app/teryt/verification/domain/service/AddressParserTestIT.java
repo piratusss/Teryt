@@ -3,6 +3,7 @@ package pl.apiraszewski.app.teryt.verification.domain.service;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import pl.apiraszewski.app.teryt.BaseIT;
@@ -111,6 +112,140 @@ class AddressParserTestIT extends BaseIT {
     assertThat(ambiguous.street()).isNull();
 
     assertThat(parser.parse("ul. Anny Probiercza 5, Bolesławiec").street().getSymUl()).isEqualTo("99904");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(delimiter = '|', value = {
+      "ul. Polna 7, 59700 Bolesławiec        | 59-700 | 7",
+      "59700 Bolesławiec, ul. Polna 7        | 59-700 | 7",
+      "ul. Polna 7, 59–700 Bolesławiec       | 59-700 | 7",
+      "ul. Polna 7, 59 - 700 Bolesławiec     | 59-700 | 7",
+      "ul. Polna 10–12, 59-700 Bolesławiec   | 59-700 | 10-12",
+      "ul. Polna 99999, Bolesławiec          |        | 99999"
+  })
+  void recognisesPostalCodeInOtherSpellings(String address, String postalCode, String houseNumber) {
+    ParsedAddress result = parser.parse(address);
+
+    assertThat(result.postalCode()).isEqualTo(postalCode);
+    assertThat(result.houseNumber()).isEqualTo(houseNumber);
+    assertThat(result.street().getSymUl()).isEqualTo("17011");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"15 lokal 4", "15 lok. 4", "15 lok 4", "15 mieszkanie 4", "15 mieszkania 4", "15 mieszk. 4", "15 m4", "15, m. 4", "15 m. nr 4"})
+  void recognisesFlat(String number) {
+    ParsedAddress result = parser.parse("ul. Polna " + number + ", Bolesławiec");
+
+    assertThat(result.houseNumber()).isEqualTo("15");
+    assertThat(result.apartmentNumber()).isEqualTo("4");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Tomisław 5, Polska", "Tomisław 5 Polska", "Tomisław 5, Poland", "Tomisław 5, PL", "59-720 Tomisław 5, POLSKA."})
+  void ignoresCountryAtTheEnd(String address) {
+    ParsedAddress result = parser.parse(address);
+
+    assertThat(result.city().getSymbol()).isEqualTo("0191856");
+    assertThat(result.unrecognisedWords()).isFalse();
+  }
+
+  @Test
+  void countryNameMayBePartOfALocalityOrStreet() {
+    insertLocality("0202052", "9999906", "9999906", "01", "Probiercza Polska");
+    insertStreet("0201011", BOLESLAWIEC, "99905", "ul.", "Polska", null);
+
+    assertThat(parser.parse("Probiercza Polska").city().getSymbol()).isEqualTo("9999906");
+    assertThat(parser.parse("Bolesławiec, ul. Polska").street().getSymUl()).isEqualTo("99905");
+  }
+
+  @ParameterizedTest(name = "{2} is {0} {1}")
+  @CsvSource(delimiter = '|', value = {
+      "Probierczego | Adama                | ul. Probierczego Adama 5",
+      "Probierczego | Adama                | Probierczego A. 5",
+      "Probierczego | gen. Wł.             | ul. gen. Władysława Probierczego 5",
+      "Probierczego | rotmistrza Witolda   | ul. rtm. Witolda Probierczego 5",
+      "Probierczego | płk. Jana            | ul. Pułkownika Jana Probierczego 5",
+      "Probierczego | Księdza Biskupa Jana | ul. ks. bp. Jana Probierczego 5",
+      "Probierczego |                      | ul. gen. Probierczego 5",
+      "Świętego Probiercza |               | ul. św. Probiercza 5",
+      "Góry Świętej Probierki |            | ul. Góry Św. Probierki 5",
+      "św. Probiercza |                    | ul. Świętego Probiercza 5",
+      "Nowe Osiedle |                      | Nowe Osiedle 5",
+      "Stare Osiedle |                     | ul. Stare Osiedle 5"
+  })
+  void recognisesOtherSpellingsOfAStreet(String name1, String name2, String typed) {
+    insertStreet("0201011", BOLESLAWIEC, "99906", "ul.", name1, name2);
+
+    ParsedAddress result = parser.parse(typed + ", 59-700 Bolesławiec");
+
+    assertThat(result.street()).isNotNull();
+    assertThat(result.street().getSymUl()).isEqualTo("99906");
+    assertThat(result.houseNumber()).isEqualTo("5");
+  }
+
+  @ParameterizedTest(name = "{2} is not {0} {1}")
+  @CsvSource(delimiter = '|', value = {
+      "Probiercza |                    | ul. św. Probiercza 5",
+      "Świętego Probiercza |           | ul. Świętej Probiercza 5",
+      "Probierczego | gen. Jana        | ul. Probierczego Adama 5",
+      "Maja | 3                        | ul. Maja 5"
+  })
+  void doesNotTakeADifferentPatronForTheSameStreet(String name1, String name2, String typed) {
+    insertStreet("0201011", BOLESLAWIEC, "99906", "ul.", name1, name2);
+
+    ParsedAddress result = parser.parse(typed + ", 59-700 Bolesławiec");
+
+    assertThat(result.street() == null || !result.street().getSymUl().equals("99906")).isTrue();
+  }
+
+  @ParameterizedTest(name = "{1} is {0}")
+  @CsvSource(delimiter = '|', value = {
+      "Probierze Wielkopolskie  | Probierze Wlkp.",
+      "Probierze Mazowieckie    | Probierze Maz.",
+      "Probierze Śląskie        | Probierze Śl.",
+      "Probierze k. Próby       | Probierze k. Próby",
+      "Probierze k. Próby       | Probierze koło Próby",
+      "Święta Probiera          | Św. Probiera",
+      "Osiedle Probiercze       | Osiedle Probiercze"
+  })
+  void recognisesOtherSpellingsOfALocality(String name, String typed) {
+    insertLocality("0202052", "9999907", "9999907", "01", name);
+
+    ParsedAddress result = parser.parse(typed + " 5");
+
+    assertThat(result.city()).isNotNull();
+    assertThat(result.city().getSymbol()).isEqualTo("9999907");
+    assertThat(result.unrecognisedWords()).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"8Ł", "5-oficyna", "30a-oficyna", "10/A", "10a1", "10BL1", "109/II", "A8", "B18d"})
+  void recognisesUnusualHouseNumberAfterTheStreet(String number) {
+    ParsedAddress result = parser.parse("ul. Polna " + number + ", Bolesławiec");
+
+    assertThat(result.street()).isNotNull();
+    assertThat(result.houseNumber()).isEqualTo(number);
+  }
+
+  @Test
+  void wholeLocalityNameWinsOverShorterNameWithAStreet() {
+    insertLocality("0202052", "9999908", "9999908", "01", "Probiercza");
+    insertLocality("0201022", "9999909", "9999909", "01", "Probiercza Nowa");
+    insertStreet("0202052", "9999908", "99907", "ul.", "Nowa", null);
+
+    assertThat(parser.parse("Probiercza Nowa 33").city().getSymbol()).isEqualTo("9999909");
+    assertThat(parser.parse("ul. Nowa 33, Probiercza").street().getSymUl()).isEqualTo("99907");
+  }
+
+  @Test
+  void localityWithThePostalCodeWinsOverSameNameWithAStreetOfThatName() {
+    insertLocality("0202052", "9999910", "9999910", "01", "Probierz");
+    insertLocality("0201022", "9999911", "9999911", "01", "Probierz");
+    insertStreet("0202052", "9999910", "99908", "ul.", "Probierz", null);
+    jdbcTemplate.update("INSERT INTO post_code (post_code, terc_code, simc_code, year) VALUES ('59-998', '0201022', '9999911', 2021)");
+
+    assertThat(parser.parse("Probierz 16, 59-998 Probierz").city().getSymbol()).isEqualTo("9999911");
+    assertThat(parser.parse("ul. Probierz 16, Probierz").street().getSymUl()).isEqualTo("99908");
   }
 
   private void insertDistrict(String code, String symbol, String name) {

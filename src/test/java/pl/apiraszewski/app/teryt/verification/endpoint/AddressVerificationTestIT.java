@@ -206,6 +206,25 @@ class AddressVerificationTestIT extends BaseIT {
   }
 
   @Test
+  void parseChoosesTheOnlyStreetOfThatNameWithTheBuilding() {
+    // a second street named "Polna" in the same town, as "Kamila Baczyńskiego" and "Krzysztofa Baczyńskiego" in Żary
+    jdbcTemplate.update("""
+        INSERT INTO ulic (id, code, voivodeship, district, community, category, sym, sym_ul, type, name_1, name_2, year_from)
+        VALUES (gen_random_uuid(), '0201011', '02', '01', '01', '1', '0935989', '99901', 'ul.', 'Polna', NULL, 2021)
+        """);
+
+    AddressParseResult result = service.parseAndVerifyAddress("ul. Polna 7a, 59-700 Bolesławiec");
+    assertThat(result.status()).isEqualTo("SUCCESS");
+    assertThat(result.ulicCode()).isEqualTo("17011");
+    assertThat(result.buildingExists()).isTrue();
+
+    AddressParseResult unknownNumber = service.parseAndVerifyAddress("ul. Polna 99, 59-700 Bolesławiec");
+    assertThat(unknownNumber.status()).isEqualTo("AMBIGUOUS");
+    assertThat(unknownNumber.ulicCode()).isNull();
+    assertThat(unknownNumber.buildingExists()).isNull();
+  }
+
+  @Test
   void parseRecognisesNumberWithTwoLetters() {
     jdbcTemplate.update("UPDATE buildings SET house_no = '1EJ', house_no_norm = '1EJ' WHERE simc = '0191856'");
 
