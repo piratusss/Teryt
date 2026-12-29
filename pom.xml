@@ -25,8 +25,6 @@
     <start-class>pl.apiraszewski.app.teryt.TerytApplication</start-class>
     <jacoco.version>0.8.16</jacoco.version>
     <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
-    <tomcat.version>11.0.29</tomcat.version>
-    <postgresql.version>42.7.15</postgresql.version>
     <spring-ai.version>2.1.1</spring-ai.version>
     <bucket4j.version>8.23.0</bucket4j.version>
     <resilience4j.version>2.4.0</resilience4j.version>

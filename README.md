@@ -3,8 +3,8 @@
 [![CI](https://github.com/piratusss/Teryt/actions/workflows/ci.yml/badge.svg)](https://github.com/piratusss/Teryt/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-1.7.0-blue.svg)](CHANGELOG.md)
 [![Java 25](https://img.shields.io/badge/Java-25-orange.svg)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![Spring AI](https://img.shields.io/badge/Spring%20AI-2.1.0-purple.svg)](https://spring.io/projects/spring-ai)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Spring AI](https://img.shields.io/badge/Spring%20AI-2.1.1-purple.svg)](https://spring.io/projects/spring-ai)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-PostGIS%20%2B%20pgvector-blue.svg)](https://www.postgresql.org/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -113,15 +113,15 @@ Projekt podzielony jest na spójne moduły domenowe:
 ## Architektura i stos technologiczny
 
 - **Język i środowisko uruchomieniowe**: Java 25 (LTS) (Eclipse Temurin / Amazon Corretto 25)
-- **Framework**: Spring Boot 4.2.0
+- **Framework**: Spring Boot 4.2.1
 - **Warstwa danych**: Spring Data JPA, Hibernate, PostgreSQL 16 (Debian) z rozszerzeniami **PostGIS**, **pgvector**, **pg_trgm** i **unaccent** (w tym Hybrid Search RRF `k=60`)
-- **Warstwa AI / RAG / MCP**: Spring AI 2.1.0 (`ChatClient`, `@Tool`, `EmbeddingModel`, **MCP Server Streamable HTTP** `/mcp`), Ollama (`qwen3.5:9b`, `bge-m3`) oraz profil chmurowy (`cloud`)
+- **Warstwa AI / RAG / MCP**: Spring AI 2.1.1 (`ChatClient`, `@Tool`, `EmbeddingModel`, **MCP Server Streamable HTTP** `/mcp`), Ollama (`qwen3.5:9b`, `bge-m3`) oraz profil chmurowy (`cloud`)
 - **Interaktywne demo UI**: statyczna strona [`ai-map.html`](src/main/resources/static/ai-map.html) (Leaflet 1.9.4 + OpenStreetMap + uproszczone granice GeoJSON z PostGIS)
 - **Migracje bazy danych**: Flyway
 - **Bezpieczeństwo**: Spring Security (stateless HTTP Basic / reguły RBAC + opcjonalny `McpApiKeyAuthenticationFilter` z rolą `ROLE_MCP_CLIENT`) + Bucket4j 8.23.0 (per-IP rate limiting OWASP LLM10 dla `POST /api/ai/query`)
-- **Odporność (Resilience)**: Resilience4j 2.3.0 (`CircuitBreaker` + `TimeLimiter` na Virtual Threads Java 25, kontrolowany HTTP `503` oraz opcjonalny fallback hybrydowy do lokalnej Ollamy przy zachowaniu dostępności Cache i Fast-Path)
+- **Odporność (Resilience)**: Resilience4j 2.4.0 (`CircuitBreaker` + `TimeLimiter` na Virtual Threads Java 25, kontrolowany HTTP `503` oraz opcjonalny fallback hybrydowy do lokalnej Ollamy przy zachowaniu dostępności Cache i Fast-Path)
 - **Pamięć podręczna (Cache)**: Spring Cache + Caffeine (w tym dedykowany FinOps Query Cache `aiQuery`: TTL 15 min, max 1000 wpisów)
-- **Mapowanie obiektów**: MapStruct 1.6.3 + Lombok
+- **Mapowanie obiektów**: MapStruct 1.7.0 + Lombok
 - **Dokumentacja API**: SpringDoc OpenAPI (Swagger UI v3)
 - **Metryki i monitoring**: Spring Boot Actuator + Micrometer Prometheus (`SpatialAiMetrics`, metryki Resilience4j) + gotowy dashboard Grafana ([`docs/monitoring/grafana-spatial-ai-dashboard.json`](docs/monitoring/grafana-spatial-ai-dashboard.json))
 - **Konteneryzacja**: Multi-stage Dockerfile, Docker Compose
@@ -612,7 +612,7 @@ curl -X POST "http://localhost:8080/api/ai/query" \
 
 ## About the Project
 
-**Teryt** is an enterprise-grade backend service built with **Spring Boot 4.2**, **Java 25 (LTS)**, and **Spring AI 2.1.0**. It delivers a high-performance REST API and a guarded Spatial AI layer for managing, querying, importing, analyzing spatial boundaries, and verifying data from Poland's **National Official Register of Territorial Division (TERYT)** maintained by the Central Statistical Office of Poland (GUS), as well as related postal (PNA) and address registers (PRG, EMUiA) and geocoding services (OpenStreetMap / Nominatim).
+**Teryt** is an enterprise-grade backend service built with **Spring Boot 4.2**, **Java 25 (LTS)**, and **Spring AI 2.1.1**. It delivers a high-performance REST API and a guarded Spatial AI layer for managing, querying, importing, analyzing spatial boundaries, and verifying data from Poland's **National Official Register of Territorial Division (TERYT)** maintained by the Central Statistical Office of Poland (GUS), as well as related postal (PNA) and address registers (PRG, EMUiA) and geocoding services (OpenStreetMap / Nominatim).
 
 Key problems solved:
 - **Historical versioning** of administrative divisions (border changes, municipality merges and dissolutions across years).
@@ -672,15 +672,15 @@ Key problems solved:
 ## Architecture & Tech Stack
 
 - **Runtime & Language**: Java 25 (LTS) (Eclipse Temurin / Amazon Corretto 25)
-- **Framework**: Spring Boot 4.2.0
-- **AI / RAG / MCP Layer**: Spring AI 2.1.0 (`ChatClient`, `@Tool`, `EmbeddingModel`, **MCP Server Streamable HTTP** `/mcp`), Ollama (`qwen3.5:9b`, `bge-m3`) & OpenAI-compatible `cloud` profile
+- **Framework**: Spring Boot 4.2.1
+- **AI / RAG / MCP Layer**: Spring AI 2.1.1 (`ChatClient`, `@Tool`, `EmbeddingModel`, **MCP Server Streamable HTTP** `/mcp`), Ollama (`qwen3.5:9b`, `bge-m3`) & OpenAI-compatible `cloud` profile
 - **Database**: PostgreSQL 16 (Debian) with **PostGIS**, **pgvector**, **pg_trgm**, and **unaccent** extensions (including Hybrid Search RRF `k=60`), Spring Data JPA, Hibernate
 - **Interactive Demo UI**: static [`ai-map.html`](src/main/resources/static/ai-map.html) (Leaflet 1.9.4 + OpenStreetMap + simplified GeoJSON borders)
 - **Database Migrations**: Flyway
 - **Security**: Spring Security (Stateless, HTTP Basic, Role-based access control + optional `McpApiKeyAuthenticationFilter` granting `ROLE_MCP_CLIENT`) + Bucket4j 8.23.0 (OWASP LLM10 per-IP rate limiting for `POST /api/ai/query`)
-- **Resilience**: Resilience4j 2.3.0 (`CircuitBreaker` + `TimeLimiter` on Java 25 Virtual Threads, controlled HTTP `503`, optional hybrid local Ollama fallback while keeping Query Cache & Fast-Path available)
+- **Resilience**: Resilience4j 2.4.0 (`CircuitBreaker` + `TimeLimiter` on Java 25 Virtual Threads, controlled HTTP `503`, optional hybrid local Ollama fallback while keeping Query Cache & Fast-Path available)
 - **Caching**: Spring Cache with Caffeine Cache Manager (including dedicated FinOps `aiQuery` cache: 15-min TTL, max 1000 entries)
-- **Object Mapping**: MapStruct 1.6.3 & Lombok
+- **Object Mapping**: MapStruct 1.7.0 & Lombok
 - **API Documentation**: SpringDoc OpenAPI (Swagger UI v3)
 - **Observability**: Spring Boot Actuator, Micrometer Prometheus (`SpatialAiMetrics`, Resilience4j metrics), and a ready-to-import Grafana dashboard ([`docs/monitoring/grafana-spatial-ai-dashboard.json`](docs/monitoring/grafana-spatial-ai-dashboard.json))
 - **Containerization**: Multi-stage Dockerfile, Docker Compose

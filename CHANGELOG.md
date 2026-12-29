@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Zmieniono / Changed
+- **Aktualizacja bibliotek / Library updates**: Spring Boot 4.2.1, Spring Cloud 2026.0.1, Spring AI 2.1.1, Resilience4j 2.4.0, springdoc-openapi 3.3.1, MapStruct 1.7.0, ArchUnit 1.5.1, Maven 3.10.3 (wrapper 3.4.0) i wtyczki Mavena. Wersje Tomcata i sterownika PostgreSQL znów wynikają ze Spring Boot, bo przypięty Tomcat 11.0.29 był starszy niż domyślny. / Spring Boot 4.2.1, Spring Cloud 2026.0.1, Spring AI 2.1.1, Resilience4j 2.4.0, springdoc-openapi 3.3.1, MapStruct 1.7.0, ArchUnit 1.5.1, Maven 3.10.3 (wrapper 3.4.0) and Maven plugins. The versions of Tomcat and the PostgreSQL driver come from Spring Boot again, because the pinned Tomcat 11.0.29 was older than the default one.
+
 ## [1.7.0] - 2026-12-28
 
 ### Dodano / Added

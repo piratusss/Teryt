@@ -4,7 +4,7 @@ Project context and engineering conventions for AI coding agents working in this
 
 ## 1. Project Overview
 
-**Teryt** (`pl.apiraszewski.app:teryt`, v1.7.0) is a Polish territorial, administrative, and address data REST service built on **Java 25**, **Spring Boot 4.2.0**, **Spring AI 2.1.0**, and **PostgreSQL 16** (with **PostGIS 3.7**, **pgvector**, **pg_trgm**, and **unaccent**).
+**Teryt** (`pl.apiraszewski.app:teryt`, v1.7.0) is a Polish territorial, administrative, and address data REST service built on **Java 25**, **Spring Boot 4.2.1**, **Spring AI 2.1.1**, and **PostgreSQL 16** (with **PostGIS 3.7**, **pgvector**, **pg_trgm**, and **unaccent**).
 
 It exposes:
 - Official Polish registers: **TERC** (territorial units), **SIMC** (localities), **ULIC** (streets), **Border** (administrative polygons), **PostCode**, **Country**, **Geocoding** (Nominatim), **Search / Autocomplete**, and **Address Verification / Parsing**.
@@ -166,7 +166,7 @@ Read ADRs `001`–`008` and `011` before modifying anything under `pl.apiraszews
 
 ## 6. Cross-Cutting Engineering Conventions
 
-- **Spring Boot 4.2.0 / Java 25 specifics:**
+- **Spring Boot 4.2.1 / Java 25 specifics:**
   - Use `@MockitoBean` (`org.springframework.test.context.bean.override.mockito.MockitoBean`), **not** deprecated `@MockBean`.
   - MockMvc auto-configuration package is `org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc` (via `spring-boot-starter-webmvc-test`).
   - `spring.jpa.open-in-view: false` is enabled — do not rely on lazy JPA loading in controllers/mappers.
