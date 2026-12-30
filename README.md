@@ -235,6 +235,8 @@ Aplikacja uruchamia wbudowany serwer **Spring AI MCP Server** (`teryt-spatial-mc
 1. **Rekomendowany (zasada najmniejszych uprawnień — `ROLE_MCP_CLIENT`):** ustaw zmienną środowiskową `MCP_API_KEY` (właściwość `mcp.security.api-key`) przed uruchomieniem aplikacji i przekazuj klucz w nagłówku `X-API-Key` (konfigurowalnym przez `MCP_API_KEY_HEADER`) lub `Authorization: Bearer <klucz>`. Klucz ten działa wyłącznie dla `/mcp/**` i nie daje dostępu do `/api/admin/**` ani importów CSV.
 2. **Domyślny (gdy `MCP_API_KEY` jest puste — `ROLE_ADMIN`):** HTTP Basic Auth (w profilu `local` domyślnie `admin:admin`, tj. `Authorization: Basic YWRtaW46YWRtaW4=`).
 
+Jeden klient (administrator lub klucz API) może wysłać 120 żądań na minutę, a w krótkim czasie najwyżej 60. Potem dostaje `429` z nagłówkiem `Retry-After`. Zmienne: `MCP_RATE_LIMIT_RPM`, `MCP_RATE_LIMIT_BURST` i `MCP_RATE_LIMIT_ENABLED`.
+
 ### Konfiguracja JSON (Cursor / Roo Code — Streamable HTTP)
 
 Przy włączonym `MCP_API_KEY` (np. `export MCP_API_KEY="moj-sekretny-klucz-mcp"`):
@@ -854,4 +856,4 @@ curl -X POST "http://localhost:8080/api/ai/query" \
      -H "Content-Type: application/json" \
      -d '{"question": "1465011"}'
 ```
-> `POST /api/ai/query` returns `usedTools`, `fastPath`, `latencyMs`, `cached` (FinOps Query Cache `aiQuery` hit indicator), and `referencedTercCodes` (verified 7-digit TERC codes rendered on the interactive Leaflet map at `http://localhost:8080/ai-map.html`), and enforces per-IP rate limiting (default `10 req/min`, `burst=15` — exceeding the limit returns HTTP `429 Too Many Requests` with a `Retry-After` header). External MCP clients can connect via Streamable HTTP to `http://localhost:8080/mcp` (secured with `ROLE_ADMIN` or `MCP_API_KEY`).
+> `POST /api/ai/query` returns `usedTools`, `fastPath`, `latencyMs`, `cached` (FinOps Query Cache `aiQuery` hit indicator), and `referencedTercCodes` (verified 7-digit TERC codes rendered on the interactive Leaflet map at `http://localhost:8080/ai-map.html`), and enforces per-IP rate limiting (default `10 req/min`, `burst=15` — exceeding the limit returns HTTP `429 Too Many Requests` with a `Retry-After` header). External MCP clients can connect via Streamable HTTP to `http://localhost:8080/mcp` (secured with `ROLE_ADMIN` or `MCP_API_KEY`, at most `120 req/min` with `burst=60` per client: `MCP_RATE_LIMIT_RPM`, `MCP_RATE_LIMIT_BURST`).

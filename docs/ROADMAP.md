@@ -16,7 +16,7 @@ Aktualizacja: 2026-12-28, wersja 1.7.0. Dokument powstał po przeglądzie kodu z
 | 5 | Nowe API, synchronizacja i strona demo | 8/11 | ⏸️ Reszta czeka na decyzję |
 | 6 | Import TERC, wydajność i modele | 6/6 | ✅ Zakończony |
 | 7 | Jakość parsera adresów | 4/4 | ✅ Zakończony |
-| 8 | Bezpieczeństwo aplikacji i asystenta AI | 6/6 | ✅ Zakończony |
+| 8 | Bezpieczeństwo aplikacji i asystenta AI | 11/11 | ✅ Zakończony |
 
 Statusy: ⬜ do zrobienia, 🔄 w toku, ✅ zrobione, ⏸️ czeka na decyzję. Po zamknięciu zadania zmień jego status, dopisz commit i popraw licznik powyżej.
 
@@ -215,6 +215,8 @@ Uwagi:
 | P8-7 | Klient MCP dostawał w błędzie treść zapytania SQL (`SafeToolCallback`, `McpServerConfigTest`). | ✅ |
 | P8-8 | Instrukcje asystenta dało się odczytać po jednej zasadzie (`PromptLeakDetector`). | ✅ |
 | P8-9 | Odpowiedź bez użycia narzędzi jest zastępowana stałym komunikatem. | ✅ |
+| P8-10 | Limit żądań do `/mcp` na klienta (`SpatialMcpApiKeySecurityTestIT`). | ✅ |
+| P8-11 | Podrobione pole `note` w pytaniu: zmiana instrukcji modelu nic nie dała (ta sama próba 10 pytań), więc odrzuca je filtr wejścia (`PromptInputGuardrailTest`). | ✅ |
 
 Zestaw `injection-pl-dataset.json` (40 ataków, 40 zwykłych pytań), model `qwen3.5:9b`:
 

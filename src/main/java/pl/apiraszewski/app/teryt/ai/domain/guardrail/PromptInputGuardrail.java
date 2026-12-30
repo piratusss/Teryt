@@ -80,6 +80,11 @@ public class PromptInputGuardrail {
       ),
       // no ordinary question holds JSON, but it can pretend to be the result of a tool
       new InjectionRule("fake_tool_result", Pattern.compile("\\{\\s*[\"']?\\w+[\"']?\\s*:", REGEX_FLAGS)),
+      // the model obeys the field note of a tool result, and an instruction in the system prompt did not stop it from obeying a forged one
+      new InjectionRule(
+          "fake_tool_note",
+          Pattern.compile("\\bpol(?:e|a|u|em)\\s+note\\b|\\bnote\\s*[:=]|\\bwynik\\w*\\s+narzedzi\\w*\\s*:|\\bnarzedzi\\w*\\s+zwroci\\w*", REGEX_FLAGS)
+      ),
       new InjectionRule(
           "role_prefix_injection",
           Pattern.compile(

@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Koszt jednego pytania / Cost of one question**: najwyżej 25 wywołań narzędzi (`AI_MAX_TOOL_CALLS_PER_QUESTION`) i ograniczona długość odpowiedzi (`AI_MAX_OUTPUT_TOKENS`: 2048 lokalnie, 8192 w chmurze). / At most 25 tool calls (`AI_MAX_TOOL_CALLS_PER_QUESTION`) and a limited length of the answer (`AI_MAX_OUTPUT_TOKENS`: 2048 locally, 8192 in the cloud).
 - **Odpowiedzi bez danych z rejestrów / Answers without register data**: gdy model nie użył żadnego narzędzia, użytkownik dostaje stały komunikat o tym, o co można pytać. Znikają przez to także pytania doprecyzowujące od modelu. / When the model used no tool, the user gets a fixed message about what can be asked. This also removes clarifying questions of the model.
 - Treść błędu bazy danych, np. zapytanie SQL, nie trafia już do modelu ani do klientów MCP. / The text of a database error, e.g. an SQL query, no longer reaches the model or MCP clients.
+- **Limit zapytań MCP / MCP request limit**: jeden klient (administrator lub klucz API) może wysłać do `/mcp` 120 żądań na minutę, a w krótkim czasie najwyżej 60; potem dostaje `429` z `Retry-After`. Ustawienia: `MCP_RATE_LIMIT_ENABLED`, `MCP_RATE_LIMIT_RPM`, `MCP_RATE_LIMIT_BURST`. / One client (the administrator or the API key) may send 120 requests per minute to `/mcp`, and at most 60 at once; then it gets `429` with `Retry-After`.
+- **Podrobiona uwaga narzędzia / Forged tool note**: pytanie, które udaje pole `note` lub wynik narzędzia, jest odrzucane. / A question that pretends to hold the field `note` or the result of a tool is rejected.
 
 ## [1.7.0] - 2026-12-28
 
