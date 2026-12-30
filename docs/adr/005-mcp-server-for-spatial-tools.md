@@ -24,7 +24,7 @@ Pojawiły się trzy konkretne wymagania architektoniczne:
 Uruchomiliśmy natywny **Spring AI MCP Server** bezpośrednio w aplikacji Spring Boot WebMVC z wykorzystaniem startera `org.springframework.ai:spring-ai-starter-mcp-server-webmvc`:
 
 1. **Reużycie istniejących metod `@Tool` poprzez `ToolCallbackProvider`:**
-   - W klasie [`McpServerConfig`](../../src/main/java/pl/apiraszewski/app/teryt/ai/mcp/McpServerConfig.java) zarejestrowano bean `terytSpatialToolCallbackProvider(TercSpatialTools)` oparty o `MethodToolCallbackProvider.builder().toolObjects(tercSpatialTools).build()`.
+   - W klasie [`McpServerConfig`](../../src/main/java/pl/apiraszewski/app/teryt/ai/mcp/McpServerConfig.java) zarejestrowano bean `terytSpatialToolCallbackProvider(TercSpatialTools)` oparty o `MethodToolCallbackProvider.builder().toolObjects(tercSpatialTools).build()`. Od 2026-12-30 narzędzia tworzy `SafeToolCallback.from(...)`, który ukrywa w błędach szczegóły techniczne, np. SQL.
    - Wszystkie 4 narzędzia z [`TercSpatialTools`](../../src/main/java/pl/apiraszewski/app/teryt/ai/tool/TercSpatialTools.java) (`searchTercSemantic`, `getUnitDetails`, `findUnitsInRadius`, `findAdjacentUnits`) są automatycznie eksponowane przez protokół MCP (`tools/list`, `tools/call`) wraz z ich polskimi opisami `@Tool`/`@ToolParam` i kontraktami DTO.
 
 2. **Transport Streamable HTTP (`STREAMABLE`):**

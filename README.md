@@ -316,7 +316,7 @@ Warstwa Spatial AI publikuje dedykowane metryki **LLMOps / FinOps** przez kompon
 ### Kluczowe metryki Prometheus
 | Metryka | Typ | Etykiety (niska kardynalność) | Zastosowanie |
 |---|---|---|---|
-| `teryt_ai_requests_total` | Counter | `outcome` (`success`, `input_blocked`, `output_blocked`, `rate_limited`, `error`), `path` (`llm`, `fast_path`, `cache`) | Ruch, skuteczność oraz wskaźnik **FinOps LLM Bypass Ratio** (`cache` + `fast_path` vs `llm`) |
+| `teryt_ai_requests_total` | Counter | `outcome` (`success`, `input_blocked`, `output_blocked`, `no_register_data`, `rate_limited`, `error`), `path` (`llm`, `fast_path`, `cache`) | Ruch, skuteczność oraz wskaźnik **FinOps LLM Bypass Ratio** (`cache` + `fast_path` vs `llm`) |
 | `teryt_ai_guardrail_blocks_total` | Counter | `layer` (`input`, `output`, `rate_limit`) | Alertowanie na próby prompt injection, blokady halucynacji (Zero-Hallucination) i przekroczenia limitu OWASP LLM10 |
 | `teryt_ai_tool_calls_total` | Counter | `tool` (`searchTercSemantic`, `getUnitDetails`, `findUnitsInRadius`, `findAdjacentUnits`) | Profil użycia deterministycznych narzędzi `@Tool` (LLM + Fast-Path) |
 | `teryt_ai_query_duration_seconds` | Timer | `path` (`llm`, `fast_path`, `cache`), kwantyle `0.5`, `0.95`, `0.99` | Latencja **`p50` / `p95` / `p99`** w rozbiciu na ścieżkę wykonania |

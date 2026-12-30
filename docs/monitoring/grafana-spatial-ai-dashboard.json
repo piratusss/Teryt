@@ -297,7 +297,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Spatial AI request throughput partitioned by outcome (success, input_blocked, output_blocked, rate_limited, error).",
+      "description": "Spatial AI request throughput partitioned by outcome (success, input_blocked, output_blocked, no_register_data, rate_limited, error).",
       "fieldConfig": {
         "defaults": {
           "color": {

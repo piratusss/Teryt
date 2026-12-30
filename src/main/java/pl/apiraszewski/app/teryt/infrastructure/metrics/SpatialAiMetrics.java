@@ -42,6 +42,8 @@ public class SpatialAiMetrics {
   public static final String OUTCOME_SUCCESS = "success";
   public static final String OUTCOME_INPUT_BLOCKED = "input_blocked";
   public static final String OUTCOME_OUTPUT_BLOCKED = "output_blocked";
+  /** The model answered without calling any tool. */
+  public static final String OUTCOME_NO_REGISTER_DATA = "no_register_data";
   public static final String OUTCOME_RATE_LIMITED = "rate_limited";
   public static final String OUTCOME_ERROR = "error";
 

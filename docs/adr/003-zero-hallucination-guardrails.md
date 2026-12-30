@@ -45,7 +45,8 @@ Wprowadziliśmy ścisłą separację między **warstwą językową (LLM)** a **�
 
 - Wejście jest sprawdzane także po uproszczeniu zapisu (bez znaków diakrytycznych, niewidocznych znaków i podobnych liter). Określenie i rzeczownik („poprzednie instrukcje”) muszą stać obok siebie, żeby nie blokować zwykłych pytań ze słowami „pomiń” i „zasad”.
 - Wyjście: sprawdzane są też kody zapisane z odstępami, słownie i cyframi spoza ASCII oraz kody powiatów i województw po etykiecie „TERC”. Wcześniej krótkie kody nie były sprawdzane. Lata (199x, 200x–202x) są pomijane, więc zmyślony kod powiatu podobny do roku, np. `2010`, przejdzie.
-- `PromptLeakDetector` blokuje odpowiedź, która powtarza fragmenty co najmniej dwóch wierszy instrukcji albo nazwy trzech narzędzi. Parafrazy i tłumaczenia nie rozpozna.
+- `PromptLeakDetector` blokuje odpowiedź, która powtarza sześć kolejnych słów z instrukcji albo nazwy trzech narzędzi. Wstęp i opis zakresu są jawne. Parafrazy i tłumaczenia nie rozpozna.
+- Odpowiedź modelu, który nie wywołał żadnego narzędzia, jest zastępowana stałym komunikatem i nie trafia do cache (`outcome="no_register_data"`). Fakty pochodzą tylko z narzędzi, więc taka odpowiedź to zgadywanie, odmowa albo wykonane polecenie spoza tematu. Koszt: znikają pytania doprecyzowujące. Polecenia dopisanego do prawdziwego pytania ta reguła nie zatrzyma.
 
 ---
 

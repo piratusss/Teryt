@@ -24,7 +24,7 @@ Standardowe metryki HTTP Spring Boot Actuator (`http_server_requests_seconds`) o
 Wprowadziliśmy dedykowany komponent telemetrii [`SpatialAiMetrics`](../../src/main/java/pl/apiraszewski/app/teryt/infrastructure/metrics/SpatialAiMetrics.java) oparty o **Micrometer** (eksponowany przez istniejący endpoint `/actuator/prometheus` chroniony rolą `ROLE_ADMIN`) oraz gotowy do importu dashboard Grafany [`docs/monitoring/grafana-spatial-ai-dashboard.json`](../monitoring/grafana-spatial-ai-dashboard.json):
 
 1. **Pięć domenowych metryk Prometheusa o ściśle ograniczonej kardynalności tagów:**
-   - `teryt_ai_requests_total{outcome, path}` *(Counter)* — liczba żądań w podziale na wynik (`success`, `input_blocked`, `output_blocked`, `rate_limited`, `error`) oraz ścieżkę wykonania (`llm`, `fast_path`, `cache`).
+   - `teryt_ai_requests_total{outcome, path}` *(Counter)* — liczba żądań w podziale na wynik (`success`, `input_blocked`, `output_blocked`, `no_register_data`, `rate_limited`, `error`) oraz ścieżkę wykonania (`llm`, `fast_path`, `cache`).
    - `teryt_ai_guardrail_blocks_total{layer}` *(Counter)* — liczba blokad bezpieczeństwa w rozbiciu na warstwę (`input`, `output`, `rate_limit`).
    - `teryt_ai_tool_calls_total{tool}` *(Counter)* — liczba wywołań deterministycznych narzędzi `@Tool` rejestrowana zarówno wewnątrz `AuditingToolCallback` (ścieżka LLM), jak i w `executeFastPath` (`getUnitDetails`).
    - `teryt_ai_query_duration_seconds{path}` *(Timer)* — czas wykonania zapytania dla każdej ścieżki z publikacją percentyli **`p50`, `p95`, `p99`** (`publishPercentiles(0.5, 0.95, 0.99)`).

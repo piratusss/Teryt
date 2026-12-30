@@ -9,10 +9,8 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.ToolContext;
-import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
-import org.springframework.ai.tool.execution.ToolExecutionException;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -25,6 +23,7 @@ import pl.apiraszewski.app.teryt.ai.domain.guardrail.TercOutputGuardrail;
 import pl.apiraszewski.app.teryt.ai.domain.model.SpatialAiQueryResult;
 import pl.apiraszewski.app.teryt.ai.domain.guardrail.ToolFacts;
 import pl.apiraszewski.app.teryt.ai.tool.RegisterTools;
+import pl.apiraszewski.app.teryt.ai.tool.SafeToolCallback;
 import pl.apiraszewski.app.teryt.ai.tool.TercDataTools;
 import pl.apiraszewski.app.teryt.ai.tool.TercSpatialTools;
 import pl.apiraszewski.app.teryt.ai.tool.model.LocalityDto;
@@ -36,7 +35,6 @@ import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.AiServiceUnavailableException;
 import pl.apiraszewski.app.teryt.infrastructure.exception.PromptGuardrailException;
 import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
-import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
 import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 import pl.apiraszewski.app.teryt.infrastructure.ratelimit.LlmCallLimit;
 
@@ -78,6 +76,9 @@ public class SpatialAiOrchestrator {
 
   public static final String FAST_PATH_TOOL_NAME = "getUnitDetails";
   public static final String FAST_PATH_LOCALITY_TOOL_NAME = "searchLocalities";
+
+  static final String NO_REGISTER_DATA_MESSAGE = "Odpowiadam wyłącznie na podstawie danych z rejestrów TERYT, a dla tego pytania żadnych nie pobrano. "
+      + "Zapytaj np. o gminę, miejscowość, ulicę, adres, kod pocztowy albo liczbę mieszkańców i podaj nazwę miejsca.";
 
   static final String TOO_MANY_TOOL_CALLS_MESSAGE =
       "Przepraszam, to pytanie wymaga zbyt wielu kroków. Zapytaj o mniej jednostek naraz.";
@@ -219,8 +220,8 @@ public class SpatialAiOrchestrator {
     this.llmLimit = Objects.requireNonNull(llmLimit, "llmLimit must not be null");
     this.maxToolCalls = resilienceProperties.getMaxToolCallsPerQuestion();
     this.registerTools = registerTools;
-    this.baseToolCallbacks = List.of(ToolCallbacks.from(
-        Stream.of(tercSpatialTools, tercDataTools, registerTools).filter(Objects::nonNull).toArray()));
+    this.baseToolCallbacks = SafeToolCallback.from(
+        Stream.of(tercSpatialTools, tercDataTools, registerTools).filter(Objects::nonNull).toArray());
     this.promptLeakDetector = new PromptLeakDetector(SYSTEM_PROMPT, PUBLIC_PROMPT_LINES,
         baseToolCallbacks.stream().map(tool -> tool.getToolDefinition().name()).toList());
   }
@@ -381,10 +382,18 @@ public class SpatialAiOrchestrator {
     TercOutputGuardrail.VerificationResult verification = promptLeakDetector.isLeaked(rawAnswer)
         ? tercOutputGuardrail.blockPromptLeak(usedTools)
         : tercOutputGuardrail.verifyWithOutcome(rawAnswer, facts, usedTools);
+    // facts come only from tools, so without them the answer is a guess, a refusal or an obeyed off-topic instruction
+    boolean withoutTools = verification.verified() && usedTools.isEmpty();
+    if (withoutTools) {
+      log.info("AI answer replaced because no tool was used (length={})", verification.answer().length());
+      verification = new TercOutputGuardrail.VerificationResult(NO_REGISTER_DATA_MESSAGE, false);
+    }
     List<String> referencedTercCodes = verification.verified() ? verification.verifiedTercCodes() : List.of();
 
     String outcome;
-    if (verification.verified()) {
+    if (withoutTools) {
+      outcome = SpatialAiMetrics.OUTCOME_NO_REGISTER_DATA;
+    } else if (verification.verified()) {
       outcome = SpatialAiMetrics.OUTCOME_SUCCESS;
       if (!degraded) {
         putInCache(cacheKey, new CachedQueryEntry(verification.answer(), usedTools, false, referencedTercCodes));
@@ -641,23 +650,9 @@ public class SpatialAiOrchestrator {
       String toolName = delegate.getToolDefinition().name();
       audit.recordToolUsed(toolName);
       spatialAiMetrics.recordToolCall(toolName);
-      String result;
-      try {
-        result = toolCall.get();
-      } catch (ToolExecutionException e) {
-        throw withoutInternals(toolName, e);
-      }
+      String result = toolCall.get();
       audit.recordToolOutput(result);
       return result;
-    }
-
-    /** The model gets the message and may repeat it to the user, so only messages about wrong parameters or missing years are passed on. */
-    private static ToolExecutionException withoutInternals(String toolName, ToolExecutionException e) {
-      if (e.getCause() instanceof IllegalArgumentException || e.getCause() instanceof YearDataNotExistsException) {
-        return e;
-      }
-      log.error("Tool {} failed", toolName, e);
-      return new ToolExecutionException(e.getToolDefinition(), new IllegalStateException("Nie udało się wykonać narzędzia z tymi parametrami."));
     }
   }
 }
