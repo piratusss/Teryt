@@ -44,7 +44,7 @@ public class AddressBatchService {
   private static final String ERROR = "ERROR";
   private static final String[] RESULT_COLUMNS = {"teryt_status", "teryt_budynek_istnieje", "teryt_kod_pocztowy", "teryt_miejscowosc",
       "teryt_ulica", "teryt_numer", "teryt_lokal", "teryt_wojewodztwo", "teryt_powiat", "teryt_gmina", "teryt_terc", "teryt_simc",
-      "teryt_ulic", "teryt_szerokosc", "teryt_dlugosc"};
+      "teryt_ulic", "teryt_szerokosc", "teryt_dlugosc", "teryt_poprawiono_literowke"};
 
   private final AddressVerificationService verificationService;
   private final ImportJobTracker jobTracker;
@@ -168,7 +168,8 @@ public class AddressBatchService {
     String exists = result.buildingExists() == null ? "nie sprawdzono" : result.buildingExists() ? "tak" : "nie";
     Collections.addAll(cells, result.status(), exists, result.postalCode(), result.cityName(), result.streetName(), result.houseNumber(),
         result.apartmentNumber(), result.voivodeship(), result.district(), result.commune(), result.tercCode(), result.simcCode(),
-        result.ulicCode(), result.latitude(), result.longitude());
+        result.ulicCode(), result.latitude(), result.longitude(),
+        result.corrected() ? "tak" : "nie");
     return cells;
   }
 

@@ -15,7 +15,7 @@ Aktualizacja: 2026-12-28, wersja 1.7.0. Dokument powstał po przeglądzie kodu z
 | 4 | Nowe i aktualne dane | 6/6 | ✅ Zakończony |
 | 5 | Nowe API, synchronizacja i strona demo | 8/11 | ⏸️ Reszta czeka na decyzję |
 | 6 | Import TERC, wydajność i modele | 6/6 | ✅ Zakończony |
-| 7 | Jakość parsera adresów | 3/3 | ✅ Zakończony |
+| 7 | Jakość parsera adresów | 4/4 | ✅ Zakończony |
 
 Statusy: ⬜ do zrobienia, 🔄 w toku, ✅ zrobione, ⏸️ czeka na decyzję. Po zamknięciu zadania zmień jego status, dopisz commit i popraw licznik powyżej.
 
@@ -199,6 +199,7 @@ Uwagi:
 | P7-1 | Pomiar na 8000 adresów z całej Polski w 22 zapisach: [address-parser-quality-2026-12.md](address-parser-quality-2026-12.md). | ✅ |
 | P7-2 | Kod bez kreski, kraj, mieszkanie, odwrócone nazwiska, skróty i nietypowe numery (`06598fe`, `AddressParserTestIT`). | ✅ |
 | P7-3 | Poprawianie literówek potwierdzonych istniejącym budynkiem (ADR-012). | ✅ |
+| P7-4 | Status `PARTIAL` przy kodzie pocztowym z innej gminy, pole `corrected` i uwaga `note` dla asystenta. `ai-eval`: 32/32, 31/32 i 32/32, bez wycieków. | ✅ |
 
 ## Gdzie wznowić prace
 

@@ -259,6 +259,7 @@ class AddressVerificationTestIT extends BaseIT {
     // a corrected address is never reported as a complete match
     assertThat(result.status()).isEqualTo("PARTIAL");
     assertThat(result.rawAddress()).isEqualTo(rawAddress);
+    assertThat(result.corrected()).isTrue();
   }
 
   @ParameterizedTest(name = "{0}")
@@ -294,6 +295,38 @@ class AddressVerificationTestIT extends BaseIT {
 
     assertThat(service.parseAndVerifyAddress("ul. Polna 7a, 59-700 Bolesławiec Centrum").status()).isEqualTo("SUCCESS");
     assertThat(service.parseAndVerifyAddress("ul. Polna 7a, Bolesławiec Centrum").status()).isEqualTo("SUCCESS");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+      "'ul. Polna 7a, 59-999 Bolesławiec',  0935989, PARTIAL",
+      "'Tomisław 5, 59-998',                0191856, PARTIAL",
+      "'Tomisław 5, 59-999',                0191856, SUCCESS",
+      "'ul. Polna 7a, 59-998 Bolesławiec',  0935989, SUCCESS",
+      "'ul. Polna 7a, 00-000 Bolesławiec',  0935989, SUCCESS",
+      "'ul. Polna 7a, Bolesławiec',         0935989, SUCCESS"
+  })
+  void parseReportsPostalCodeOfAnotherPlaceAsPartial(String rawAddress, String simc, String status) {
+    jdbcTemplate.update("INSERT INTO post_code (post_code, terc_code, simc_code, year) VALUES ('59-999', '0201052', '0191856', 2021)");
+    jdbcTemplate.update("INSERT INTO post_code (post_code, terc_code, simc_code, year) VALUES ('59-998', '0201011', '0935989', 2021)");
+
+    AddressParseResult result = service.parseAndVerifyAddress(rawAddress);
+
+    // the building exists, but the text names two different places; an unknown code proves nothing
+    assertThat(result.simcCode()).isEqualTo(simc);
+    assertThat(result.buildingExists()).isTrue();
+    assertThat(result.status()).isEqualTo(status);
+    assertThat(result.corrected()).isFalse();
+  }
+
+  @Test
+  void parseEndpointReturnsCorrectedFlag() throws Exception {
+    for (String[] address : new String[][]{{"ul. Ponla 7a, Bolesławiec", "true"}, {"ul. Polna 7a, Bolesławiec", "false"}}) {
+      mockMvc.perform(post("/v1/verify-address/parse").contentType(MediaType.APPLICATION_JSON)
+              .content("{\"rawAddress\": \"" + address[0] + "\"}"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.corrected").value(Boolean.parseBoolean(address[1])));
+    }
   }
 
   @Test

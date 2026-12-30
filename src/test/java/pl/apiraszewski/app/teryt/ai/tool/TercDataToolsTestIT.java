@@ -70,6 +70,12 @@ class TercDataToolsTestIT extends BaseIT {
     assertThat(confirmed.latitude()).isNotNull();
     assertThat(confirmed.coordinatesOf()).isEqualTo("BUILDING");
     assertThat(confirmed.simcCode()).isEqualTo("0935989");
+    assertThat(confirmed.note()).isNull();
+    AddressCheckDto corrected = tools.verifyAddress("ul. Ponla 7a, 59-700 Bolesławiec");
+    assertThat(corrected.street()).isEqualTo("Polna");
+    assertThat(corrected.note()).contains("literówkę", "ul. Polna, Bolesławiec");
+    jdbcTemplate.update("INSERT INTO post_code (post_code, terc_code, simc_code, year) VALUES ('59-999', '0201052', '0191856', 2021)");
+    assertThat(tools.verifyAddress("ul. Polna 7a, 59-999 Bolesławiec").note()).contains("59-999 nie pasuje", "Bolesławiec");
     assertThat(tools.verifyAddress("ul. Polna 999, 59-700 Bolesławiec").buildingExists()).isEqualTo("NIE");
   }
 

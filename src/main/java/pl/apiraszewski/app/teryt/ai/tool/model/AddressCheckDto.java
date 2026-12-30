@@ -4,6 +4,7 @@ package pl.apiraszewski.app.teryt.ai.tool.model;
  * Verified address.
  *
  * @param coordinatesOf BUILDING, STREET or LOCALITY; {@code null} without coordinates
+ * @param note          what the user has to be told about the found address; {@code null} when it fits the given text
  */
 public record AddressCheckDto(
     String status,
@@ -20,6 +21,7 @@ public record AddressCheckDto(
     String ulicCode,
     String coordinatesOf,
     Double latitude,
-    Double longitude
+    Double longitude,
+    String note
 ) {
 }

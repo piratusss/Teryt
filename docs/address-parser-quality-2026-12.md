@@ -13,6 +13,8 @@ Próbka kontrolna 8000 adresów, wylosowana po zakończeniu poprawek:
 | **Zła odpowiedź podana jako pewna** | 98 (1,23%) | **7 (0,09%)** |
 | Mediana czasu, 8 zapytań naraz | 36 ms | 45 ms |
 
+„Zła odpowiedź podana jako pewna” to status `SUCCESS` albo `buildingExists: true` przy innym adresie niż prawdziwy. Od 2026-12-30 kod pocztowy z innej gminy daje `PARTIAL`, więc z tych 7 odpowiedzi status `SUCCESS` mają już tylko 2.
+
 Warianty mają zbliżoną liczność, więc procenty opisują odporność na różne zapisy, a nie częstość błędów u prawdziwych użytkowników.
 
 | Wariant | Przykład | Przed | Po |
@@ -42,5 +44,6 @@ Bez kodu pocztowego wiele wsi ma tę samą nazwę, więc `AMBIGUOUS` jest właś
 
 ## Co zostało
 
-- Wieś z literówką, która jest nazwą innej istniejącej wsi (`Borsk 7A, 22-315 Borsk`), bywa potwierdzana, choć kod pocztowy do niej nie pasuje: 4 z 7 pozostałych pomyłek.
+- Wieś z literówką, która jest nazwą innej istniejącej wsi (`Borsk 7A, 22-315 Borsk`), ma `buildingExists: true`, choć kod pocztowy do niej nie pasuje: 4 z 7 pozostałych pomyłek. Ostrzega o tym status `PARTIAL`.
+- Bez kodu pocztowego literówka w ulicy nie jest poprawiana, gdy kilka miejscowości ma tę samą nazwę (`Aleje Jerozolimskei 65/79, Warszawa`).
 - Dwie literówki w jednym adresie i numery z odstępem (`60-oficyna prawa`).

@@ -31,4 +31,6 @@ public class AddressParseResponse {
   /** Location of the building, only when {@code buildingExists} is true. */
   private Double latitude;
   private Double longitude;
+  /** True when a typo was corrected: {@code cityName} and {@code streetName} then differ from the given text. */
+  private boolean corrected;
 }

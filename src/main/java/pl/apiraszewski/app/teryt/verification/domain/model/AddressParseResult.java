@@ -4,6 +4,8 @@ import lombok.Builder;
 
 /**
  * Domain record containing parsed address components and verification outcome.
+ *
+ * @param corrected true when a typo in the name of the street or locality was corrected
  */
 @Builder
 public record AddressParseResult(
@@ -23,6 +25,7 @@ public record AddressParseResult(
     Boolean buildingExists,
     String status,
     Double latitude,
-    Double longitude
+    Double longitude,
+    boolean corrected
 ) {
 }

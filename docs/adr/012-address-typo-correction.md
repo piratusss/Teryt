@@ -1,7 +1,7 @@
-# ADR-012: Literówki w adresach poprawiane tylko z potwierdzeniem w PRG
+# ADR-012: Literówki i niezgodne kody pocztowe w adresach
 
 - **Status:** Zaakceptowano
-- **Data:** 2026-12-29
+- **Data:** 2026-12-29, uzupełniono 2026-12-30
 - **Zakres:** `AddressTypoCorrector`, `AddressVerificationService`, `POST /v1/verify-address/parse` i funkcje, które z niego korzystają (geokodowanie, pliki CSV, narzędzie AI `verifyAddress`)
 
 ## Context (Kontekst)
@@ -15,16 +15,18 @@ Parser porównywał nazwy dokładnie, więc jedna zła litera („Mickewicza”)
 3. **Jedna pomyłka w jednym słowie** (litera brakująca, dodana, zmieniona lub zamieniona z następną), nie w pierwszej literze, w nazwie co najmniej pięcioliterowej.
 4. **Ulica, która istnieje gdziekolwiek w Polsce, nie jest literówką.** Najpewniej po prostu nie ma jej w tej miejscowości.
 5. **Wymagany dowód:** poprawka jest przyjmowana, gdy prowadzi do dokładnie jednego budynku istniejącego w PRG. Inaczej wynik jest taki jak bez poprawki.
-6. **Status `PARTIAL`, nigdy `SUCCESS`.** `cityName` i `streetName` mają nazwy z rejestru, `rawAddress` tekst wpisany, więc klient widzi różnicę. Format odpowiedzi się nie zmienia.
+6. **Status `PARTIAL`, nigdy `SUCCESS`, i pole `corrected: true`.** `cityName` i `streetName` mają nazwy z rejestru, a `rawAddress` tekst wpisany. Plik CSV z wynikami ma na końcu kolumnę `teryt_poprawiono_literowke`.
+7. **Kod pocztowy z innej gminy też daje `PARTIAL`.** `Borsk 7A, 22-315 Borsk` pasuje do budynku w Borsku, ale kod wskazuje inne miejsce, więc tekst sam sobie przeczy. `buildingExists` pozostaje `true`. Kodu, którego nie ma w rejestrze (np. skrytki pocztowej), nie da się sprawdzić, więc nie zmienia statusu.
+8. **Asystent AI dostaje gotową uwagę w polu `note`** narzędzia `verifyAddress`. Z samego statusu `qwen3.5:9b` nie wyciągał wniosków i dopisywał własne wyjaśnienia.
 
 ## Rozważone alternatywy
 
 - **`pg_trgm` na całym rejestrze:** podobieństwo krótkich nazw jest mylące („Polna” i „Rolna”), a wynik nie ma dowodu.
 - **Model językowy:** wolny i niedeterministyczny.
-- **Nowe pole `corrected`:** czytelniejsze, ale zmienia format odpowiedzi. Można je dodać później.
 
 ## Consequences (Konsekwencje)
 
 - Bez zaimportowanych adresów województwa literówki nie są poprawiane.
+- 16 z 24 000 sprawdzonych poprawnych adresów ma `PARTIAL`, bo kod zapisany przy nich w PRG należy do innej gminy.
 - Dwie literówki w jednym adresie nie są poprawiane.
 - Nierozpoznany adres sprawdza się dłużej: w Warszawie ok. 170–240 ms zamiast 50 ms. Liczba prób jest ograniczona do 10.

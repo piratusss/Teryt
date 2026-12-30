@@ -95,7 +95,8 @@ public class TercDataTools {
       description = "Sprawdza polski adres podany tekstem w urzędowym rejestrze adresów PRG: czy budynek istnieje, w jakiej gminie, powiecie "
           + "i województwie leży oraz jego współrzędne. Użyj go zawsze, gdy użytkownik podaje adres z numerem domu lub ulicą. "
           + "buildingExists: TAK, NIE albo NIE_SPRAWDZONO (brak danych, nie wolno wtedy twierdzić, że adres nie istnieje). "
-          + "coordinatesOf mówi, co wskazują współrzędne: BUILDING (budynek), STREET (ulica) albo LOCALITY (miejscowość)."
+          + "coordinatesOf mówi, co wskazują współrzędne: BUILDING (budynek), STREET (ulica) albo LOCALITY (miejscowość). "
+          + "Jeśli note nie jest puste, przekaż tę uwagę użytkownikowi na początku odpowiedzi."
   )
   public AddressCheckDto verifyAddress(
       @ToolParam(description = "Pełny adres przepisany od użytkownika, np. 'ul. Marszałkowska 10, 00-590 Warszawa'.") String address
@@ -120,8 +121,24 @@ public class TercDataTools {
         result.ulicCode(),
         location.precision() == GeocodingPrecision.NONE ? null : location.precision().name(),
         location.latitude(),
-        location.longitude()
+        location.longitude(),
+        describeDifference(result)
     );
+  }
+
+  /** Written out for the model, because a small one does not draw it from the status. */
+  private static String describeDifference(AddressParseResult result) {
+    if (result.corrected()) {
+      return "Zacznij odpowiedź od zdania, że w podanym adresie poprawiono literówkę. Nazwa z rejestru: "
+          + (result.streetName() == null ? "" : result.streetType() + " " + result.streetName() + ", ") + result.cityName() + ".";
+    }
+    // an existing building without a complete match means a postal code of another place
+    boolean wrongPostalCode = Boolean.TRUE.equals(result.buildingExists()) && "PARTIAL".equals(result.status());
+    return wrongPostalCode
+        ? ("Kod pocztowy %s nie pasuje do znalezionego adresu (miejscowość %s, gmina %s). "
+            + "Napisz, że kod jest błędny albo chodzi o inną miejscowość. Nie podawaj innego kodu, bo to narzędzie go nie zwraca.")
+            .formatted(result.postalCode(), result.cityName(), result.commune())
+        : null;
   }
 
   private static String describeCheck(Boolean buildingExists) {

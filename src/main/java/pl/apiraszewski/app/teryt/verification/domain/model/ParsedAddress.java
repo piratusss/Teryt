@@ -16,6 +16,7 @@ import java.util.List;
  *                   postal code, or same-named streets of one locality; empty when the text is not ambiguous in this way
  * @param unrecognisedWords true when some words are not a part of any component, so the text may name a street missing in
  *                          the register; with a street, only when the words suggest another locality
+ * @param wrongPostalCode true when the postal code is in the register, but not for the commune of the locality
  */
 @Builder
 public record ParsedAddress(
@@ -28,6 +29,7 @@ public record ParsedAddress(
     String apartmentNumber,
     boolean ambiguous,
     boolean unrecognisedWords,
+    boolean wrongPostalCode,
     List<Match> candidates
 ) {
 

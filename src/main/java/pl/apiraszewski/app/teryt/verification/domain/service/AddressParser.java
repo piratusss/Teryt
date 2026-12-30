@@ -141,9 +141,10 @@ class AddressParser {
           .build();
     }
 
-    result.city(first.city()).cityName(first.city().getName());
+    boolean wrongPostalCode = first.postalScore() == 0 && !postCodeService.getByPostCode(postalCode, Optional.empty()).isEmpty();
+    result.city(first.city()).cityName(first.city().getName()).wrongPostalCode(wrongPostalCode);
     if (first.street() != null) {
-      boolean otherLocality = isPartOfOtherLocalityName(tokens, first, houseNumber, postalCode);
+      boolean otherLocality = wrongPostalCode && isPartOfOtherLocalityName(tokens, first, houseNumber);
       result.unrecognisedWords(otherLocality);
       if (first.street().streets().size() > 1) {
         return result.ambiguous(true).candidates(otherLocality ? List.of() : first.matches().toList()).build();
@@ -157,10 +158,7 @@ class AddressParser {
    * True for "24-100 Góra Pułaska" read as the village Góra: the postal code belongs elsewhere and the next word is unknown.
    * Without the wrong postal code the word is taken for a district, as in "Warszawa Mokotów".
    */
-  private boolean isPartOfOtherLocalityName(List<Token> tokens, Candidate candidate, int houseNumber, String postalCode) {
-    if (candidate.postalScore() > 0 || postCodeService.getByPostCode(postalCode, Optional.empty()).isEmpty()) {
-      return false;
-    }
+  private static boolean isPartOfOtherLocalityName(List<Token> tokens, Candidate candidate, int houseNumber) {
     Span city = candidate.span();
     return IntStream.of(city.start() - 1, city.end())
         .filter(i -> i >= 0 && i < tokens.size() && i != houseNumber)

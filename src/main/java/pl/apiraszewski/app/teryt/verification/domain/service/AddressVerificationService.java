@@ -153,8 +153,9 @@ public class AddressVerificationService {
     } else {
       // a confirmed address without a street is complete: many localities have house numbers only
       boolean complete = street != null ? houseNumber != null : Boolean.TRUE.equals(buildingExists);
-      // a corrected typo is a guess, so the client has to look at the names
-      status = complete && !parsed.unrecognisedWords() && correction.isEmpty() ? "SUCCESS" : "PARTIAL";
+      // a corrected typo is a guess and a postal code of another place a contradiction, so the client has to decide
+      boolean certain = !parsed.unrecognisedWords() && !parsed.wrongPostalCode() && correction.isEmpty();
+      status = complete && certain ? "SUCCESS" : "PARTIAL";
     }
 
     GeoPoint location = Boolean.TRUE.equals(buildingExists)
@@ -179,6 +180,7 @@ public class AddressVerificationService {
         .status(status)
         .latitude(location != null ? location.latitude() : null)
         .longitude(location != null ? location.longitude() : null)
+        .corrected(correction.isPresent())
         .build();
   }
 

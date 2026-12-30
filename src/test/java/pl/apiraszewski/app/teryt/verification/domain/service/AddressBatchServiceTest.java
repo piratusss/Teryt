@@ -59,7 +59,8 @@ class AddressBatchServiceTest {
     assertThat(job.getMessage()).isEqualTo("Rows: 3, confirmed: 1, not in PRG: 1, not checked: 1");
     List<String> lines = Files.readAllLines(resultOf(job));
     assertThat(lines.get(0)).startsWith("\uFEFFid;adres;teryt_status;teryt_budynek_istnieje;");
-    assertThat(lines.get(1)).startsWith("1;Żółta 1, Łódź;OK;tak;");
+    assertThat(lines.get(1)).startsWith("1;Żółta 1, Łódź;OK;tak;").endsWith(";nie");
+    assertThat(lines.get(0)).endsWith(";teryt_poprawiono_literowke");
     assertThat(lines.get(2)).startsWith("2;Zła 9;OK;nie;");
     assertThat(lines.get(3)).startsWith("3;\"Inna; 5\";OK;nie sprawdzono;");
     service.deleteResults();
