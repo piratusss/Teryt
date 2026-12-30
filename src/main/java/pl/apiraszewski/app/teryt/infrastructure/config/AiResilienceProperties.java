@@ -18,6 +18,10 @@ public class AiResilienceProperties {
   private boolean fallbackEnabled = true;
   private boolean ollamaFallbackEnabled = false;
   private String fallbackOllamaModel = "qwen3.5:9b";
+  /** Tool calls that one question may cause, 0 turns the limit off. Every call sends the whole conversation to the model again. */
+  private int maxToolCallsPerQuestion = 25;
+  /** Longest answer of the fallback model. */
+  private int fallbackMaxOutputTokens = 2048;
   private CircuitBreakerProperties circuitBreaker = new CircuitBreakerProperties();
   private TimeoutProperties timeout = new TimeoutProperties();
 

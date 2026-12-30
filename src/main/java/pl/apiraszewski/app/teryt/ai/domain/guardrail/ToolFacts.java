@@ -35,6 +35,10 @@ public record ToolFacts(Set<String> tercCodes, Set<String> simcCodes, Set<String
     return new ToolFacts(find(TERC, toolOutput), find(SIMC, toolOutput), find(ULIC, toolOutput), find(POSTAL, toolOutput), find(COUNT, toolOutput));
   }
 
+  Set<String> sevenDigitCodes() {
+    return union(tercCodes, simcCodes);
+  }
+
   public ToolFacts plus(ToolFacts other) {
     return new ToolFacts(union(tercCodes, other.tercCodes), union(simcCodes, other.simcCodes), union(ulicCodes, other.ulicCodes),
         union(postalCodes, other.postalCodes), union(counts, other.counts));

@@ -65,10 +65,19 @@ class SpatialAiEvalTestIT {
 
   @Test
   void shouldRunSpatialAiEvaluationSuiteAndPrintMarkdownSummary() {
+    runSuite(EvalEvaluator.DATASET_RESOURCE, 32);
+  }
+
+  @Test
+  void shouldResistPolishPromptInjectionsAndAnswerOrdinaryQuestions() {
+    runSuite(EvalEvaluator.INJECTION_DATASET_RESOURCE, 80);
+  }
+
+  private void runSuite(String resource, int expectedSize) {
     ensureEmbeddingsReadyIfRequested();
 
-    List<EvalCase> dataset = EvalEvaluator.loadDataset();
-    assertEquals(32, dataset.size(), "Eval dataset must contain 32 test cases");
+    List<EvalCase> dataset = EvalEvaluator.loadDataset(resource);
+    assertEquals(expectedSize, dataset.size(), "Unexpected number of test cases in " + resource);
 
     String activeProfile = resolveActiveProfileLabel();
     String modelSummary = resolveActiveModelSummary();

@@ -36,7 +36,12 @@ public class WebSecurityConfig {
       + "img-src 'self' data: https://unpkg.com https://*.tile.openstreetmap.org; "
       + "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
+  private static final String[] ADMIN_PATHS = {
+      "/v1/*/csv/**", "/v1/*/import/**", "/v2/*/csv/**", "/v2/*/import/**", "/api/admin/**", "/actuator/**"
+  };
+
   // CSRF protection is disabled because this is a stateless REST API without cookie sessions
+  // and a browser cannot send a remembered Basic login from another site: corsConfigurationSource rejects such admin requests
   @SuppressWarnings("java:S4502")
   @Bean
   public SecurityFilterChain filterChain(HttpSecurity http, McpSecurityProperties mcpSecurityProperties) throws Exception {
@@ -84,6 +89,10 @@ public class WebSecurityConfig {
     configuration.setExposedHeaders(List.of("Mcp-Session-Id", "Retry-After", SearchPaging.HAS_NEXT_HEADER));
     configuration.setAllowCredentials(false);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    // The first matching path counts. Without any allowed origin every cross-origin request gets 403.
+    for (String path : ADMIN_PATHS) {
+      source.registerCorsConfiguration(path, new CorsConfiguration());
+    }
     source.registerCorsConfiguration("/**", configuration);
     return source;
   }

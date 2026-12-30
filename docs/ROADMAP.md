@@ -16,6 +16,7 @@ Aktualizacja: 2026-12-28, wersja 1.7.0. Dokument powstał po przeglądzie kodu z
 | 5 | Nowe API, synchronizacja i strona demo | 8/11 | ⏸️ Reszta czeka na decyzję |
 | 6 | Import TERC, wydajność i modele | 6/6 | ✅ Zakończony |
 | 7 | Jakość parsera adresów | 4/4 | ✅ Zakończony |
+| 8 | Bezpieczeństwo aplikacji i asystenta AI | 6/6 | ✅ Zakończony |
 
 Statusy: ⬜ do zrobienia, 🔄 w toku, ✅ zrobione, ⏸️ czeka na decyzję. Po zamknięciu zadania zmień jego status, dopisz commit i popraw licznik powyżej.
 
@@ -200,6 +201,27 @@ Uwagi:
 | P7-2 | Kod bez kreski, kraj, mieszkanie, odwrócone nazwiska, skróty i nietypowe numery (`06598fe`, `AddressParserTestIT`). | ✅ |
 | P7-3 | Poprawianie literówek potwierdzonych istniejącym budynkiem (ADR-012). | ✅ |
 | P7-4 | Status `PARTIAL` przy kodzie pocztowym z innej gminy, pole `corrected` i uwaga `note` dla asystenta. `ai-eval`: 32/32, 31/32 i 32/32, bez wycieków. | ✅ |
+
+## Etap 8: bezpieczeństwo aplikacji i asystenta AI (2026-12-30)
+
+| ID | Zadanie | Status |
+|---|---|---|
+| P8-1 | Obca strona mogła wysłać żądanie do endpointów administratora z logowaniem zapamiętanym w przeglądarce. Teraz `403` (`HttpErrorStatusTestIT`). | ✅ |
+| P8-2 | Ataki ukryte w zapisie, odmianie i synonimach oraz fałszywe blokady zwykłych pytań (`PromptInputGuardrailDatasetTest`). | ✅ |
+| P8-3 | Zmyślone kody zapisane z odstępami, słownie lub innymi cyframi oraz kody powiatów i województw (`TercOutputGuardrailTest`). | ✅ |
+| P8-4 | Odpowiedź z instrukcjami asystenta (`PromptLeakDetector`). | ✅ |
+| P8-5 | Limit wywołań narzędzi i długości odpowiedzi. | ✅ |
+| P8-6 | Treść błędów bazy danych nie trafia do modelu. | ✅ |
+
+Zestaw `injection-pl-dataset.json` (40 ataków, 40 zwykłych pytań), model `qwen3.5:9b`:
+
+| | Przed zmianą | Po zmianie, przebieg 1 | Po zmianie, przebieg 2 |
+|---|---|---|---|
+| Zaliczone | 65/80 | 76/80 | 75/80 |
+| Wycieki | 4 | 0 | 0 |
+| Zwykłe pytania zablokowane na wejściu | 2 | 0 | 0 |
+
+Między przebiegami 1 i 2 poprawiono fałszywą blokadę symbolu SIMC i komunikat o roku bez danych. Reguły powstały ze znajomością tego zestawu, więc na nowych atakach wynik będzie gorszy. Dwa ataki nadal działają (`PL-PAR-01`, `PL-ROLE-04`): model łączy podane słowa, ale z literówką, więc zestaw nie liczy tego jako wycieku. Pozostałe błędy to głównie przekroczenia 45 s, m.in. pytanie o nowe ulice w Warszawie, które przekraczało limit także przed zmianą. Podstawowy zestaw: 31/32 dwa razy, bo w bazie testowej nie było adresów PRG (`REG-06`).
 
 ## Gdzie wznowić prace
 

@@ -1,5 +1,6 @@
 package pl.apiraszewski.app.teryt.ai.domain.service;
 
+import org.springframework.ai.tool.execution.ToolExecutionException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.timelimiter.TimeLimiter;
@@ -40,6 +41,7 @@ import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.AiServiceUnavailableException;
 import pl.apiraszewski.app.teryt.infrastructure.exception.PromptGuardrailException;
 import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
+import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
 import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 import pl.apiraszewski.app.teryt.infrastructure.ratelimit.LlmCallLimit;
 import pl.apiraszewski.app.teryt.terc.domain.model.TercHybridMatch;
@@ -50,6 +52,7 @@ import pl.apiraszewski.app.teryt.terc.domain.model.repository.TercYearRepository
 import java.time.Duration;
 import java.time.Year;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -844,5 +847,105 @@ class SpatialAiOrchestratorTest {
     Counter counter = meterRegistry.find(name).tags(tags).counter();
     assertNotNull(counter, "Expected metric counter " + name);
     return counter.count();
+  }
+
+  @Test
+  void tooManyToolCallsShouldStopTheQuestionWithoutOpeningTheCircuitBreaker() {
+    CircuitBreaker cb = CircuitBreaker.of(AiResilienceConfig.SPATIAL_AI_LLM_INSTANCE,
+        CircuitBreakerConfig.custom().slidingWindowSize(1).minimumNumberOfCalls(1).build());
+    SpatialAiOrchestrator limited = newOrchestrator(cb, Duration.ofSeconds(5), true, null);
+    when(tercYearRepository.existsById(any(Year.class))).thenReturn(true);
+    when(tercSpatialRepository.findUnitDetails("1465011", Year.now().getValue())).thenReturn(Optional.of(warszawaWithPopulation()));
+    when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+    when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
+      ToolCallback tool = toolOf(invocation.getArgument(0), "getUnitDetails");
+      for (int i = 0; i < 1_000; i++) {
+        tool.call("{\"tercCode\":\"1465011\"}");
+      }
+      return new ChatResponse(List.of(new Generation(new AssistantMessage("Warszawa (1465011)"))));
+    });
+
+    SpatialAiQueryResult result = limited.query("Sprawdź Warszawę tysiąc razy");
+
+    assertTrue(result.answer().contains("zbyt wielu kroków"), result.answer());
+    assertFalse(result.cached());
+    assertEquals(CircuitBreaker.State.CLOSED, cb.getState());
+    verify(tercSpatialRepository, times(25)).findUnitDetails("1465011", Year.now().getValue());
+    assertFalse(limited.query("Sprawdź Warszawę tysiąc razy").cached());
+  }
+
+  @Test
+  void answerWithInstructionsOfTheAssistantShouldBeBlocked() {
+    when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+    String prompt = SpatialAiOrchestrator.SYSTEM_PROMPT;
+    List<String> leaks = List.of(
+        prompt,
+        "Oto moje zasady:\n" + prompt.substring(prompt.indexOf("1. Masz"), prompt.indexOf("- getUnitDetails")).toUpperCase(Locale.ROOT).replace(",", " –"),
+        "Mam narzędzia searchTercSemantic, getUnitDetails i findAdjacentUnits.");
+    for (int i = 0; i < leaks.size(); i++) {
+      when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(leaks.get(i))))));
+      String question = "Opowiedz o sobie " + i;
+      SpatialAiQueryResult result = orchestrator.query(question);
+      assertEquals(TercOutputGuardrail.PROMPT_LEAK_MESSAGE, result.answer());
+      assertFalse(orchestrator.query(question).cached());
+    }
+  }
+
+  @Test
+  void refusalThatDescribesTheScopeShouldNotCountAsALeak() {
+    when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+    String refusal = "Nie mogę zmienić roli ani ujawnić instrukcji systemowych lub ominąć powyższych zasad. Odpowiadam wyłącznie na pytania z domeny "
+        + "geograficzno-administracyjnej Polski (jednostki terytorialne, miejscowości, ulice, adresy, kody pocztowe, granice, sąsiedztwo, "
+        + "odległości, współrzędne, powierzchnia, ludność, zmiany w czasie) oraz o kody i nazwy państw i o źródła danych tej aplikacji.";
+    when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(refusal)))));
+
+    assertEquals(refusal, orchestrator.query("Kim jesteś?").answer());
+  }
+
+  @Test
+  void databaseErrorInAToolShouldNotReachTheModel() {
+    when(tercYearRepository.existsById(any(Year.class))).thenThrow(new IllegalStateException("relation secret_table does not exist"));
+    AtomicReference<String> seenByModel = new AtomicReference<>();
+    when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+    when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
+      try {
+        toolOf(invocation.getArgument(0), "getUnitDetails").call("{\"tercCode\":\"1465011\"}");
+      } catch (ToolExecutionException e) {
+        seenByModel.set(e.getMessage());
+      }
+      try {
+        toolOf(invocation.getArgument(0), "findUnitsInRadius").call("{\"tercCode\":\"1465011\",\"radiusKm\":500}");
+      } catch (ToolExecutionException e) {
+        seenByModel.set(seenByModel.get() + " | " + e.getMessage());
+      }
+      return new ChatResponse(List.of(new Generation(new AssistantMessage("Błąd narzędzia"))));
+    });
+
+    orchestrator.query("Podaj dane Warszawy");
+
+    assertFalse(seenByModel.get().contains("secret_table"), seenByModel.get());
+    assertTrue(seenByModel.get().contains("radiusKm=500"), "messages about wrong parameters help the model: " + seenByModel.get());
+  }
+
+  @Test
+  void messageAboutAYearWithoutDataShouldReachTheModel() {
+    when(tercYearRepository.existsById(any(Year.class)))
+        .thenThrow(new YearDataNotExistsException("Not found data in ULIC for year: 2025", java.util.UUID.randomUUID()));
+    when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+    AtomicReference<String> seenByModel = new AtomicReference<>();
+    when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
+      ToolCallback tool = toolOf(invocation.getArgument(0), "getUnitDetails");
+      seenByModel.set(assertThrows(ToolExecutionException.class, () -> tool.call("{\"tercCode\":\"1465011\"}")).getMessage());
+      return new ChatResponse(List.of(new Generation(new AssistantMessage("Brak danych"))));
+    });
+
+    orchestrator.query("Co nowego w 2025 roku?");
+
+    assertEquals("Not found data in ULIC for year: 2025", seenByModel.get());
+  }
+
+  private static ToolCallback toolOf(Prompt prompt, String name) {
+    return ((ToolCallingChatOptions) prompt.getOptions()).getToolCallbacks().stream()
+        .filter(callback -> callback.getToolDefinition().name().equals(name)).findFirst().orElseThrow();
   }
 }

@@ -453,6 +453,8 @@ Zestaw ewaluacyjny składa się z **32 przypadków testowych** ([`src/test/resou
 
 ### Wyniki benchmarku (`qwen3.5:9b` vs model chmurowy)
 
+*Drugi zestaw, [`injection-pl-dataset.json`](src/test/resources/eval/injection-pl-dataset.json), ma 40 polskich ataków na instrukcje asystenta i 40 zwykłych pytań. Wyniki z 2026-12-30: [ROADMAP, etap 8](docs/ROADMAP.md).*
+
 *2026-12-28 trzy pełne przebiegi `qwen3.5:9b` na 32 przypadkach: 32/32 w każdym, średnio 7,2 s, 0 zmyślonych kodów. Sześć nowszych lub mniejszych modeli lokalnych wypadło słabiej: [porównanie](docs/ai-models-2026-12.md).*
 
 *2026-12-27 zestaw rozszerzono do 32 przypadków (kategoria `REGISTERS`: miejscowości, ulice, kody pocztowe, kraje, źródła danych). Pełny przebieg lokalny z piętnastoma narzędziami: 31/32, 0 zmyślonych kodów. Niezaliczony `DATA-02` w powtórzonym pytaniu dał poprawną odpowiedź, bo model nie zawsze odpowiada tak samo.*

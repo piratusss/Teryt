@@ -12,6 +12,7 @@ import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
+import org.springframework.ai.tool.execution.ToolExecutionException;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -19,6 +20,7 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import pl.apiraszewski.app.teryt.ai.domain.guardrail.PromptInputGuardrail;
+import pl.apiraszewski.app.teryt.ai.domain.guardrail.PromptLeakDetector;
 import pl.apiraszewski.app.teryt.ai.domain.guardrail.TercOutputGuardrail;
 import pl.apiraszewski.app.teryt.ai.domain.model.SpatialAiQueryResult;
 import pl.apiraszewski.app.teryt.ai.domain.guardrail.ToolFacts;
@@ -34,6 +36,7 @@ import pl.apiraszewski.app.teryt.infrastructure.config.CacheConfig;
 import pl.apiraszewski.app.teryt.infrastructure.exception.AiServiceUnavailableException;
 import pl.apiraszewski.app.teryt.infrastructure.exception.PromptGuardrailException;
 import pl.apiraszewski.app.teryt.infrastructure.exception.RateLimitExceededException;
+import pl.apiraszewski.app.teryt.infrastructure.exception.YearDataNotExistsException;
 import pl.apiraszewski.app.teryt.infrastructure.metrics.SpatialAiMetrics;
 import pl.apiraszewski.app.teryt.infrastructure.ratelimit.LlmCallLimit;
 
@@ -51,6 +54,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -74,6 +78,9 @@ public class SpatialAiOrchestrator {
 
   public static final String FAST_PATH_TOOL_NAME = "getUnitDetails";
   public static final String FAST_PATH_LOCALITY_TOOL_NAME = "searchLocalities";
+
+  static final String TOO_MANY_TOOL_CALLS_MESSAGE =
+      "Przepraszam, to pytanie wymaga zbyt wielu kroków. Zapytaj o mniej jednostek naraz.";
 
   private static final Pattern SEVEN_DIGIT_TERC_ONLY_PATTERN = Pattern.compile("^\\d{7}$");
   private static final Pattern MULTIPLE_WHITESPACE_PATTERN = Pattern.compile("\\s+");
@@ -112,6 +119,9 @@ public class SpatialAiOrchestrator {
       8. Jeśli wynik narzędzia zawiera pole note, zastosuj się do niego.
       """;
 
+  /** The introduction and the rule about the scope, which a refusal may repeat. */
+  private static final List<String> PUBLIC_PROMPT_LINES = List.of("Jesteś precyzyjnym", "4. ZAKRES", "Na pytania spoza");
+
   private final ChatClient chatClient;
   @Nullable
   private final ChatClient fallbackChatClient;
@@ -127,7 +137,9 @@ public class SpatialAiOrchestrator {
   private final AiResilienceProperties resilienceProperties;
   private final ExecutorService llmCallExecutor;
   private final LlmCallLimit llmLimit;
+  private final int maxToolCalls;
   private final List<ToolCallback> baseToolCallbacks;
+  private final PromptLeakDetector promptLeakDetector;
 
   public SpatialAiOrchestrator(
       ChatClient.Builder chatClientBuilder,
@@ -205,9 +217,12 @@ public class SpatialAiOrchestrator {
     this.resilienceProperties = Objects.requireNonNull(resilienceProperties, "resilienceProperties must not be null");
     this.llmCallExecutor = Objects.requireNonNull(llmCallExecutor, "llmCallExecutor must not be null");
     this.llmLimit = Objects.requireNonNull(llmLimit, "llmLimit must not be null");
+    this.maxToolCalls = resilienceProperties.getMaxToolCallsPerQuestion();
     this.registerTools = registerTools;
     this.baseToolCallbacks = List.of(ToolCallbacks.from(
         Stream.of(tercSpatialTools, tercDataTools, registerTools).filter(Objects::nonNull).toArray()));
+    this.promptLeakDetector = new PromptLeakDetector(SYSTEM_PROMPT, PUBLIC_PROMPT_LINES,
+        baseToolCallbacks.stream().map(tool -> tool.getToolDefinition().name()).toList());
   }
 
   public SpatialAiQueryResult query(String question) {
@@ -305,24 +320,26 @@ public class SpatialAiOrchestrator {
   }
 
   private SpatialAiQueryResult callLlm(String validatedQuestion, String cacheKey, long startNanos) {
-    ToolExecutionAudit audit = new ToolExecutionAudit();
-    ToolCallback[] primaryCallbacks = createAuditingCallbacks(audit);
+    ToolExecutionAudit primaryAudit = new ToolExecutionAudit(maxToolCalls);
+    ToolExecutionAudit audit = primaryAudit;
+    ToolCallback[] primaryCallbacks = createAuditingCallbacks(primaryAudit);
 
     boolean degraded = false;
     ChatResponse chatResponse;
     try {
       chatResponse = circuitBreaker.executeSupplier(
-          () -> executeWithTimeout(() -> invokeChatClient(chatClient, validatedQuestion, primaryCallbacks))
+          () -> executeWithTimeout(() -> invokeChatClient(chatClient, validatedQuestion, primaryCallbacks, primaryAudit))
       );
     } catch (RuntimeException primaryFailure) {
       if (resilienceProperties.isFallbackEnabled() && fallbackChatClient != null) {
         log.warn("Primary Spatial AI LLM unavailable (circuitState={}, cause={}); routing to fallbackChatModel",
             circuitBreaker.getState(), primaryFailure.getClass().getSimpleName());
-        audit = new ToolExecutionAudit();
-        ToolCallback[] fallbackCallbacks = createAuditingCallbacks(audit);
+        ToolExecutionAudit fallbackAudit = new ToolExecutionAudit(maxToolCalls);
+        audit = fallbackAudit;
+        ToolCallback[] fallbackCallbacks = createAuditingCallbacks(fallbackAudit);
         try {
           chatResponse = executeWithTimeout(
-              () -> invokeChatClient(fallbackChatClient, validatedQuestion, fallbackCallbacks)
+              () -> invokeChatClient(fallbackChatClient, validatedQuestion, fallbackCallbacks, fallbackAudit)
           );
           degraded = true;
         } catch (RuntimeException fallbackFailure) {
@@ -350,10 +367,20 @@ public class SpatialAiOrchestrator {
       spatialAiMetrics.recordTokenUsage(chatResponse.getMetadata().getUsage());
     }
 
-    String rawAnswer = extractContent(chatResponse);
     List<String> usedTools = audit.getUsedTools();
+    if (audit.isLimitExceeded()) {
+      log.warn("AI TOOL CALL LIMIT EXCEEDED: limit={}, usedTools={}", maxToolCalls, usedTools);
+      long limitedNanos = System.nanoTime() - startNanos;
+      spatialAiMetrics.recordRequest(SpatialAiMetrics.OUTCOME_ERROR, SpatialAiMetrics.PATH_LLM);
+      spatialAiMetrics.recordQueryDuration(SpatialAiMetrics.PATH_LLM, limitedNanos);
+      return new SpatialAiQueryResult(TOO_MANY_TOOL_CALLS_MESSAGE, usedTools, false, elapsedMillis(limitedNanos), false, List.of(), degraded);
+    }
+
+    String rawAnswer = extractContent(chatResponse);
     ToolFacts facts = audit.getFacts().plus(tercOutputGuardrail.factsOfQuestion(validatedQuestion));
-    TercOutputGuardrail.VerificationResult verification = tercOutputGuardrail.verifyWithOutcome(rawAnswer, facts, usedTools);
+    TercOutputGuardrail.VerificationResult verification = promptLeakDetector.isLeaked(rawAnswer)
+        ? tercOutputGuardrail.blockPromptLeak(usedTools)
+        : tercOutputGuardrail.verifyWithOutcome(rawAnswer, facts, usedTools);
     List<String> referencedTercCodes = verification.verified() ? verification.verifiedTercCodes() : List.of();
 
     String outcome;
@@ -388,13 +415,22 @@ public class SpatialAiOrchestrator {
   private static ChatResponse invokeChatClient(
       ChatClient client,
       String validatedQuestion,
-      ToolCallback[] auditingCallbacks
+      ToolCallback[] auditingCallbacks,
+      ToolExecutionAudit audit
   ) {
-    return client.prompt()
-        .user(validatedQuestion)
-        .tools((Object[]) auditingCallbacks)
-        .call()
-        .chatResponse();
+    try {
+      return client.prompt()
+          .user(validatedQuestion)
+          .tools((Object[]) auditingCallbacks)
+          .call()
+          .chatResponse();
+    } catch (RuntimeException e) {
+      if (audit.isLimitExceeded()) {
+        // the question is at fault, not the model, so it must not open the circuit breaker or start the fallback
+        return null;
+      }
+      throw e;
+    }
   }
 
   private ChatResponse executeWithTimeout(Supplier<ChatResponse> supplier) {
@@ -521,11 +557,31 @@ public class SpatialAiOrchestrator {
   ) {
   }
 
+  private static final class ToolCallLimitException extends RuntimeException {
+    private ToolCallLimitException(int limit) {
+      super("More than " + limit + " tool calls for one question");
+    }
+  }
+
   private static final class ToolExecutionAudit {
+    private final int maxCalls;
+    private final AtomicInteger calls = new AtomicInteger();
     private final Set<String> usedTools = Collections.synchronizedSet(new LinkedHashSet<>());
     private final AtomicReference<ToolFacts> facts = new AtomicReference<>(ToolFacts.NONE);
 
+    private ToolExecutionAudit(int maxCalls) {
+      this.maxCalls = maxCalls;
+    }
+
+    boolean isLimitExceeded() {
+      return maxCalls > 0 && calls.get() > maxCalls;
+    }
+
     void recordToolUsed(String toolName) {
+      calls.incrementAndGet();
+      if (isLimitExceeded()) {
+        throw new ToolCallLimitException(maxCalls);
+      }
       if (toolName != null && !toolName.isBlank()) {
         usedTools.add(toolName);
       }
@@ -573,22 +629,35 @@ public class SpatialAiOrchestrator {
 
     @Override
     public String call(String toolInput) {
-      String toolName = delegate.getToolDefinition().name();
-      audit.recordToolUsed(toolName);
-      spatialAiMetrics.recordToolCall(toolName);
-      String result = delegate.call(toolInput);
-      audit.recordToolOutput(result);
-      return result;
+      return callAudited(() -> delegate.call(toolInput));
     }
 
     @Override
     public String call(String toolInput, ToolContext toolContext) {
+      return callAudited(() -> delegate.call(toolInput, toolContext));
+    }
+
+    private String callAudited(Supplier<String> toolCall) {
       String toolName = delegate.getToolDefinition().name();
       audit.recordToolUsed(toolName);
       spatialAiMetrics.recordToolCall(toolName);
-      String result = delegate.call(toolInput, toolContext);
+      String result;
+      try {
+        result = toolCall.get();
+      } catch (ToolExecutionException e) {
+        throw withoutInternals(toolName, e);
+      }
       audit.recordToolOutput(result);
       return result;
+    }
+
+    /** The model gets the message and may repeat it to the user, so only messages about wrong parameters or missing years are passed on. */
+    private static ToolExecutionException withoutInternals(String toolName, ToolExecutionException e) {
+      if (e.getCause() instanceof IllegalArgumentException || e.getCause() instanceof YearDataNotExistsException) {
+        return e;
+      }
+      log.error("Tool {} failed", toolName, e);
+      return new ToolExecutionException(e.getToolDefinition(), new IllegalStateException("Nie udało się wykonać narzędzia z tymi parametrami."));
     }
   }
 }

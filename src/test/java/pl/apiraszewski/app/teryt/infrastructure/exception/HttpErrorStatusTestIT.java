@@ -61,4 +61,24 @@ class HttpErrorStatusTestIT extends BaseIT {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value(400));
   }
+
+  /** The browser adds a remembered Basic login to requests of other pages, and an upload needs no preflight. */
+  @Test
+  void adminRequestSentByAnotherSiteReturns403() throws Exception {
+    for (String path : new String[]{"/v1/simc/csv/upload", "/v1/ulic/csv/upload", "/api/admin/addresses/verify"}) {
+      mockMvc.perform(multipart(path).with(user("admin").roles("ADMIN")).header(HttpHeaders.ORIGIN, "https://other-site.example"))
+          .andExpect(status().isForbidden());
+      mockMvc.perform(multipart(path).with(user("admin").roles("ADMIN")).header(HttpHeaders.ORIGIN, "null"))
+          .andExpect(status().isForbidden());
+    }
+  }
+
+  @Test
+  void adminRequestOfTheSameSiteAndPublicRequestsOfOtherSitesStillWork() throws Exception {
+    mockMvc.perform(multipart("/v1/simc/csv/upload").with(user("admin").roles("ADMIN")).header(HttpHeaders.ORIGIN, "http://localhost"))
+        .andExpect(status().isBadRequest());
+    mockMvc.perform(get("/v1/datasets").header(HttpHeaders.ORIGIN, "https://other-site.example"))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "https://other-site.example"));
+  }
 }

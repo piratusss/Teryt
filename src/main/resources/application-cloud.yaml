@@ -22,6 +22,8 @@ spring:
         options:
           model: ${AI_CLOUD_CHAT_MODEL:gemini-4-hydrogen}
           temperature: 0.0
+          # longest answer in tokens, including the reasoning of the model
+          max-completion-tokens: ${AI_MAX_OUTPUT_TOKENS:8192}
       embedding:
         options:
           model: ${AI_CLOUD_EMBEDDING_MODEL:gemini-embedding-001}

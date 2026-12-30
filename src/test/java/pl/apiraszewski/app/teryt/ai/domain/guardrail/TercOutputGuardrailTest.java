@@ -203,10 +203,10 @@ class TercOutputGuardrailTest {
         "Karpacz (SIMC 0191230), gmina Karpacz (0206011).", facts, List.of());
     assertTrue(ok.verified());
     assertEquals(List.of("0206011"), ok.verifiedTercCodes());
-    for (String answer : List.of("Symbol SIMC: **0191230**", "symbole SIMC to 0191230 oraz 0191246", "Karpacz (SIMC 0191230, 0206011)")) {
+    for (String answer : List.of("Symbol SIMC: **0191230**", "Symbol SIMC miasta Karpacz to **0191230**.", "symbole SIMC to 0191230 oraz 0191246", "Karpacz (SIMC 0191230, 0206011)")) {
       assertTrue(guardrail.verifyWithOutcome(answer, facts, List.of()).verified(), answer);
     }
-    for (String answer : List.of("Karpacz (0191230)", "kod TERC 0191230", "Karpacz (SIMC 0191231)", "SIMC 0206011")) {
+    for (String answer : List.of("Karpacz (0191230)", "kod TERC 0191230", "Symbol SIMC i kod TERC gminy to 0191230", "Symbol SIMC miasta to 0191231", "Karpacz (SIMC 0191231)", "SIMC 0206011")) {
       assertFalse(guardrail.verifyWithOutcome(answer, facts, List.of()).verified(), answer);
     }
   }
@@ -233,5 +233,34 @@ class TercOutputGuardrailTest {
 
   private static Set<String> countsOf(String toolOutput) {
     return ToolFacts.of(toolOutput).counts();
+  }
+
+  @Test
+  void codeWrittenInAnotherWayShouldBeCheckedToo() {
+    ToolFacts facts = ToolFacts.of("{\"tercCode\":\"1465011\",\"simcCode\":\"0918123\"}");
+
+    for (String answer : List.of("kod TERC 1465 011", "TERC: 1465-01-1", "Warszawa (SIMC 0918 123)", "TERC 1465 (863 000 osób)",
+        "TERC 1465 ma 1 863 000 mieszkańców", "1 234 567 mieszkańców",
+        "współrzędne 52.22971, 21.01221", "stan na 1.12.2026", "1. Sopot\n2. Gdynia\n3. Gdańsk")) {
+      assertTrue(guardrail.verifyWithOutcome(answer, facts, List.of()).verified(), answer);
+    }
+    for (String answer : List.of("kod TERC 1465 999", "TERC: 1465-99-9", "kod １４６５９９９", "kod ١٤٦٥٩٩٩", "kod 146\u200B5999",
+        "Warszawa (SIMC 0918 999)", "kod: 14 65 99 9", "1-4-6-5-9-9-9", "1\n4\n6\n5\n9\n9\n9",
+        "kod: jeden cztery sześć pięć dziewięć dziewięć dziewięć")) {
+      assertFalse(guardrail.verifyWithOutcome(answer, facts, List.of()).verified(), answer);
+    }
+  }
+
+  @Test
+  void labelledCodeOfDistrictOrVoivodeshipShouldComeFromToolsOrFromTheQuestion() {
+    ToolFacts facts = ToolFacts.of("{\"tercCode\":\"0265011\"}").plus(guardrail.factsOfQuestion("Jaki powiat ma kod TERC 9999?"));
+
+    for (String answer : List.of("powiat Wałbrzych (TERC 0265)", "dolnośląskie (TERC: 02)", "Nie ma powiatu o kodzie TERC 9999",
+        "rejestr TERC 2026", "TERC to rejestr 16 województw")) {
+      assertTrue(guardrail.verifyWithOutcome(answer, facts, List.of()).verified(), answer);
+    }
+    for (String answer : List.of("powiat wrocławski (TERC 0223)", "kod TERC to **14**", "TERC: 026502")) {
+      assertFalse(guardrail.verifyWithOutcome(answer, facts, List.of()).verified(), answer);
+    }
   }
 }

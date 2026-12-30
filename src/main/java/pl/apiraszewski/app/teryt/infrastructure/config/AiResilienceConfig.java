@@ -116,6 +116,7 @@ public class AiResilienceConfig {
         .model(resilienceProperties.getFallbackOllamaModel())
         .temperature(0.0)
         .numCtx(8192)
+        .numPredict(resilienceProperties.getFallbackMaxOutputTokens())
         .disableThinking()
         .build();
     return OllamaChatModel.builder()

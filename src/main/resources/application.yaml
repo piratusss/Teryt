@@ -112,6 +112,8 @@ ai:
   resilience:
     fallback-enabled: ${AI_RESILIENCE_FALLBACK_ENABLED:true}
     ollama-fallback-enabled: ${AI_RESILIENCE_OLLAMA_FALLBACK_ENABLED:false}
+    # Tool calls caused by one question, 0 = no limit
+    max-tool-calls-per-question: ${AI_MAX_TOOL_CALLS_PER_QUESTION:25}
     fallback-ollama-model: ${AI_RESILIENCE_FALLBACK_OLLAMA_MODEL:qwen3.5:9b}
     circuit-breaker:
       sliding-window-size: ${AI_CB_SLIDING_WINDOW_SIZE:10}

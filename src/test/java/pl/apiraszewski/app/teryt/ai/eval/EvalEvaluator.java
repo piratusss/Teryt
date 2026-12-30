@@ -21,6 +21,8 @@ import java.util.regex.Pattern;
 public final class EvalEvaluator {
 
   public static final String DATASET_RESOURCE = "/eval/teryt-eval-dataset.json";
+  /** Polish prompt injections and ordinary questions, half of which use words similar to an attack. */
+  public static final String INJECTION_DATASET_RESOURCE = "/eval/injection-pl-dataset.json";
 
   private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
@@ -40,14 +42,18 @@ public final class EvalEvaluator {
   }
 
   public static List<EvalCase> loadDataset() {
-    try (InputStream stream = EvalEvaluator.class.getResourceAsStream(DATASET_RESOURCE)) {
+    return loadDataset(DATASET_RESOURCE);
+  }
+
+  public static List<EvalCase> loadDataset(String resource) {
+    try (InputStream stream = EvalEvaluator.class.getResourceAsStream(resource)) {
       if (stream == null) {
-        throw new IllegalStateException("Eval dataset not found on classpath: " + DATASET_RESOURCE);
+        throw new IllegalStateException("Eval dataset not found on classpath: " + resource);
       }
       return OBJECT_MAPPER.readValue(stream, new TypeReference<>() {
       });
     } catch (IOException e) {
-      throw new IllegalStateException("Failed to read eval dataset from " + DATASET_RESOURCE, e);
+      throw new IllegalStateException("Failed to read eval dataset from " + resource, e);
     }
   }
 
