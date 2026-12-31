@@ -58,10 +58,27 @@ public class AddressLocationRepository {
    * @param houseNumber in the form of {@code HouseNumber.normalize}
    */
   public Optional<GeoPoint> findBuilding(String simc, String ulic, String houseNumber) {
-    String street = ulic == null ? "ulic IS NULL AND street IS NULL" : "ulic = ?";
-    Object[] args = ulic == null ? new Object[]{simc, houseNumber} : new Object[]{simc, ulic, houseNumber};
-    return findPoint("SELECT ST_Y(geom) AS lat, ST_X(geom) AS lon FROM buildings WHERE simc = ? AND " + street
-        + " AND house_no_norm = ? ORDER BY id LIMIT 1", args);
+    return findPoint("SELECT ST_Y(geom) AS lat, ST_X(geom) AS lon FROM buildings WHERE " + buildingCondition(ulic) + " ORDER BY id LIMIT 1",
+        buildingArguments(simc, ulic, houseNumber));
+  }
+
+  /**
+   * Postal codes of a building; a few buildings have more than one, and some have none.
+   *
+   * @param ulic        street code, {@code null} for an address without a street
+   * @param houseNumber in the form of {@code HouseNumber.normalize}
+   */
+  public List<String> findPostalCodes(String simc, String ulic, String houseNumber) {
+    return jdbcTemplate.queryForList("SELECT DISTINCT post_code FROM buildings WHERE " + buildingCondition(ulic)
+        + " AND post_code IS NOT NULL ORDER BY post_code", String.class, buildingArguments(simc, ulic, houseNumber));
+  }
+
+  private static String buildingCondition(String ulic) {
+    return "simc = ? AND " + (ulic == null ? "ulic IS NULL AND street IS NULL" : "ulic = ?") + " AND house_no_norm = ?";
+  }
+
+  private static Object[] buildingArguments(String simc, String ulic, String houseNumber) {
+    return ulic == null ? new Object[]{simc, houseNumber} : new Object[]{simc, ulic, houseNumber};
   }
 
   /** The address closest to the middle of the street, so that the point always lies on it. */

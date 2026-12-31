@@ -302,8 +302,10 @@ class AddressVerificationTestIT extends BaseIT {
       "'ul. Polna 7a, 59-999 Bolesławiec',  0935989, PARTIAL",
       "'Tomisław 5, 59-998',                0191856, PARTIAL",
       "'Tomisław 5, 59-999',                0191856, SUCCESS",
-      "'ul. Polna 7a, 59-998 Bolesławiec',  0935989, SUCCESS",
-      "'ul. Polna 7a, 00-000 Bolesławiec',  0935989, SUCCESS",
+      "'Tomisław 5, 00-950',                0191856, SUCCESS",
+      "'ul. Polna 7a, 59-700 Bolesławiec',  0935989, SUCCESS",
+      "'ul. Polna 7a, 59-998 Bolesławiec',  0935989, PARTIAL",
+      "'ul. Polna 7a, 00-950 Bolesławiec',  0935989, PARTIAL",
       "'ul. Polna 7a, Bolesławiec',         0935989, SUCCESS"
   })
   void parseReportsPostalCodeOfAnotherPlaceAsPartial(String rawAddress, String simc, String status) {
@@ -312,11 +314,25 @@ class AddressVerificationTestIT extends BaseIT {
 
     AddressParseResult result = service.parseAndVerifyAddress(rawAddress);
 
-    // the building exists, but the text names two different places; an unknown code proves nothing
+    // the code of the building decides; PRG has none for Tomisław 5, so there only the commune is compared
     assertThat(result.simcCode()).isEqualTo(simc);
     assertThat(result.buildingExists()).isTrue();
     assertThat(result.status()).isEqualTo(status);
     assertThat(result.corrected()).isFalse();
+  }
+
+  @Test
+  void parseAcceptsEveryPostalCodeOfTheBuildingEvenOfAnotherCommune() {
+    jdbcTemplate.update("INSERT INTO post_code (post_code, terc_code, simc_code, year) VALUES ('59-999', '0201052', '0191856', 2021)");
+    jdbcTemplate.update("""
+        INSERT INTO buildings (prg_id, teryt, voivodeship, district, community, simc, location, ulic, street, house_no, house_no_norm, post_code, geom)
+        SELECT gen_random_uuid(), teryt, voivodeship, district, community, simc, location, ulic, street, house_no, house_no_norm, '59-999', geom
+        FROM buildings WHERE simc = '0935989' AND ulic = '17011' AND house_no_norm = '7A'
+        """);
+
+    assertThat(service.parseAndVerifyAddress("ul. Polna 7a, 59-700 Bolesławiec").status()).isEqualTo("SUCCESS");
+    assertThat(service.parseAndVerifyAddress("ul. Polna 7a, 59-999 Bolesławiec").status()).isEqualTo("SUCCESS");
+    assertThat(service.parseAndVerifyAddress("ul. Polna 7a, 59-701 Bolesławiec").status()).isEqualTo("PARTIAL");
   }
 
   @Test

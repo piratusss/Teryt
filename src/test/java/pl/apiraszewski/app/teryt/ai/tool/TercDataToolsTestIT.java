@@ -79,6 +79,39 @@ class TercDataToolsTestIT extends BaseIT {
     assertThat(tools.verifyAddress("ul. Polna 999, 59-700 Bolesławiec").buildingExists()).isEqualTo("NIE");
   }
 
+  @Test
+  void tellsThePostalCodeOfTheRegisterInsteadOfConfirmingTheGivenOne() throws Exception {
+    importService.importVoivodeship("02", "test.zip", new ClassPathResource("prg/02_test.gml").getInputStream());
+
+    AddressCheckDto confirmed = tools.verifyAddress("ul. Polna 7a, 59-700 Bolesławiec");
+    assertThat(confirmed.postalCode()).isEqualTo("59-700");
+    assertThat(confirmed.note()).isNull();
+
+    AddressCheckDto wrong = tools.verifyAddress("ul. Polna 7a, 00-950 Bolesławiec");
+    assertThat(wrong.postalCode()).isEqualTo("59-700");
+    assertThat(wrong.givenPostalCode()).isEqualTo("00-950");
+    assertThat(wrong.note()).contains("00-950 nie pasuje", "59-700");
+
+    AddressCheckDto wrongWithTypo = tools.verifyAddress("ul. Ponla 7a, 00-950 Bolesławiec");
+    assertThat(wrongWithTypo.note()).contains("literówkę", "00-950 nie pasuje", "59-700");
+
+    // PRG has no code for this building, so the given one is not confirmed
+    AddressCheckDto unknown = tools.verifyAddress("Tomisław 5, 00-950");
+    assertThat(unknown.postalCode()).isNull();
+    assertThat(unknown.givenPostalCode()).isEqualTo("00-950");
+    assertThat(unknown.note()).contains("00-950", "nie sprawdzono");
+  }
+
+  /** The user may write "00950", so the guardrail must know the code in the form that the tool returns. */
+  @Test
+  void guardrailKnowsBothPostalCodesOfAnAddress() throws Exception {
+    importService.importVoivodeship("02", "test.zip", new ClassPathResource("prg/02_test.gml").getInputStream());
+
+    String output = callback("verifyAddress").call("{\"address\": \"ul. Polna 7a, 00-950 Bolesławiec\"}");
+
+    assertThat(ToolFacts.of(output).postalCodes()).containsExactlyInAnyOrder("59-700", "00-950");
+  }
+
   /** Every 7-digit number of a tool result must be known to the guardrail, otherwise a correct answer would be blocked. */
   @Test
   void guardrailKnowsAllSevenDigitNumbersOfResults() {

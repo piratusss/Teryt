@@ -5,7 +5,12 @@ import lombok.Builder;
 /**
  * Domain record containing parsed address components and verification outcome.
  *
- * @param corrected true when a typo in the name of the street or locality was corrected
+ * @param postalCode         code given in the text, not a confirmed one
+ * @param corrected          true when a typo in the name of the street or locality was corrected
+ * @param wrongPostalCode    true when the given code is not a code of the building or, when that is unknown, belongs to
+ *                           another commune
+ * @param buildingPostalCode code of the building in PRG, the given one if it is among them; null when the building is not
+ *                           confirmed or has no code
  */
 @Builder
 public record AddressParseResult(
@@ -26,6 +31,8 @@ public record AddressParseResult(
     String status,
     Double latitude,
     Double longitude,
-    boolean corrected
+    boolean corrected,
+    boolean wrongPostalCode,
+    String buildingPostalCode
 ) {
 }

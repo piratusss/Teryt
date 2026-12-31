@@ -119,7 +119,7 @@ Never violate these rules — CI will fail:
    - `teryt` comes from SIMC, because PRG marks parts of urban-rural communes with `3` instead of `4`/`5`. Addresses of Warszawa, Kraków, Łódź, Poznań and Wrocław belong to the city, so map districts with `SimcService.cityOf`.
    - An address without a street is `ulic IS NULL AND street IS NULL`; `ulic IS NULL` alone can be a street without a valid code. Compare numbers through `HouseNumber.normalize`.
    - No import for a voivodeship, a locality part without own addresses, or unrecognised words in `/parse` mean `null` (not checked), never `false` or `true`. See ADR-009.
-   - `/parse` corrects a typo only when it leads to exactly one existing building, and then the status is `PARTIAL`, never `SUCCESS`, with `corrected: true` (ADR-012). A postal code of another commune also gives `PARTIAL`; a code missing in the register does not. Spellings that the registers mix ("gen.", "Generała") belong in `NameAbbreviations`.
+   - `/parse` corrects a typo only when it leads to exactly one existing building, and then the status is `PARTIAL`, never `SUCCESS`, with `corrected: true` (ADR-012). A postal code other than the codes of the building in PRG also gives `PARTIAL`; when the building has none, only the commune is compared, and a code missing in the register changes nothing. Spellings that the registers mix ("gen.", "Generała") belong in `NameAbbreviations`.
 7. **Flyway Migration Split:**
    - Schema migrations: `src/main/resources/db/migration/` (version format `VYYYYMMDDHHMM__Description.sql`).
    - Prod/local seed data: `src/main/resources/db/data/`.
@@ -139,7 +139,7 @@ Read ADRs `001`–`008` and `011` before modifying anything under `pl.apiraszews
   - `findAdjacentUnits(tercCode)` (`LIMIT 50`)
   - `rankUnits(level, metric, descending, withinTercCode, limit)` (max 20 units, sorted by the database)
   - `getUnitHistory(tercCode)` (versions, successors, population of every fifth year)
-  - `verifyAddress(address)` (PRG; `buildingExists` is `TAK`, `NIE` or `NIE_SPRAWDZONO`; `note` tells about a corrected typo or a wrong postal code)
+  - `verifyAddress(address)` (PRG; `buildingExists` is `TAK`, `NIE` or `NIE_SPRAWDZONO`; `postalCode` is the code of the register, `givenPostalCode` the one typed by the user; `note` tells about a corrected typo or a wrong postal code)
   - `RegisterTools` (ADR-011): `searchLocalities` (SIMC), `searchStreets` (ULIC), `findPostalCodes`, `searchCountries`, `getRegisterHistory`, `findRegisterChanges`, `findAddressesNear`, `getDatasets`. Lists hold at most 20 records plus the `total` and a `note` that the list is partial.
   - Return codes only in fields that `ToolFacts` knows (`tercCode`, `sourceTercCode`, `simcCode`, `ulicCode`, postal codes, `population` and counts): the output guardrail blocks an answer with any other 7-digit number. A SIMC symbol passes only next to the word "SIMC".
 - **No raw geometries in tool DTOs:** Never return WKB/GeoJSON from `@Tool` methods; keep DTOs lightweight for 8k-context local models (`qwen3.5:9b`, `num-ctx: 8192`, `temperature: 0.0`, `think: false`).

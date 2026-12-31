@@ -16,7 +16,7 @@ public record ToolFacts(Set<String> tercCodes, Set<String> simcCodes, Set<String
   private static final Pattern TERC = Pattern.compile("\"(?:tercCode|sourceTercCode)\"\\s*:\\s*\"(\\d{2,7})\"");
   private static final Pattern SIMC = Pattern.compile("\"simcCode\"\\s*:\\s*\"(\\d{7})\"");
   private static final Pattern ULIC = Pattern.compile("\"ulicCode\"\\s*:\\s*\"(\\d{5})\"");
-  private static final Pattern POSTAL = Pattern.compile("\"postalCode\"\\s*:\\s*\"(\\d{2}-\\d{3})\"");
+  private static final Pattern POSTAL = Pattern.compile("\"(?:postalCode|givenPostalCode)\"\\s*:\\s*\"(\\d{2}-\\d{3})\"");
   private static final Pattern COUNT = Pattern.compile("\"(?:population|records)\"\\s*:\\s*(\\d+)");
 
   public ToolFacts {

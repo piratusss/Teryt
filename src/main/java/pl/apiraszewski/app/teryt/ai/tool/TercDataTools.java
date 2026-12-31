@@ -21,6 +21,7 @@ import pl.apiraszewski.app.teryt.verification.domain.model.AddressParseResult;
 import pl.apiraszewski.app.teryt.verification.domain.model.GeocodingPrecision;
 import pl.apiraszewski.app.teryt.verification.domain.service.AddressGeocodingService;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -96,6 +97,7 @@ public class TercDataTools {
           + "i województwie leży oraz jego współrzędne. Użyj go zawsze, gdy użytkownik podaje adres z numerem domu lub ulicą. "
           + "buildingExists: TAK, NIE albo NIE_SPRAWDZONO (brak danych, nie wolno wtedy twierdzić, że adres nie istnieje). "
           + "coordinatesOf mówi, co wskazują współrzędne: BUILDING (budynek), STREET (ulica) albo LOCALITY (miejscowość). "
+          + "postalCode to kod budynku z rejestru, a givenPostalCode to kod wpisany przez użytkownika, którego nie wolno nazywać potwierdzonym. "
           + "Jeśli note nie jest puste, przekaż tę uwagę użytkownikowi na początku odpowiedzi."
   )
   public AddressCheckDto verifyAddress(
@@ -112,6 +114,7 @@ public class TercDataTools {
         result.cityName(),
         result.streetName(),
         result.houseNumber(),
+        result.buildingPostalCode(),
         result.postalCode(),
         result.tercCode(),
         result.commune(),
@@ -128,17 +131,21 @@ public class TercDataTools {
 
   /** Written out for the model, because a small one does not draw it from the status. */
   private static String describeDifference(AddressParseResult result) {
+    List<String> notes = new ArrayList<>();
     if (result.corrected()) {
-      return "Zacznij odpowiedź od zdania, że w podanym adresie poprawiono literówkę. Nazwa z rejestru: "
-          + (result.streetName() == null ? "" : result.streetType() + " " + result.streetName() + ", ") + result.cityName() + ".";
+      notes.add("Zacznij odpowiedź od zdania, że w podanym adresie poprawiono literówkę. Nazwa z rejestru: "
+          + (result.streetName() == null ? "" : result.streetType() + " " + result.streetName() + ", ") + result.cityName() + ".");
     }
-    // an existing building without a complete match means a postal code of another place
-    boolean wrongPostalCode = Boolean.TRUE.equals(result.buildingExists()) && "PARTIAL".equals(result.status());
-    return wrongPostalCode
-        ? ("Kod pocztowy %s nie pasuje do znalezionego adresu (miejscowość %s, gmina %s). "
-            + "Napisz, że kod jest błędny albo chodzi o inną miejscowość. Nie podawaj innego kodu, bo to narzędzie go nie zwraca.")
-            .formatted(result.postalCode(), result.cityName(), result.commune())
-        : null;
+    if (result.wrongPostalCode()) {
+      notes.add("Kod pocztowy %s nie pasuje do znalezionego adresu (miejscowość %s, gmina %s). "
+          .formatted(result.postalCode(), result.cityName(), result.commune())
+          + (result.buildingPostalCode() == null
+          ? "Napisz, że kod jest błędny albo chodzi o inną miejscowość. Nie podawaj innego kodu, bo to narzędzie go nie zwraca."
+          : "Napisz, że podany kod jest błędny, a kod tego budynku w rejestrze to %s.".formatted(result.buildingPostalCode())));
+    } else if (Boolean.TRUE.equals(result.buildingExists()) && result.postalCode() != null && result.buildingPostalCode() == null) {
+      notes.add("Kodu pocztowego %s nie sprawdzono, bo rejestr nie ma kodu tego budynku.".formatted(result.postalCode()));
+    }
+    return notes.isEmpty() ? null : String.join(" ", notes);
   }
 
   private static String describeCheck(Boolean buildingExists) {

@@ -145,6 +145,16 @@ public class AddressVerificationService {
           .orElse(null);
     }
 
+    boolean confirmed = Boolean.TRUE.equals(buildingExists);
+    String citySymbol = confirmed ? simcService.cityOf(city).getSymbol() : null;
+    List<String> buildingPostalCodes = confirmed
+        ? locationRepository.findPostalCodes(citySymbol, ulicCode, HouseNumber.normalize(houseNumber))
+        : List.of();
+    boolean matchesBuilding = buildingPostalCodes.contains(parsed.postalCode() == null ? "" : parsed.postalCode());
+    // the code of the building is the best evidence; without it only the commune can be compared
+    boolean wrongPostalCode = buildingPostalCodes.isEmpty() ? parsed.wrongPostalCode() : parsed.postalCode() != null && !matchesBuilding;
+    String buildingPostalCode = matchesBuilding ? parsed.postalCode() : buildingPostalCodes.stream().findFirst().orElse(null);
+
     String status;
     if (address.ambiguous()) {
       status = "AMBIGUOUS";
@@ -152,14 +162,14 @@ public class AddressVerificationService {
       status = "NOT_FOUND";
     } else {
       // a confirmed address without a street is complete: many localities have house numbers only
-      boolean complete = street != null ? houseNumber != null : Boolean.TRUE.equals(buildingExists);
+      boolean complete = street != null ? houseNumber != null : confirmed;
       // a corrected typo is a guess and a postal code of another place a contradiction, so the client has to decide
-      boolean certain = !parsed.unrecognisedWords() && !parsed.wrongPostalCode() && correction.isEmpty();
+      boolean certain = !parsed.unrecognisedWords() && !wrongPostalCode && correction.isEmpty();
       status = complete && certain ? "SUCCESS" : "PARTIAL";
     }
 
-    GeoPoint location = Boolean.TRUE.equals(buildingExists)
-        ? locationRepository.findBuilding(simcService.cityOf(city).getSymbol(), ulicCode, HouseNumber.normalize(houseNumber)).orElse(null)
+    GeoPoint location = confirmed
+        ? locationRepository.findBuilding(citySymbol, ulicCode, HouseNumber.normalize(houseNumber)).orElse(null)
         : null;
 
     return AddressParseResult.builder()
@@ -181,6 +191,8 @@ public class AddressVerificationService {
         .latitude(location != null ? location.latitude() : null)
         .longitude(location != null ? location.longitude() : null)
         .corrected(correction.isPresent())
+        .wrongPostalCode(wrongPostalCode)
+        .buildingPostalCode(buildingPostalCode)
         .build();
   }
 
